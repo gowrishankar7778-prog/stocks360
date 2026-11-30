@@ -246,7 +246,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const metaEl = document.getElementById("home-indices-meta");
     if (!listEl) return;
 
-    const CACHE_KEY = "stocks360_home_indices_cache_v1";
+    const CACHE_KEY = "stocks360_home_indices_cache_v4";
     const REFRESH_MS = 15 * 60 * 1000; // 15 minutes
     const PROXY_BASE = "https://stocks360-quotes.stocks360-app.workers.dev/quote";
 
@@ -462,6 +462,16 @@ document.addEventListener("DOMContentLoaded", function () {
       }, delay);
     }
 
+    function getTodayIstIso() {
+      try {
+        const istMs = Date.now() + 5.5 * 3600 * 1000;
+        const d = new Date(istMs);
+        return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+      } catch (_) {
+        return "";
+      }
+    }
+
     async function fetchOfficialEodIndices() {
       try {
         const res = await fetch(`data/market-pulse.json?t=${Date.now()}`, { cache: "no-store" });
@@ -474,7 +484,20 @@ document.addEventListener("DOMContentLoaded", function () {
         const sensex = bseList.find(function (x) { return x && x.index === "BSE SENSEX"; });
         const bankNifty = nseList.find(function (x) { return x && x.index === "NIFTY BANK"; });
 
-        if (!nifty && !sensex && !bankNifty) return false;
+        if (!nifty || !sensex || !bankNifty) return false;
+
+        // Guard against mixed/stale trade dates (e.g. if NSE indices lagged behind BSE or today's EOD sync)
+        const nseDate = nifty.tradeDate || "";
+        const bseDate = sensex.tradeDate || "";
+        if (!nseDate || (bseDate && nseDate !== bseDate)) {
+          return false;
+        }
+        if (isEodSyncedForToday()) {
+          const todayIso = getTodayIstIso();
+          if (todayIso && nseDate !== todayIso) {
+            return false;
+          }
+        }
 
         const mapIdx = function (label, symbol, row) {
           if (!row || typeof row.last !== "number") return { label: label, symbol: symbol };
@@ -483,7 +506,8 @@ document.addEventListener("DOMContentLoaded", function () {
             symbol: symbol,
             cmp: row.last,
             dayChange: typeof row.variation === "number" ? row.variation : 0,
-            dayChangePct: typeof row.percentChange === "number" ? row.percentChange : 0
+            dayChangePct: typeof row.percentChange === "number" ? row.percentChange : 0,
+            tradeDate: row.tradeDate || ""
           };
         };
 
@@ -493,7 +517,8 @@ document.addEventListener("DOMContentLoaded", function () {
           mapIdx("BANK NIFTY", "^NSEBANK", bankNifty)
         ];
 
-        const eodTs = mp.updatedAt ? Date.parse(mp.updatedAt) : Date.now();
+        const tradeDateTs = nseDate ? Date.parse(`${nseDate}T12:00:00Z`) : NaN;
+        const eodTs = Number.isFinite(tradeDateTs) ? tradeDateTs : (mp.updatedAt ? Date.parse(mp.updatedAt) : Date.now());
         const displayTs = Number.isFinite(eodTs) ? eodTs : Date.now();
         const targetSlot = getTargetIndexSlotMs(Date.now()) || displayTs;
         lastSlotStart = targetSlot;

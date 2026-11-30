@@ -19,35 +19,57 @@
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const https = require('https');
+const { execFile } = require('child_process');
 
 const OUT_DIR = path.join(__dirname, '..', 'data', 'news');
+const COOKIE_JAR = path.join(os.tmpdir(), 'stocks360_nse_news_cookies.txt');
 const LOOKBACK_DAYS = Math.max(1, parseInt(process.env.NEWS_DAYS || '3', 10) || 3);
 const MAX_PER_SYMBOL = 6;
 const MAX_AGE_DAYS = 90;
 const CHUNK_DAYS = 7; // NSE handles small date windows more reliably
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 
-function httpGet(url, cookie) {
+let cookieWarmed = false;
+
+function runCurl(args) {
+  const curlBin = process.platform === 'win32' ? 'curl.exe' : 'curl';
   return new Promise((resolve) => {
-    const req = https.get(url, {
-      headers: {
-        'User-Agent': UA,
-        'Accept': 'application/json,text/plain,*/*',
-        'Accept-Language': 'en-US,en;q=0.9',
-        'Referer': 'https://www.nseindia.com/companies-listing/corporate-filings-announcements',
-        ...(cookie ? { Cookie: cookie } : {})
-      },
-      timeout: 30000
-    }, (res) => {
-      let body = '';
-      res.on('data', (c) => { body += c; });
-      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
+    execFile(curlBin, args, { encoding: 'utf8', maxBuffer: 15 * 1024 * 1024 }, (err, stdout) => {
+      if (err || !stdout) return resolve('');
+      resolve(stdout);
     });
-    req.on('error', (e) => resolve({ status: 0, headers: {}, body: e.message }));
-    req.on('timeout', () => { req.destroy(); resolve({ status: 0, headers: {}, body: 'timeout' }); });
   });
+}
+
+async function httpGet(url) {
+  if (!cookieWarmed && url !== 'https://www.nseindia.com/') {
+    await runCurl([
+      '-sL', '--max-time', '12',
+      '-c', COOKIE_JAR, '-b', COOKIE_JAR,
+      '-A', UA,
+      '-H', 'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      '-H', 'Accept-Language: en-US,en;q=0.9',
+      'https://www.nseindia.com/'
+    ]);
+    cookieWarmed = true;
+  }
+  const body = await runCurl([
+    '-sL', '--max-time', '25',
+    '-c', COOKIE_JAR, '-b', COOKIE_JAR,
+    '-A', UA,
+    '-H', 'Accept: application/json,text/plain,*/*',
+    '-H', 'Accept-Language: en-US,en;q=0.9',
+    '-H', 'Referer: https://www.nseindia.com/companies-listing/corporate-filings-announcements',
+    url
+  ]);
+  if (url === 'https://www.nseindia.com/') {
+    cookieWarmed = true;
+    return { status: body ? 200 : 0, headers: {}, body };
+  }
+  return { status: body && body.trim().startsWith('[') || body.trim().startsWith('{') ? 200 : 0, headers: {}, body };
 }
 
 function fmtNseDate(d) {

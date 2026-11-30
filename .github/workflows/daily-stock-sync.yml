@@ -1,15 +1,25 @@
 name: Daily Stock Screener Auto-Sync
 
-# Runs automatically at 4:37 PM IST every weekday (Monday through Friday), skipping NSE holidays
-# 4:37 PM IST = 11:07 UTC (11:07 + 5:30 = 16:37 IST)
+# Runs automatically on weekdays after official BSE (~4:40 PM IST) and NSE (~4:55 PM IST) Bhavcopies settle:
+# - 11:42 UTC = 5:12 PM IST (Primary EOD Bhavcopy, Fundamentals, Filings, FII/DII & IPO Sync)
+# - 13:07 UTC = 6:37 PM IST (Fast 10s pass after 6:25 PM IST NSE Delivery file publishes + backup if 5:12 PM was delayed)
+# - 14:37 UTC = 8:07 PM IST (Backup catch-up slot; skips in 1s via dataset gate once synced)
+# - 00:48 UTC = 6:18 AM IST Tue-Sat (Overnight safety net if GitHub Actions delayed/dropped evening crons)
 on:
   schedule:
-    - cron: '7 11 * * 1-5'
+    - cron: '42 11 * * 1-5'
+    - cron: '7 13 * * 1-5'
+    - cron: '37 14 * * 1-5'
+    - cron: '48 0 * * 2-6'
   workflow_dispatch: # Allows manual 1-click trigger anytime from GitHub Actions tab
 
 permissions:
   contents: write
   id-token: write
+
+concurrency:
+  group: daily-stock-sync
+  cancel-in-progress: false
 
 jobs:
   sync-stocks:
@@ -24,17 +34,17 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Verify Trading Day (Skip Weekends & NSE Holidays)
+      - name: Verify Trading Day & Dataset Sync Gate
         id: market_check
         run: |
-          node scripts/check-market-open.js
+          node scripts/check-market-open.js --workflow=stock
 
       - name: Auto-Discover New NSE IPOs & Equity Listings
-        if: steps.market_check.outputs.is_open == 'true'
+        if: steps.market_check.outputs.is_open == 'true' && steps.market_check.outputs.only_delivery != 'true'
         run: |
           node scripts/import-all-nse-stocks.js
 
-      - name: Synchronize All Live NSE Prices & Indicators
+      - name: Synchronize All Live NSE Prices, Delivery & Technical Indicators
         if: steps.market_check.outputs.is_open == 'true'
         run: |
           node scripts/update-nse-stocks.js --all
@@ -45,12 +55,12 @@ jobs:
           node scripts/update-bse-stocks.js
 
       - name: Synchronize Official NSE Corporate Announcements & Filings
-        if: steps.market_check.outputs.is_open == 'true'
+        if: steps.market_check.outputs.is_open == 'true' && steps.market_check.outputs.only_delivery != 'true'
         run: |
           node scripts/update-nse-news.js
 
       - name: Synchronize Official Real Company Fundamentals & Annual Statements
-        if: steps.market_check.outputs.is_open == 'true'
+        if: steps.market_check.outputs.is_open == 'true' && steps.market_check.outputs.only_delivery != 'true'
         run: |
           node scripts/update-company-fundamentals.js --all
 
@@ -60,7 +70,7 @@ jobs:
           node scripts/update-market-pulse.js
 
       - name: Synchronize Official NSE IPO Tracker
-        if: steps.market_check.outputs.is_open == 'true'
+        if: steps.market_check.outputs.is_open == 'true' && steps.market_check.outputs.only_delivery != 'true'
         run: |
           node scripts/update-ipo-tracker.js
 
@@ -70,12 +80,12 @@ jobs:
         run: |
           git config user.name "Stocks 360 Market Bot"
           git config user.email "bot@stocks360.local"
-          git add js/screener-index.js js/market-pulse-data.js js/ipo-data.js data/market-pulse.json data/market/ipo-tracker.json data/market/nse-holidays.json data/bse/ data/news/ data/profiles/ data/mutual-funds/
+          git add js/screener-index.js js/market-pulse-data.js js/ipo-data.js data/market-pulse.json data/market/ipo-tracker.json data/market/nse-holidays.json data/market/nse-ohlcv-history.json.gz data/bse/ data/news/ data/profiles/ data/mutual-funds/
           if git diff --staged --quiet; then
             echo "pushed=false" >> "$GITHUB_OUTPUT"
             echo "No price, indicator, or corporate filing changes detected today."
           else
-            git commit -m "Auto-update NSE stock prices, moving averages, indicators, and corporate filings [4:37 PM IST]"
+            git commit -m "Auto-update official NSE/BSE Bhavcopy prices, delivery, indicators & filings [${{ steps.market_check.outputs.ist_date }}]"
             git pull --rebase --autostash origin main
             git push origin main
             echo "pushed=true" >> "$GITHUB_OUTPUT"
@@ -90,10 +100,10 @@ jobs:
             curl -fsSL -X POST "$RENDER_DEPLOY_HOOK_URL"
             echo "✓ Triggered Render auto-deploy!"
           else
-            echo "Notice: Set GitHub repo secret RENDER_DEPLOY_HOOK_URL to enable automatic Render deploys."
+            echo "Notice: Set GitHub repo secret RENDER_DEPLOY_HOOK_URL if using Render deploy hooks."
           fi
 
-      - name: Authenticate to Google Cloud
+      - name: Authenticate to Google Cloud (Keyless Workload Identity Federation)
         if: steps.market_check.outputs.is_open == 'true' && steps.git_push.outputs.pushed == 'true'
         uses: google-github-actions/auth@v2
         with:

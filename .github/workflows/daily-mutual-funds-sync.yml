@@ -1,15 +1,25 @@
 name: Daily Mutual Funds AMFI NAV Sync (9:32 PM IST)
 
-# Runs automatically at 9:32 PM IST every weekday (Monday through Friday), skipping NSE holidays
-# 9:32 PM IST = 16:02 UTC (16:02 + 5:30 = 21:32 IST)
+# Runs automatically after AMFI publishes daily scheme NAVs (~9:00 PM - 11:00 PM IST):
+# - 16:02 UTC = 9:32 PM IST (Primary Mon-Fri sync)
+# - 17:02 UTC = 10:32 PM IST (Catches late AMC NAV uploads; skips in 1s if >=65% already updated)
+# - 17:52 UTC = 11:22 PM IST (Late-night backup slot)
+# - 01:18 UTC = 6:48 AM IST Tue-Sat (Morning safety net if AMFI/GitHub delayed past midnight; check-market-open.js evaluates previous EOD session)
 on:
   schedule:
     - cron: '2 16 * * 1-5'
+    - cron: '2 17 * * 1-5'
+    - cron: '52 17 * * 1-5'
+    - cron: '18 1 * * 2-6'
   workflow_dispatch: # Allows manual 1-click trigger anytime from GitHub Actions tab
 
 permissions:
   contents: write
   id-token: write
+
+concurrency:
+  group: daily-mutual-funds-sync
+  cancel-in-progress: false
 
 jobs:
   sync-mutual-funds:
@@ -24,12 +34,12 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Verify Trading Day (Skip Weekends & NSE Holidays)
+      - name: Verify Trading Day & Dataset Sync Gate
         id: market_check
         run: |
-          node scripts/check-market-open.js
+          node scripts/check-market-open.js --workflow=mf
 
-      - name: Fetch AMFI 9:00 PM Daily NAVs & Update Mutual Fund Schemes
+      - name: Fetch AMFI Daily NAVs & Update Mutual Fund Schemes
         if: steps.market_check.outputs.is_open == 'true'
         run: |
           node scripts/update-mutual-funds.js
@@ -45,7 +55,7 @@ jobs:
             echo "pushed=false" >> "$GITHUB_OUTPUT"
             echo "No AMFI NAV changes detected today."
           else
-            git commit -m "Auto-update daily AMFI Mutual Fund NAVs & holdings [9:32 PM IST]"
+            git commit -m "Auto-update daily AMFI Mutual Fund NAVs & holdings [${{ steps.market_check.outputs.ist_date }}]"
             git pull --rebase --autostash origin main
             git push origin main
             echo "pushed=true" >> "$GITHUB_OUTPUT"
@@ -60,10 +70,10 @@ jobs:
             curl -fsSL -X POST "$RENDER_DEPLOY_HOOK_URL"
             echo "✓ Triggered Render auto-deploy!"
           else
-            echo "Notice: Set GitHub repo secret RENDER_DEPLOY_HOOK_URL to enable automatic Render deploys."
+            echo "Notice: Set GitHub repo secret RENDER_DEPLOY_HOOK_URL if using Render deploy hooks."
           fi
 
-      - name: Authenticate to Google Cloud
+      - name: Authenticate to Google Cloud (Keyless Workload Identity Federation)
         if: steps.market_check.outputs.is_open == 'true' && steps.git_push.outputs.pushed == 'true'
         uses: google-github-actions/auth@v2
         with:
