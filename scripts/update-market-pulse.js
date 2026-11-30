@@ -8,72 +8,19 @@
  *  - js/market-pulse-data.js (instant frontend bundle `window.STOCKS_MARKET_PULSE`)
  */
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
-const { execFile } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
 const DATA_DIR = path.join(ROOT, 'data');
 const JSON_OUT = path.join(DATA_DIR, 'market-pulse.json');
 const JS_OUT = path.join(ROOT, 'js', 'market-pulse-data.js');
 const SCREENER_INDEX_PATH = path.join(ROOT, 'js', 'screener-index.js');
-const COOKIE_JAR = path.join(os.tmpdir(), 'stocks360_nse_pulse_cookies.txt');
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 
 const MONTHS = {
   JAN: '01', FEB: '02', MAR: '03', APR: '04', MAY: '05', JUN: '06',
   JUL: '07', AUG: '08', SEP: '09', OCT: '10', NOV: '11', DEC: '12'
 };
-
-let cookieWarmed = false;
-
-function runCurl(args) {
-  const curlBin = process.platform === 'win32' ? 'curl.exe' : 'curl';
-  return new Promise((resolve) => {
-    execFile(curlBin, args, { encoding: 'utf8', maxBuffer: 15 * 1024 * 1024 }, (err, stdout) => {
-      if (err || !stdout) return resolve('');
-      resolve(stdout);
-    });
-  });
-}
-
-async function curlGetJson(url, referer = 'https://www.nseindia.com/') {
-  if (!cookieWarmed) {
-    await runCurl([
-      '-sL', '--max-time', '12',
-      '-c', COOKIE_JAR, '-b', COOKIE_JAR,
-      '-A', UA,
-      '-H', 'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      '-H', 'Accept-Language: en-US,en;q=0.9',
-      'https://www.nseindia.com/'
-    ]);
-    cookieWarmed = true;
-  }
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    const out = await runCurl([
-      '-sL', '--max-time', '15',
-      '-c', COOKIE_JAR, '-b', COOKIE_JAR,
-      '-A', UA,
-      '-H', 'Accept: application/json, text/plain, */*',
-      '-H', 'Accept-Language: en-US,en;q=0.9',
-      '-H', `Referer: ${referer}`,
-      url
-    ]);
-    if (out) {
-      try {
-        return JSON.parse(out);
-      } catch (_) {}
-    }
-    await runCurl([
-      '-sL', '--max-time', '10',
-      '-c', COOKIE_JAR, '-b', COOKIE_JAR,
-      '-A', UA,
-      referer
-    ]);
-  }
-  return null;
-}
 
 function toIsoDate(nseDateStr) {
   const m = String(nseDateStr || '').trim().match(/^(\d{2})-([A-Za-z]{3})-(\d{4})$/);
@@ -83,28 +30,32 @@ function toIsoDate(nseDateStr) {
 }
 
 function toNum(val) {
-  if (val === null || val === undefined) return null;
-  const s = String(val).replace(/,/g, '').trim();
-  if (!s || s === '-' || s === 'NA' || s === 'N/A') return null;
-  const n = Number(s);
+  const n = Number(String(val || '').replace(/,/g, '').trim());
   return Number.isFinite(n) ? Number(n.toFixed(2)) : null;
 }
 
 async function fetchNseFiiDii() {
-  let rows = await curlGetJson('https://www.nseindia.com/api/fiidiiTradeReact', 'https://www.nseindia.com/reports/fii-dii');
-  if (!Array.isArray(rows) || rows.length === 0) {
-    const headers = {
-      'User-Agent': UA,
-      'Accept': 'application/json, text/plain, */*',
-      'Accept-Language': 'en-US,en;q=0.9',
-      'Referer': 'https://www.nseindia.com/reports/fii-dii'
-    };
-    const res = await fetch('https://www.nseindia.com/api/fiidiiTradeReact', { headers });
-    if (!res.ok) {
-      throw new Error(`NSE FII/DII HTTP ${res.status}`);
+  const headers = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+    'Accept': 'application/json, text/plain, */*',
+    'Accept-Language': 'en-US,en;q=0.9',
+    'Referer': 'https://www.nseindia.com/reports/fii-dii'
+  };
+
+  let res = await fetch('https://www.nseindia.com/api/fiidiiTradeReact', { headers });
+  if (!res.ok) {
+    // Warm up NSE session cookie and retry once
+    const warm = await fetch('https://www.nseindia.com/', { headers });
+    const setCookie = warm.headers.get('set-cookie');
+    if (setCookie) {
+      headers.Cookie = setCookie.split(',').map((c) => c.split(';')[0]).join('; ');
     }
-    rows = await res.json();
+    res = await fetch('https://www.nseindia.com/api/fiidiiTradeReact', { headers });
   }
+  if (!res.ok) {
+    throw new Error(`NSE FII/DII HTTP ${res.status}`);
+  }
+  const rows = await res.json();
   if (!Array.isArray(rows) || rows.length === 0) {
     throw new Error('NSE FII/DII returned empty dataset');
   }
@@ -150,194 +101,53 @@ async function fetchNseFiiDii() {
   };
 }
 
-async function fetchNseIndicesStaticArchive(existingIndices = []) {
+async function fetchNseIndices() {
   const headers = {
-    'User-Agent': UA,
-    'Accept': 'text/csv,text/plain,*/*',
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+    'Accept': 'application/json, text/plain, */*',
+    'Accept-Language': 'en-US,en;q=0.9',
     'Referer': 'https://www.nseindia.com/'
   };
 
-  let csv = null;
-  let tradeDate = '';
-  const now = new Date();
-  for (let offset = 0; offset <= 6; offset++) {
-    const dt = new Date(now.getTime() - offset * 86400000);
-    const ist = new Date(dt.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
-    const d = String(ist.getDate()).padStart(2, '0');
-    const m = String(ist.getMonth() + 1).padStart(2, '0');
-    const y = ist.getFullYear();
-    const url = `https://nsearchives.nseindia.com/content/indices/ind_close_all_${d}${m}${y}.csv`;
-    try {
-      const res = await fetch(url, { headers });
-      if (res.ok) {
-        const text = await res.text();
-        if (text && text.includes('Index Name') && text.includes('Closing Index Value')) {
-          csv = text;
-          tradeDate = `${y}-${m}-${d}`;
-          break;
-        }
-      }
-    } catch (_) {}
+  const res = await fetch('https://www.nseindia.com/api/allIndices', { headers });
+  if (!res.ok) {
+    throw new Error(`NSE allIndices HTTP ${res.status}`);
   }
+  const json = await res.json();
+  const rows = Array.isArray(json && json.data) ? json.data : [];
 
-  if (!csv) return null;
-
-  const existingMap = new Map();
-  for (const item of existingIndices) {
-    if (item && item.index) {
-      existingMap.set(String(item.index).trim().toUpperCase(), item);
-    }
-  }
-
-  const lines = csv.split(/\r?\n/);
-  const rows = [];
-  for (let i = 1; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (!line) continue;
-    const cols = line.split(',').map((c) => c.replace(/"/g, '').trim());
-    if (cols.length < 8) continue;
-    const rawName = cols[0];
-    if (!rawName) continue;
-    const indexUpper = rawName.toUpperCase();
-    const open = toNum(cols[2]);
-    const high = toNum(cols[3]);
-    const low = toNum(cols[4]);
-    const last = toNum(cols[5]);
-    if (last === null || last <= 0) continue;
-    const variation = toNum(cols[6]) || 0;
-    const percentChange = toNum(cols[7]) || 0;
-    const previousClose = Number((last - variation).toFixed(2));
-    const pe = toNum(cols[10]);
-    const pb = toNum(cols[11]);
-    const dy = toNum(cols[12]);
-
-    const prevItem = existingMap.get(indexUpper) || null;
-    const prevYh = prevItem && typeof prevItem.yearHigh === 'number' && prevItem.yearHigh > 0 ? prevItem.yearHigh : 0;
-    const prevYl = prevItem && typeof prevItem.yearLow === 'number' && prevItem.yearLow > 0 ? prevItem.yearLow : 0;
-    const yearHigh = prevYh > 0 ? Math.max(prevYh, high || last) : null;
-    const yearLow = prevYl > 0 ? Math.min(prevYl, low || last) : null;
-
-    rows.push({
-      index: indexUpper,
-      key: (prevItem && prevItem.key) || 'BROAD MARKET INDICES',
-      tradeDate,
-      last,
-      variation,
-      percentChange,
-      open,
-      high,
-      low,
-      previousClose,
-      yearHigh,
-      yearLow,
-      pe,
-      pb,
-      dy
-    });
-  }
-
-  return { tradeDate, rows };
-}
-
-async function fetchNseIndices(existingIndices = [], targetBseTradeDate = '') {
   const priorityOrder = [
-    'NIFTY 50', 'NIFTY NEXT 50', 'NIFTY BANK', 'NIFTY IT', 'NIFTY FIN SERVICE', 'NIFTY FINANCIAL SERVICES',
+    'NIFTY 50', 'NIFTY NEXT 50', 'NIFTY BANK', 'NIFTY IT', 'NIFTY FIN SERVICE',
     'NIFTY AUTO', 'NIFTY PHARMA', 'NIFTY FMCG', 'NIFTY METAL', 'NIFTY ENERGY',
     'NIFTY REALTY', 'NIFTY PSU BANK', 'NIFTY MIDCAP 150', 'NIFTY SMALLCAP 250',
     'NIFTY 500', 'INDIA VIX'
   ];
   const rankMap = new Map(priorityOrder.map((name, idx) => [name, idx]));
-  const sortIndices = (arr) => arr.sort((a, b) => {
-    const ra = rankMap.has(a.index) ? rankMap.get(a.index) : 999;
-    const rb = rankMap.has(b.index) ? rankMap.get(b.index) : 999;
-    if (ra !== rb) return ra - rb;
-    return a.index.localeCompare(b.index);
-  });
 
-  // 1. Fetch official static NSE Index Bhavcopy CSV from nsearchives.nseindia.com (never blocked on GitHub Actions)
-  const archive = await fetchNseIndicesStaticArchive(existingIndices);
-
-  // 2. Also attempt live allIndices JSON via curl cookie-jar (for 52W High/Low metadata or if static CSV isn't uploaded yet)
-  let apiRows = null;
-  try {
-    const json = await curlGetJson('https://www.nseindia.com/api/allIndices', 'https://www.nseindia.com/market-data/live-market-indices');
-    if (json && Array.isArray(json.data) && json.data.length > 0) {
-      apiRows = json.data;
-    }
-  } catch (_) {}
-
-  if (archive && archive.rows.length > 0 && (!targetBseTradeDate || archive.tradeDate >= targetBseTradeDate)) {
-    if (apiRows) {
-      const apiMap = new Map(apiRows.map((r) => [String(r.index || '').trim().toUpperCase(), r]));
-      for (const item of archive.rows) {
-        const m = apiMap.get(item.index);
-        if (m) {
-          if (m.key) item.key = String(m.key).trim();
-          if (typeof m.yearHigh === 'number' && m.yearHigh > 0) item.yearHigh = Number(m.yearHigh.toFixed(2));
-          if (typeof m.yearLow === 'number' && m.yearLow > 0) item.yearLow = Number(m.yearLow.toFixed(2));
-        }
-      }
-    }
-    return sortIndices(archive.rows);
-  }
-
-  if (apiRows) {
-    const fallbackDate = targetBseTradeDate || new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
-    return sortIndices(
-      apiRows
-        .filter((r) => r && r.index && typeof r.last === 'number')
-        .map((r) => ({
-          index: String(r.index).trim(),
-          key: String(r.key || '').trim(),
-          tradeDate: fallbackDate,
-          last: Number(r.last.toFixed(2)),
-          variation: typeof r.variation === 'number' ? Number(r.variation.toFixed(2)) : 0,
-          percentChange: typeof r.percentChange === 'number' ? Number(r.percentChange.toFixed(2)) : 0,
-          open: typeof r.open === 'number' ? Number(r.open.toFixed(2)) : null,
-          high: typeof r.high === 'number' ? Number(r.high.toFixed(2)) : null,
-          low: typeof r.low === 'number' ? Number(r.low.toFixed(2)) : null,
-          previousClose: typeof r.previousClose === 'number' ? Number(r.previousClose.toFixed(2)) : null,
-          yearHigh: typeof r.yearHigh === 'number' ? Number(r.yearHigh.toFixed(2)) : null,
-          yearLow: typeof r.yearLow === 'number' ? Number(r.yearLow.toFixed(2)) : null,
-          pe: r.pe ? toNum(r.pe) : null,
-          pb: r.pb ? toNum(r.pb) : null,
-          dy: r.dy ? toNum(r.dy) : null
-        }))
-    );
-  }
-
-  if (archive && archive.rows.length > 0) {
-    // Before 6:50 PM IST if allIndices was blocked, patch NIFTY 50 & NIFTY BANK from Cloudflare Worker so homepage never lags
-    const workerPairs = [
-      { index: 'NIFTY 50', symbol: '^NSEI' },
-      { index: 'NIFTY BANK', symbol: '^NSEBANK' }
-    ];
-    for (const wp of workerPairs) {
-      try {
-        const res = await fetch(
-          `https://stocks360-quotes.stocks360-app.workers.dev/quote?symbol=${encodeURIComponent(wp.symbol)}&exchange=INDEX`,
-          { headers: { 'User-Agent': UA } }
-        );
-        if (res.ok) {
-          const q = await res.json();
-          const row = archive.rows.find((r) => r.index === wp.index);
-          if (row && typeof q.cmp === 'number' && q.cmp > 0) {
-            row.last = q.cmp;
-            row.variation = typeof q.dayChange === 'number' ? q.dayChange : 0;
-            row.percentChange = typeof q.dayChangePct === 'number' ? q.dayChangePct : 0;
-            row.open = typeof q.dayOpen === 'number' ? q.dayOpen : row.open;
-            row.high = typeof q.dayHigh === 'number' ? q.dayHigh : row.high;
-            row.low = typeof q.dayLow === 'number' ? q.dayLow : row.low;
-            row.previousClose = typeof q.prevClose === 'number' ? q.prevClose : row.previousClose;
-            if (targetBseTradeDate) row.tradeDate = targetBseTradeDate;
-          }
-        }
-      } catch (_) {}
-    }
-    return sortIndices(archive.rows);
-  }
-
-  throw new Error('Neither nsearchives ind_close_all CSV nor allIndices API was reachable');
+  return rows
+    .filter((r) => r && r.index && typeof r.last === 'number')
+    .map((r) => ({
+      index: String(r.index).trim(),
+      key: String(r.key || '').trim(),
+      last: Number(r.last.toFixed(2)),
+      variation: typeof r.variation === 'number' ? Number(r.variation.toFixed(2)) : 0,
+      percentChange: typeof r.percentChange === 'number' ? Number(r.percentChange.toFixed(2)) : 0,
+      open: typeof r.open === 'number' ? Number(r.open.toFixed(2)) : null,
+      high: typeof r.high === 'number' ? Number(r.high.toFixed(2)) : null,
+      low: typeof r.low === 'number' ? Number(r.low.toFixed(2)) : null,
+      previousClose: typeof r.previousClose === 'number' ? Number(r.previousClose.toFixed(2)) : null,
+      yearHigh: typeof r.yearHigh === 'number' ? Number(r.yearHigh.toFixed(2)) : null,
+      yearLow: typeof r.yearLow === 'number' ? Number(r.yearLow.toFixed(2)) : null,
+      pe: r.pe ? toNum(r.pe) : null,
+      pb: r.pb ? toNum(r.pb) : null,
+      dy: r.dy ? toNum(r.dy) : null
+    }))
+    .sort((a, b) => {
+      const ra = rankMap.has(a.index) ? rankMap.get(a.index) : 999;
+      const rb = rankMap.has(b.index) ? rankMap.get(b.index) : 999;
+      if (ra !== rb) return ra - rb;
+      return a.index.localeCompare(b.index);
+    });
 }
 
 async function fetchBseIndices() {
@@ -808,22 +618,20 @@ async function main() {
     } catch (_) {}
   }
 
+  let nseIndices = existingIndices;
+  try {
+    nseIndices = await fetchNseIndices();
+    console.log(`✓ Synced ${nseIndices.length} official NSE Indices`);
+  } catch (err) {
+    console.warn('NSE Indices fetch notice:', err.message);
+  }
+
   let bseIndices = existingBseIndices;
   try {
     bseIndices = await fetchBseIndices();
     console.log(`✓ Synced ${bseIndices.length} official BSE Indices (${bseIndices[0] ? bseIndices[0].tradeDate : ''})`);
   } catch (err) {
     console.warn('BSE Indices fetch notice:', err.message);
-  }
-
-  const bseTradeDate = bseIndices && bseIndices[0] ? bseIndices[0].tradeDate : '';
-
-  let nseIndices = existingIndices;
-  try {
-    nseIndices = await fetchNseIndices(existingIndices, bseTradeDate);
-    console.log(`✓ Synced ${nseIndices.length} official NSE Indices (${nseIndices[0] ? nseIndices[0].tradeDate : ''})`);
-  } catch (err) {
-    console.warn('NSE Indices fetch notice:', err.message);
   }
 
   let nseUpperCircuit = existingUpper;

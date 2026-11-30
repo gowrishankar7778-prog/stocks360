@@ -10,10 +10,6 @@ permissions:
   contents: read
   id-token: write
 
-concurrency:
-  group: firebase-live-deploy
-  cancel-in-progress: false
-
 jobs:
   deploy-firebase-hosting:
     runs-on: ubuntu-latest
@@ -27,7 +23,7 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Authenticate to Google Cloud (Keyless Workload Identity Federation)
+      - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: 'projects/908383426122/locations/global/workloadIdentityPools/github-actions-pool/providers/github-provider'

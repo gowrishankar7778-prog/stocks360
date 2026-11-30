@@ -12,18 +12,15 @@
  */
 
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const https = require('https');
 const zlib = require('zlib');
-const { execFile } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
 const MARKET_DIR = path.join(ROOT, 'data', 'market');
 const JSON_OUT = path.join(MARKET_DIR, 'ipo-tracker.json');
 const JS_OUT = path.join(ROOT, 'js', 'ipo-data.js');
 const SCREENER_INDEX_PATH = path.join(ROOT, 'js', 'screener-index.js');
-const COOKIE_JAR = path.join(os.tmpdir(), 'stocks360_nse_ipo_cookies.txt');
 
 const NSE_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
@@ -31,43 +28,6 @@ const NSE_HEADERS = {
   'Accept-Language': 'en-US,en;q=0.9',
   'Referer': 'https://www.nseindia.com/market-data/all-upcoming-issues-ipo'
 };
-
-let cookieWarmed = false;
-
-function runCurl(args) {
-  const curlBin = process.platform === 'win32' ? 'curl.exe' : 'curl';
-  return new Promise((resolve) => {
-    execFile(curlBin, args, { encoding: 'utf8', maxBuffer: 15 * 1024 * 1024 }, (err, stdout) => {
-      if (err || !stdout) return resolve('');
-      resolve(stdout);
-    });
-  });
-}
-
-async function curlGetJson(url) {
-  if (!cookieWarmed) {
-    await runCurl([
-      '-sL', '--max-time', '12',
-      '-c', COOKIE_JAR, '-b', COOKIE_JAR,
-      '-A', NSE_HEADERS['User-Agent'],
-      '-H', 'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      '-H', 'Accept-Language: en-US,en;q=0.9',
-      'https://www.nseindia.com/'
-    ]);
-    cookieWarmed = true;
-  }
-  const out = await runCurl([
-    '-sL', '--max-time', '15',
-    '-c', COOKIE_JAR, '-b', COOKIE_JAR,
-    '-A', NSE_HEADERS['User-Agent'],
-    '-H', `Accept: ${NSE_HEADERS['Accept']}`,
-    '-H', `Accept-Language: ${NSE_HEADERS['Accept-Language']}`,
-    '-H', `Referer: ${NSE_HEADERS['Referer']}`,
-    url
-  ]);
-  if (!out) throw new Error(`${url} -> empty curl response`);
-  return JSON.parse(out);
-}
 
 const ALLOWED_DOC_URL_RE = /^https:\/\/(nsearchives\.nseindia\.com|archives\.nseindia\.com|ipoforms\.nseindia\.com|www\.nseindia\.com|www\.sebi\.gov\.in)\//i;
 
@@ -109,13 +69,14 @@ async function fetchJsonRawSafe(url, attempts = 4) {
   let lastErr;
   for (let i = 1; i <= attempts; i++) {
     try {
-      return await curlGetJson(url);
+      if (i % 2 === 1) {
+        const res = await fetch(url, { headers: NSE_HEADERS });
+        if (!res.ok) throw new Error(`${url} -> HTTP ${res.status}`);
+        return await res.json();
+      }
+      return await httpsGetIpv4Json(url);
     } catch (err) {
       lastErr = err;
-      try {
-        const res = await fetch(url, { headers: NSE_HEADERS });
-        if (res.ok) return await res.json();
-      } catch (_) {}
       if (i < attempts) {
         await new Promise((r) => setTimeout(r, i * 900));
       }
