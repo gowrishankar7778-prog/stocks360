@@ -5,8 +5,8 @@
  */
 
 const StocksDeals = (function () {
-  const DEALS_URL = "data/market/bulk-block-deals.json?v=99";
-  const INSIDER_URL = "data/market/insider-trading.json?v=99";
+  const DEALS_URL = `data/market/bulk-block-deals.json?t=${Date.now()}`;
+  const INSIDER_URL = `data/market/insider-trading.json?t=${Date.now()}`;
 
   const DEAL_VIEW_OPTIONS = [
     { value: "ALL", label: "All" },
@@ -36,7 +36,7 @@ const StocksDeals = (function () {
 
   async function fetchDealsData() {
     try {
-      const res = await fetch(DEALS_URL);
+      const res = await fetch(DEALS_URL, { cache: "no-store" });
       if (!res.ok) return null;
       return await res.json();
     } catch (_) {
