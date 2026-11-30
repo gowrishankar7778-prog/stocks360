@@ -46,7 +46,7 @@ const StocksDeals = (function () {
 
   async function fetchInsiderData() {
     try {
-      const res = await fetch(INSIDER_URL);
+      const res = await fetch(INSIDER_URL, { cache: "no-store" });
       if (!res.ok) return null;
       return await res.json();
     } catch (_) {
