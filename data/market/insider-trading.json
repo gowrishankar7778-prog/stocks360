@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-27T13:26:35.643Z",
+  "updatedAt": "2026-11-30T13:28:33.385Z",
   "source": "Official NSE SEBI PIT Insider Trading Disclosures",
   "latestTradeDate": "30-APR-2026",
   "availableDates": [
@@ -185,6 +185,7 @@
     "02-APR-2025",
     "01-APR-2025",
     "31-MAR-2025",
+    "29-MAR-2025",
     "28-MAR-2025",
     "27-MAR-2025",
     "26-MAR-2025",
@@ -902,7 +903,7 @@
     "22-FEB-2016",
     "22-DEC-2015"
   ],
-  "totalDeals": 2567,
+  "totalDeals": 2568,
   "deals": [
     {
       "date": "30-APR-2026",
@@ -10857,6 +10858,20 @@
       "price": 15.1,
       "valueCr": 0.45,
       "postPct": 5.8
+    },
+    {
+      "date": "29-MAR-2025",
+      "symbol": "MANOMAY",
+      "companyName": "Manomay Tex India Limited",
+      "clientName": "Yogesh Laddha",
+      "category": "Promoters",
+      "mode": "Market Purchase",
+      "dealType": "Promoters • Market Purchase",
+      "side": "BUY",
+      "quantity": 6000,
+      "price": 166.59,
+      "valueCr": 0.1,
+      "postPct": 2.91
     },
     {
       "date": "28-MAR-2025",
@@ -26312,7 +26327,7 @@
       "quantity": 3000000,
       "price": 17,
       "valueCr": 5.1,
-      "postPct": 33.36
+      "postPct": 32.87
     },
     {
       "date": "01-JAN-2022",
