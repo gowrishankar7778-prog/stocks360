@@ -1,20 +1,27 @@
 name: Daily NSE Bulk & Block Deals Sync (6:43 PM IST)
 
-# Runs automatically at 6:43 PM IST every weekday (Monday through Friday), skipping NSE holidays
-# 6:43 PM IST = 13:13 UTC (13:13 + 5:30 = 18:43 IST)
+# Runs automatically on weekdays after NSE Bulk/Block Deals & Delivery publish:
+# - 13:18 UTC = 6:48 PM IST (Primary sync)
+# - 14:28 UTC = 7:58 PM IST (Backup catch-up slot; skips in 1s via dataset gate once synced)
+# - 15:38 UTC = 9:08 PM IST (Final backup slot; skips in 1s via dataset gate once synced)
 on:
   schedule:
-    - cron: '13 13 * * 1-5'
+    - cron: '18 13 * * 1-5'
+    - cron: '28 14 * * 1-5'
+    - cron: '38 15 * * 1-5'
   workflow_dispatch: # Allows manual 1-click trigger anytime from GitHub Actions tab
 
 permissions:
   contents: write
+  id-token: write
+
+concurrency:
+  group: daily-deals-sync
+  cancel-in-progress: false
 
 jobs:
   sync-bulk-block-deals:
     runs-on: ubuntu-latest
-    env:
-      FIREBASE_SA_SET: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
 
     steps:
       - name: Checkout Repository
@@ -25,12 +32,18 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Verify Trading Day (Skip Weekends & NSE Holidays)
+      - name: Verify Trading Day & Dataset Sync Gate
         id: market_check
         run: |
-          node scripts/check-market-open.js
+          node scripts/check-market-open.js --workflow=deals
 
-      - name: Fetch Official NSE Bulk & Block Deals (6:43 PM IST)
+      - name: Refresh NSE & BSE EOD Delivery & Bhavcopy (Fast 5s Pass)
+        if: steps.market_check.outputs.is_open == 'true'
+        run: |
+          node scripts/update-nse-stocks.js --all
+          node scripts/update-bse-stocks.js
+
+      - name: Fetch Official NSE Bulk & Block Deals
         if: steps.market_check.outputs.is_open == 'true'
         run: |
           node scripts/update-bulk-block-deals.js
@@ -45,6 +58,11 @@ jobs:
         run: |
           node scripts/update-market-pulse.js
 
+      - name: Synchronize Official NSE Corporate Announcements & Filings
+        if: steps.market_check.outputs.is_open == 'true'
+        run: |
+          node scripts/update-nse-news.js
+
       - name: Synchronize Official NSE IPO Tracker
         if: steps.market_check.outputs.is_open == 'true'
         run: |
@@ -56,12 +74,12 @@ jobs:
         run: |
           git config user.name "Stocks 360 Market Bot"
           git config user.email "bot@stocks360.local"
-          git add data/market/bulk-block-deals.json data/market/insider-trading.json data/market/ipo-tracker.json data/market/nse-holidays.json data/market-pulse.json js/market-pulse-data.js js/ipo-data.js
+          git add js/screener-index.js js/market-pulse-data.js js/ipo-data.js data/market/bulk-block-deals.json data/market/insider-trading.json data/market/ipo-tracker.json data/market/nse-holidays.json data/market/nse-ohlcv-history.json.gz data/market-pulse.json data/bse/ data/news/ data/profiles/
           if git diff --staged --quiet; then
             echo "pushed=false" >> "$GITHUB_OUTPUT"
-            echo "No new Bulk or Block Deals detected today."
+            echo "No new Bulk/Block Deals or EOD Delivery updates detected today."
           else
-            git commit -m "Auto-update official NSE Bulk & Block Deals [6:43 PM IST]"
+            git commit -m "Auto-update official NSE Bulk & Block Deals, Insider Trading & EOD Delivery [${{ steps.market_check.outputs.ist_date }}]"
             git pull --rebase --autostash origin main
             git push origin main
             echo "pushed=true" >> "$GITHUB_OUTPUT"
@@ -76,14 +94,17 @@ jobs:
             curl -fsSL -X POST "$RENDER_DEPLOY_HOOK_URL"
             echo "✓ Triggered Render auto-deploy!"
           else
-            echo "Notice: Set GitHub repo secret RENDER_DEPLOY_HOOK_URL to enable automatic Render deploys."
+            echo "Notice: Set GitHub repo secret RENDER_DEPLOY_HOOK_URL if using Render deploy hooks."
           fi
 
-      - name: Deploy to Firebase Hosting (stocks360.web.app)
-        if: steps.market_check.outputs.is_open == 'true' && steps.git_push.outputs.pushed == 'true' && env.FIREBASE_SA_SET == 'true'
-        uses: FirebaseExtended/action-hosting-deploy@v0
+      - name: Authenticate to Google Cloud (Keyless Workload Identity Federation)
+        if: steps.market_check.outputs.is_open == 'true' && steps.git_push.outputs.pushed == 'true'
+        uses: google-github-actions/auth@v2
         with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          channelId: live
-          projectId: project-b005dc8f-09b3-4af6-b2b
+          workload_identity_provider: 'projects/908383426122/locations/global/workloadIdentityPools/github-actions-pool/providers/github-provider'
+          service_account: 'github-action-1435623254@project-b005dc8f-09b3-4af6-b2b.iam.gserviceaccount.com'
+
+      - name: Deploy to Firebase Hosting (stocks360.web.app)
+        if: steps.market_check.outputs.is_open == 'true' && steps.git_push.outputs.pushed == 'true'
+        run: |
+          npx --yes firebase-tools deploy --only hosting --project project-b005dc8f-09b3-4af6-b2b --non-interactive

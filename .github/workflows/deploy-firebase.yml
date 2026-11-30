@@ -6,26 +6,33 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: firebase-live-deploy
+  cancel-in-progress: false
+
 jobs:
   deploy-firebase-hosting:
     runs-on: ubuntu-latest
-    env:
-      FIREBASE_SA_SET: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Deploy Live Site to Firebase Hosting (stocks360.web.app)
-        if: env.FIREBASE_SA_SET == 'true'
-        uses: FirebaseExtended/action-hosting-deploy@v0
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          channelId: live
-          projectId: project-b005dc8f-09b3-4af6-b2b
+          node-version: '20'
 
-      - name: Notice if Secret Missing
-        if: env.FIREBASE_SA_SET != 'true'
+      - name: Authenticate to Google Cloud (Keyless Workload Identity Federation)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: 'projects/908383426122/locations/global/workloadIdentityPools/github-actions-pool/providers/github-provider'
+          service_account: 'github-action-1435623254@project-b005dc8f-09b3-4af6-b2b.iam.gserviceaccount.com'
+
+      - name: Deploy Live Site to Firebase Hosting (stocks360.web.app)
         run: |
-          echo "Notice: Add GitHub repository secret FIREBASE_SERVICE_ACCOUNT to enable automatic Firebase Hosting deployments to stocks360.web.app."
+          npx --yes firebase-tools deploy --only hosting --project project-b005dc8f-09b3-4af6-b2b --non-interactive

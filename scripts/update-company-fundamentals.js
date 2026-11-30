@@ -112,7 +112,7 @@ function loadShard(key) {
 
 function saveShard(key, data) {
   const p = path.join(OUT_DIR, `${key}.json`);
-  fs.writeFileSync(p, JSON.stringify(data, null, 2), 'utf8');
+  fs.writeFileSync(p, JSON.stringify(data), 'utf8');
 }
 
 function formatInr(num) {

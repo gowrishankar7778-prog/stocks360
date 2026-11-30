@@ -274,6 +274,10 @@ async function updateAllStocks() {
 
   const delivRes = await fetchLatestNseDeliveryMap();
   const delivMap = delivRes ? delivRes.map : new Map();
+  const exactDeliverySynced = Boolean(delivRes && delivRes.tradeDate === bhav.tradeDate);
+  if (!exactDeliverySynced) {
+    console.log(`Note: Official NSE Delivery file for ${bhav.tradeDate} not published yet (typically ~6:25 PM IST); evening sync will populate exact delivery.`);
+  }
 
   let historyMap = {};
   if (fs.existsSync(HISTORY_FILE)) {
@@ -284,6 +288,18 @@ async function updateAllStocks() {
     }
   }
   const isoTradeDate = toIsoDate(bhav.tradeDate);
+  const bhavDisplayDate = new Date(`${isoTradeDate}T12:00:00Z`).toLocaleDateString('en-IN', {
+    timeZone: 'UTC',
+    day: 'numeric',
+    month: 'short'
+  });
+  const nowIst = new Date(now.getTime() + 5.5 * 3600 * 1000);
+  const effectiveTodayIst = nowIst.getUTCHours() < 9 ? new Date(nowIst.getTime() - 86400000) : nowIst;
+  const effectiveTodayIso = `${effectiveTodayIst.getUTCFullYear()}-${String(effectiveTodayIst.getUTCMonth() + 1).padStart(2, '0')}-${String(effectiveTodayIst.getUTCDate()).padStart(2, '0')}`;
+  const resolvedLabel = isoTradeDate === effectiveTodayIso
+    ? `Today (${bhavDisplayDate}), ${timeString} IST`
+    : `Official EOD (${bhavDisplayDate}), ${timeString} IST`;
+
   const shardUpdates = new Map();
 
   const updateLimit = process.env.UPDATE_LIMIT ? parseInt(process.env.UPDATE_LIMIT, 10) : stocks.length;
@@ -295,7 +311,7 @@ async function updateAllStocks() {
     const fresh = nseMap.get(sym);
     const deliv = delivMap.get(sym);
 
-    if (deliv) {
+    if (deliv && (exactDeliverySynced || !(typeof s.deliveryVolume === 'number' && s.deliveryVolume > 0))) {
       s.deliveryVolume = deliv.deliveryVolume;
       s.deliveryPct = deliv.deliveryPct;
     }
@@ -332,31 +348,12 @@ async function updateAllStocks() {
       s.high52 = s.high52 > 0 ? Math.max(s.high52, fresh.dayHigh) : fresh.dayHigh;
       s.low52 = s.low52 > 0 ? Math.min(s.low52, fresh.dayLow) : fresh.dayLow;
 
-      // Update moving averages & volume surge incrementally using NSE EOD data
-      if (fresh.volume > 0) {
-        s.avgVolume = s.avgVolume > 0
-          ? Number(((s.avgVolume * 9 + fresh.volume) / 10).toFixed(1))
-          : fresh.volume;
-        s.volume = fresh.volume;
-        s.volumeSurge = s.avgVolume > 0 ? Number((fresh.volume / s.avgVolume).toFixed(2)) : 1.0;
-      }
-
-      if (s.dma50 > 0) {
-        s.dma50 = Number(((s.dma50 * 49 + fresh.cmp) / 50).toFixed(2));
-      } else {
-        s.dma50 = fresh.cmp;
-      }
-      if (s.dma200 > 0) {
-        s.dma200 = Number(((s.dma200 * 199 + fresh.cmp) / 200).toFixed(2));
-      } else {
-        s.dma200 = fresh.cmp;
-      }
-
-      // Append today's bar to rolling 220-day OHLCV cache and recompute exact technicals
+      // Append or update today's bar in rolling 220-day OHLCV cache first for deterministic moving averages & volume
       if (!Array.isArray(historyMap[sym])) historyMap[sym] = [];
       const arr = historyMap[sym];
+      const isSameDateRerun = arr.length > 0 && arr[arr.length - 1][0] === isoTradeDate;
       const newBar = [isoTradeDate, fresh.dayOpen, fresh.dayHigh, fresh.dayLow, fresh.cmp, fresh.volume || 0];
-      if (arr.length > 0 && arr[arr.length - 1][0] === isoTradeDate) {
+      if (isSameDateRerun) {
         arr[arr.length - 1] = newBar;
       } else {
         arr.push(newBar);
@@ -364,9 +361,38 @@ async function updateAllStocks() {
       if (arr.length > MAX_OHLCV_BARS) {
         historyMap[sym] = arr.slice(-MAX_OHLCV_BARS);
       }
+      const recentBars = historyMap[sym];
+
+      // Deterministic 10-session average volume from rolling OHLCV history
+      if (fresh.volume > 0) {
+        const volSlice = recentBars.slice(-10).map((b) => Number(b[5]) || 0).filter((v) => v > 0);
+        if (volSlice.length >= 2) {
+          const avgVol = volSlice.reduce((sum, v) => sum + v, 0) / volSlice.length;
+          s.avgVolume = Number(avgVol.toFixed(1));
+        } else if (!isSameDateRerun) {
+          s.avgVolume = s.avgVolume > 0
+            ? Number(((s.avgVolume * 9 + fresh.volume) / 10).toFixed(1))
+            : fresh.volume;
+        }
+        s.volume = fresh.volume;
+        s.volumeSurge = s.avgVolume > 0 ? Number((fresh.volume / s.avgVolume).toFixed(2)) : 1.0;
+      }
+
+      if (!isSameDateRerun) {
+        if (s.dma50 > 0) {
+          s.dma50 = Number(((s.dma50 * 49 + fresh.cmp) / 50).toFixed(2));
+        } else {
+          s.dma50 = fresh.cmp;
+        }
+        if (s.dma200 > 0) {
+          s.dma200 = Number(((s.dma200 * 199 + fresh.cmp) / 200).toFixed(2));
+        } else {
+          s.dma200 = fresh.cmp;
+        }
+      }
 
       const tech = computeComprehensiveTechnicals(
-        historyMap[sym].map(([d, o, h, l, c, v]) => ({ d, o, h, l, c, v }))
+        recentBars.map(([d, o, h, l, c, v]) => ({ d, o, h, l, c, v }))
       );
       if (tech) {
         const ma20 = tech.movingAverages['20'];
@@ -399,10 +425,10 @@ async function updateAllStocks() {
       }
 
       s.goldenCross = s.dma50 > s.dma200 && s.cmp > s.dma50;
-      s.lastUpdated = lastUpdatedLabel;
+      s.lastUpdated = resolvedLabel;
       updatedCount++;
     } else {
-      s.lastUpdated = lastUpdatedLabel;
+      s.lastUpdated = resolvedLabel;
     }
   }
 
@@ -427,14 +453,15 @@ async function updateAllStocks() {
   }
   console.log(`✓ Updated comprehensive technicals across ${shardUpdates.size} profile shards.`);
 
-  if (writeScreenerDataIfPresent(stocks, defsContent, 'Automatically synchronized from Official NSE Bhavcopy.', lastUpdatedLabel)) {
+  if (writeScreenerDataIfPresent(stocks, defsContent, 'Automatically synchronized from Official NSE Bhavcopy.', resolvedLabel)) {
     console.log(`✓ Updated js/screener-data.js`);
   }
 
-  const indexBytes = writeScreenerIndex(stocks, defsContent, lastUpdatedLabel);
-  console.log(`✓ Rebuilt js/screener-index.js (${(indexBytes / 1024).toFixed(1)} KB) with official NSE Bhavcopy prices!`);
+  const eodSyncTag = `bhav=${isoTradeDate} delivery=${exactDeliverySynced ? isoTradeDate : 'pending'}`;
+  const indexBytes = writeScreenerIndex(stocks, defsContent, resolvedLabel, eodSyncTag);
+  console.log(`✓ Rebuilt js/screener-index.js (${(indexBytes / 1024).toFixed(1)} KB) [${eodSyncTag}]!`);
 
-  await syncMarketSummaryToFirestore(stocks, lastUpdatedLabel);
+  await syncMarketSummaryToFirestore(stocks, resolvedLabel);
 }
 
 updateAllStocks().catch((err) => {

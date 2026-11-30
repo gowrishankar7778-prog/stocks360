@@ -589,12 +589,25 @@ function buildCompactIndex(stocks, lastUpdatedLabel) {
   });
 }
 
-function writeScreenerIndex(stocks, defsContent, lastUpdatedLabel) {
+function readExistingEodSyncTag() {
+  try {
+    if (!fs.existsSync(INDEX_FILE_PATH)) return '';
+    const head = fs.readFileSync(INDEX_FILE_PATH, 'utf8').slice(0, 600);
+    const m = head.match(/\* EOD-Sync:\s*([^\r\n]+)/);
+    return m ? m[1].trim() : '';
+  } catch (_) {
+    return '';
+  }
+}
+
+function writeScreenerIndex(stocks, defsContent, lastUpdatedLabel, eodSyncTag) {
   const compactIndex = buildCompactIndex(stocks, lastUpdatedLabel);
+  const resolvedTag = eodSyncTag || readExistingEodSyncTag();
+  const syncLine = resolvedTag ? `\n * EOD-Sync: ${resolvedTag}` : '';
   const indexFileContent = `/**
  * Stocks 360 - Ultra-Fast Lightweight Screener & Search Index (screener-index.js)
- * Automatically synchronized on weekdays at 4:45 PM IST.
- * Last Update: ${lastUpdatedLabel}
+ * Automatically synchronized on weekdays post-market after NSE/BSE Bhavcopy settles.
+ * Last Update: ${lastUpdatedLabel}${syncLine}
  */
 
 ${defsContent}
