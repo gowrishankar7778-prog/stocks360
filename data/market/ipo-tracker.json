@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-01T12:27:19.505Z",
+  "updatedAt": "2026-12-01T17:04:56.887Z",
   "source": "Official NSE Mainboard & SME IPO Disclosures",
   "openIpos": [
     {
@@ -525,19 +525,19 @@
       "issueStartDate": "02-Dec-2026",
       "issueEndDate": "04-Dec-2026",
       "issuePrice": "Rs.105 to Rs.111",
-      "issueSizeText": "7.62 Cr Shares",
+      "issueSizeText": "5.34 Cr Shares",
       "status": "Forthcoming",
-      "issueShares": 76203006,
+      "issueShares": 53381578,
       "upperPrice": 111,
-      "issueSizeCr": 845.85,
-      "sharesOffered": 76203006,
+      "issueSizeCr": 592.54,
+      "sharesOffered": 53381578,
       "sharesBid": null,
       "totalSubscriptionTimes": 0,
       "lotSize": 135,
       "minInvestment": 14985,
       "research": {
         "issueType": "Book Building",
-        "issueStructure": "Initial Public offer comprising of Fresh issue aggregating up to Rs. 5,000 million and Offer for Sale of up to Rs. 3,000 million (Including Eligible Employee Reservation portion aggregating up to Rs. 12.50 million)",
+        "issueStructure": "Initial Public offer comprising of Fresh issue aggregating up to Rs. 5,000 million and Offer for Sale of up to Rs. 3,000 million (Including Eligible Employee Reservation portion aggregating up to Rs. 12.50 million and Anchor Allocation portion of 2,15,87,837 Equity Shares)",
         "faceValue": "Rs. 2 per Equity Share",
         "tickSize": "Re. 1",
         "bidLotText": "135 Equity Shares and in multiples thereof",
@@ -568,8 +568,142 @@
             "url": "https://nsearchives.nseindia.com/content/ipo/PREANCHOR_PARAMETERS_SWARA.zip"
           },
           {
+            "label": "Post-Anchor Parameters",
+            "url": "https://nsearchives.nseindia.com/content/ipo/POSTANCHOR_PARAMETERS_SWARA.zip"
+          },
+          {
             "label": "Sample Application Forms",
             "url": "https://nsearchives.nseindia.com/content/ipo/FORMS_SWARA.zip"
+          }
+        ],
+        "subscription": [
+          {
+            "srNo": "",
+            "category": "Total",
+            "offeredShares": 0,
+            "bidShares": 0,
+            "times": 0
+          }
+        ]
+      }
+    },
+    {
+      "symbol": "ENCUBE",
+      "companyName": "Encube Ethicals Limited",
+      "series": "Equity",
+      "issueStartDate": "03-Dec-2026",
+      "issueEndDate": "07-Dec-2026",
+      "issuePrice": "Rs.625 to Rs.657",
+      "issueSizeText": "4.53 Cr Shares",
+      "status": "Forthcoming",
+      "issueShares": 45293341,
+      "upperPrice": 657,
+      "issueSizeCr": 2975.77,
+      "sharesOffered": 45293341,
+      "sharesBid": null,
+      "totalSubscriptionTimes": 0,
+      "lotSize": 22,
+      "minInvestment": 14454,
+      "research": {
+        "issueType": "Book Building",
+        "issueStructure": "Initial Public offer comprising of Offer for Sale aggregating up to Rs. 28,300 million (Including Eligible Employee Reservation portion aggregating up to Rs. 80 million)",
+        "faceValue": "Rs. 1 per Equity Share",
+        "tickSize": "Re. 1",
+        "bidLotText": "22 Equity Shares and in multiples thereof",
+        "lotSize": 22,
+        "minInvestment": 14454,
+        "discount": "Rs. 59 per equity share to Eligible Employees",
+        "maxRetailAmount": "Rs. 2,00,000",
+        "maxEmployeeAmount": "",
+        "maxShareholderAmount": "",
+        "marketTimings": "10.00 a.m. to 5.00 p.m.",
+        "upiCutoff": "07-Dec-2026 (upto 5:00 PM) The new cut-off time for UPI mandate acceptance is 05:00 PM on last day of IPO bidding",
+        "leadManagers": "JM Financial Limited, Axis Capital Limited and Kotak Mahindra Capital Company Limited",
+        "sponsorBank": "Kotak Mahindra Bank Limited and Axis Bank Limited",
+        "registrarName": "MUFG Intime India Private Limited",
+        "registrarAddress": "C 101, Embassy 247, LBS Marg, Vikhroli (West) Mumbai 400 083 Maharashtra, India",
+        "registrarContact": "Shanti Gopalkrishnan, +91 81081 14949, encubeethicals.ipo@in.mpms.mufg.com",
+        "documents": [
+          {
+            "label": "Red Herring Prospectus (RHP)",
+            "url": "https://nsearchives.nseindia.com/content/ipo/RHP_ENCUBE.zip"
+          },
+          {
+            "label": "Ratios / Basis of Issue Price",
+            "url": "https://nsearchives.nseindia.com/content/ipo/RATIOS_ENCUBE.zip"
+          },
+          {
+            "label": "Pre-Anchor Parameters",
+            "url": "https://nsearchives.nseindia.com/content/ipo/PREANCHOR_PARAMETERS_ENCUBE.zip"
+          },
+          {
+            "label": "Sample Application Forms",
+            "url": "https://nsearchives.nseindia.com/content/ipo/FORMS_ENCUBE.zip"
+          }
+        ],
+        "subscription": [
+          {
+            "srNo": "",
+            "category": "Total",
+            "offeredShares": 0,
+            "bidShares": 0,
+            "times": 0
+          }
+        ]
+      }
+    },
+    {
+      "symbol": "TRAVELPLUS",
+      "companyName": "Travelstack Tech Limited",
+      "series": "Equity",
+      "issueStartDate": "04-Dec-2026",
+      "issueEndDate": "08-Dec-2026",
+      "issuePrice": "Rs.166 to Rs.175",
+      "issueSizeText": "3.85 Cr Shares",
+      "status": "Forthcoming",
+      "issueShares": 38485428,
+      "upperPrice": 175,
+      "issueSizeCr": 673.49,
+      "sharesOffered": 38485428,
+      "sharesBid": null,
+      "totalSubscriptionTimes": 0,
+      "lotSize": 85,
+      "minInvestment": 14875,
+      "research": {
+        "issueType": "Book Building",
+        "issueStructure": "Initial Public offer comprising of Fresh issue aggregating up to Rs. 2,000 million and Offer for Sale of up to 26,437,236 Equity Shares",
+        "faceValue": "Rs. 1 per Equity Share",
+        "tickSize": "Re. 1",
+        "bidLotText": "85 Equity Shares and in multiples thereof",
+        "lotSize": 85,
+        "minInvestment": 14875,
+        "discount": "",
+        "maxRetailAmount": "Rs. 2,00,000",
+        "maxEmployeeAmount": "",
+        "maxShareholderAmount": "",
+        "marketTimings": "10.00 a.m. to 5.00 p.m.",
+        "upiCutoff": "08-Dec-2026 (upto 5:00 PM) The new cut-off time for UPI mandate acceptance is 05:00 PM on last day of IPO bidding",
+        "leadManagers": "Motilal Oswal Investment Advisors Limited, IIFL Capital Services Limited and Nuvama Wealth Management Limited",
+        "sponsorBank": "Axis Bank Limited and Kotak Mahindra Bank Limited",
+        "registrarName": "MUFG Intime India Private Limited",
+        "registrarAddress": "C-101, 247 Park, 1st Floor, L B S Marg, Vikhroli (West) Mumbai 400083 Maharashtra, India",
+        "registrarContact": "Shanti Gopalkrishnan, +91 81081 14949, travelstacktech.ipo@in.mpms.mufg.com",
+        "documents": [
+          {
+            "label": "Red Herring Prospectus (RHP)",
+            "url": "https://nsearchives.nseindia.com/content/ipo/RHP_TRAVELPLUS.zip"
+          },
+          {
+            "label": "Ratios / Basis of Issue Price",
+            "url": "https://nsearchives.nseindia.com/content/ipo/RATIOS_TRAVELPLUS.zip"
+          },
+          {
+            "label": "Pre-Anchor Parameters",
+            "url": "https://nsearchives.nseindia.com/content/ipo/PREANCHOR_PARAMETERS_TRAVELPLUS.zip"
+          },
+          {
+            "label": "Sample Application Forms",
+            "url": "https://nsearchives.nseindia.com/content/ipo/FORMS_TRAVELPLUS.zip"
           }
         ],
         "subscription": [
