@@ -1,199 +1,7 @@
 {
-  "updatedAt": "2026-11-30T14:18:18.073Z",
+  "updatedAt": "2026-12-01T06:42:22.540Z",
   "source": "Official NSE Mainboard & SME IPO Disclosures",
   "openIpos": [
-    {
-      "symbol": "FOODLINK",
-      "companyName": "Foodlink F&B Holdings (India) Limited",
-      "series": "EQ",
-      "issueStartDate": "26-Nov-2026",
-      "issueEndDate": "30-Nov-2026",
-      "issuePrice": "Rs.181 to Rs.191",
-      "issueSizeText": "1.05 Cr Shares",
-      "status": "Active",
-      "issueShares": 10474048,
-      "upperPrice": 191,
-      "issueSizeCr": 200.05,
-      "sharesOffered": 10474048,
-      "sharesBid": 21012264,
-      "totalSubscriptionTimes": 2.01,
-      "lotSize": 78,
-      "minInvestment": 14898,
-      "research": {
-        "issueType": "Book Building",
-        "issueStructure": "Initial Public offer comprising of Fresh issue aggregating up to Rs. 1920 million and Offer for Sale of up to 8,835,382 Equity Shares (Anchor Allocation portion of 84,99,483 Equity Shares)",
-        "faceValue": "Rs. 2 per Equity Share",
-        "tickSize": "Re. 1",
-        "bidLotText": "78 Equity Shares and in multiples thereof",
-        "lotSize": 78,
-        "minInvestment": 14898,
-        "discount": "",
-        "maxRetailAmount": "Rs. 2,00,000",
-        "maxEmployeeAmount": "",
-        "maxShareholderAmount": "",
-        "marketTimings": "10.00 a.m. to 5.00 p.m.",
-        "upiCutoff": "30-Nov-2026 (upto 5:00 PM) The new cut-off time for UPI mandate acceptance is 05:00 PM on last day of IPO bidding",
-        "leadManagers": "Equirus Capital Limited (formerly known as Equirus Capital Private Limited) and JM Financial Limited",
-        "sponsorBank": "Axis Bank Limited and HDFC Bank Limited",
-        "registrarName": "MUFG Intime India Private Limited",
-        "registrarAddress": "C-101, 247 Park, 1st Floor, L B S Marg, Vikhroli (West) Mumbai 400083 Maharashtra, India",
-        "registrarContact": "Shanti Gopalkrishnan, +91 81081 14949, foodlink.ipo@in.mpms.mufg.com",
-        "documents": [
-          {
-            "label": "Red Herring Prospectus (RHP)",
-            "url": "https://nsearchives.nseindia.com/content/ipo/RHP_FOODLINK.zip"
-          },
-          {
-            "label": "Ratios / Basis of Issue Price",
-            "url": "https://nsearchives.nseindia.com/content/ipo/RATIOS_FOODLINK.zip"
-          },
-          {
-            "label": "Pre-Anchor Parameters",
-            "url": "https://nsearchives.nseindia.com/content/ipo/PREANCHOR_PARAMETERS_FOODLINK.zip"
-          },
-          {
-            "label": "Post-Anchor Parameters",
-            "url": "https://nsearchives.nseindia.com/content/ipo/POSTANCHOR_PARAMETERS_FOODLINK.zip"
-          },
-          {
-            "label": "Sample Application Forms",
-            "url": "https://nsearchives.nseindia.com/content/ipo/FORMS_FOODLINK.zip"
-          },
-          {
-            "label": "NSE e-Form Portal",
-            "url": "https://ipoforms.nseindia.com/issueforms/html/index.jsp"
-          }
-        ],
-        "subscription": [
-          {
-            "srNo": "1",
-            "category": "Qualified Institutional Buyers(QIBs)",
-            "offeredShares": 5613270,
-            "bidShares": 7272408,
-            "times": 1.3
-          },
-          {
-            "srNo": "1(a)",
-            "category": "Foreign Institutional Investors(FIIs)",
-            "offeredShares": null,
-            "bidShares": 5666310,
-            "times": null
-          },
-          {
-            "srNo": "1(b)",
-            "category": "Domestic Financial Institutions(Banks/ Financial Institutions(FIs)/ Insurance Companies)",
-            "offeredShares": null,
-            "bidShares": 0,
-            "times": null
-          },
-          {
-            "srNo": "1(c)",
-            "category": "Mutual funds",
-            "offeredShares": null,
-            "bidShares": 1492218,
-            "times": null
-          },
-          {
-            "srNo": "1(d)",
-            "category": "Others",
-            "offeredShares": null,
-            "bidShares": 113880,
-            "times": null
-          },
-          {
-            "srNo": "2",
-            "category": "Non Institutional Investors",
-            "offeredShares": 2916467,
-            "bidShares": 6240624,
-            "times": 2.14
-          },
-          {
-            "srNo": "2.1",
-            "category": "Non Institutional Investors(Bid amount of more than Ten Lakh Rupees)",
-            "offeredShares": 1944312,
-            "bidShares": 4253730,
-            "times": 2.19
-          },
-          {
-            "srNo": "2.1(a)",
-            "category": "Corporates",
-            "offeredShares": null,
-            "bidShares": 855972,
-            "times": null
-          },
-          {
-            "srNo": "2.1(b)",
-            "category": "Individuals(Other than RIIs)",
-            "offeredShares": null,
-            "bidShares": 3077646,
-            "times": null
-          },
-          {
-            "srNo": "2.1(c)",
-            "category": "Others",
-            "offeredShares": null,
-            "bidShares": 320112,
-            "times": null
-          },
-          {
-            "srNo": "2.2",
-            "category": "Non Institutional Investors(Bid amount of more than Two Lakh Rupees upto Ten Lakh Rupees)",
-            "offeredShares": 972155,
-            "bidShares": 1986894,
-            "times": 2.04
-          },
-          {
-            "srNo": "2.2(a)",
-            "category": "Corporates",
-            "offeredShares": null,
-            "bidShares": 18876,
-            "times": null
-          },
-          {
-            "srNo": "2.2(b)",
-            "category": "Individuals(Other than RIIs)",
-            "offeredShares": null,
-            "bidShares": 1936272,
-            "times": null
-          },
-          {
-            "srNo": "2.2(c)",
-            "category": "Others",
-            "offeredShares": null,
-            "bidShares": 31746,
-            "times": null
-          },
-          {
-            "srNo": "3",
-            "category": "Retail Individual Investors(RIIs)",
-            "offeredShares": 1944311,
-            "bidShares": 7499232,
-            "times": 3.86
-          },
-          {
-            "srNo": "3(a)",
-            "category": "Cut Off",
-            "offeredShares": null,
-            "bidShares": 6794034,
-            "times": null
-          },
-          {
-            "srNo": "3(b)",
-            "category": "Price bids",
-            "offeredShares": null,
-            "bidShares": 705198,
-            "times": null
-          },
-          {
-            "srNo": "",
-            "category": "Total",
-            "offeredShares": 10474048,
-            "bidShares": 21012264,
-            "times": 2.01
-          }
-        ]
-      }
-    },
     {
       "symbol": "AIRPRO",
       "companyName": "Airpro Technology India Limited",
@@ -207,8 +15,8 @@
       "upperPrice": 99,
       "issueSizeCr": 35.64,
       "sharesOffered": 3600000,
-      "sharesBid": 3697200,
-      "totalSubscriptionTimes": 1.03,
+      "sharesBid": 4862400,
+      "totalSubscriptionTimes": 1.35,
       "lotSize": null,
       "minInvestment": null,
       "research": {
@@ -271,57 +79,55 @@
             "srNo": "2",
             "category": "Non Institutional Investors",
             "offeredShares": 0,
-            "bidShares": 1213200,
+            "bidShares": 1629600,
             "times": 0
           },
           {
             "srNo": "2(a)",
             "category": "Corporates",
             "offeredShares": null,
-            "bidShares": 0,
+            "bidShares": 180000,
             "times": null
           },
           {
             "srNo": "2(b)",
             "category": "Individuals(Other than RIIs)",
             "offeredShares": null,
-            "bidShares": 1141200,
+            "bidShares": 1366800,
             "times": null
           },
           {
             "srNo": "2(c)",
             "category": "others",
             "offeredShares": null,
-            "bidShares": 72000,
+            "bidShares": 82800,
             "times": null
           },
           {
             "srNo": "",
             "category": "Total",
             "offeredShares": 0,
-            "bidShares": 1213200,
+            "bidShares": 1629600,
             "times": 0
           }
         ]
       }
-    }
-  ],
-  "upcomingIpos": [
+    },
     {
       "symbol": "MATANGI",
       "companyName": "Matangi Rubber Limited",
-      "series": "Equity",
+      "series": "EQ",
       "issueStartDate": "01-Dec-2026",
       "issueEndDate": "03-Dec-2026",
       "issuePrice": "Rs.163 to Rs.172",
       "issueSizeText": "50.94 L Shares",
-      "status": "Forthcoming",
+      "status": "Active",
       "issueShares": 5093891,
       "upperPrice": 172,
       "issueSizeCr": 87.61,
       "sharesOffered": 5093891,
-      "sharesBid": null,
-      "totalSubscriptionTimes": 0,
+      "sharesBid": 12047847,
+      "totalSubscriptionTimes": 2.37,
       "lotSize": 87,
       "minInvestment": 14964,
       "research": {
@@ -367,11 +173,130 @@
         ],
         "subscription": [
           {
+            "srNo": "1",
+            "category": "Qualified Institutional Buyers(QIBs)",
+            "offeredShares": 1455395,
+            "bidShares": 5093850,
+            "times": 3.5
+          },
+          {
+            "srNo": "1(a)",
+            "category": "Foreign Institutional Investors(FIIs)",
+            "offeredShares": null,
+            "bidShares": 0,
+            "times": null
+          },
+          {
+            "srNo": "1(b)",
+            "category": "Domestic Financial Institutions(Banks/ Financial Institutions(FIs)/ Insurance Companies)",
+            "offeredShares": null,
+            "bidShares": 0,
+            "times": null
+          },
+          {
+            "srNo": "1(c)",
+            "category": "Mutual funds",
+            "offeredShares": null,
+            "bidShares": 0,
+            "times": null
+          },
+          {
+            "srNo": "1(d)",
+            "category": "Others",
+            "offeredShares": null,
+            "bidShares": 5093850,
+            "times": null
+          },
+          {
+            "srNo": "2",
+            "category": "Non Institutional Investors",
+            "offeredShares": 1091550,
+            "bidShares": 1791591,
+            "times": 1.64
+          },
+          {
+            "srNo": "2.1",
+            "category": "Non Institutional Investors(Bid amount of more than Ten Lakh Rupees)",
+            "offeredShares": 727700,
+            "bidShares": 910368,
+            "times": 1.25
+          },
+          {
+            "srNo": "2.1(a)",
+            "category": "Corporates",
+            "offeredShares": null,
+            "bidShares": 0,
+            "times": null
+          },
+          {
+            "srNo": "2.1(b)",
+            "category": "Individuals(Other than RIIs)",
+            "offeredShares": null,
+            "bidShares": 904539,
+            "times": null
+          },
+          {
+            "srNo": "2.1(c)",
+            "category": "Others",
+            "offeredShares": null,
+            "bidShares": 5829,
+            "times": null
+          },
+          {
+            "srNo": "2.2",
+            "category": "Non Institutional Investors(Bid amount of more than Two Lakh Rupees upto Ten Lakh Rupees)",
+            "offeredShares": 363850,
+            "bidShares": 881223,
+            "times": 2.42
+          },
+          {
+            "srNo": "2.2(a)",
+            "category": "Corporates",
+            "offeredShares": null,
+            "bidShares": 2436,
+            "times": null
+          },
+          {
+            "srNo": "2.2(b)",
+            "category": "Individuals(Other than RIIs)",
+            "offeredShares": null,
+            "bidShares": 873915,
+            "times": null
+          },
+          {
+            "srNo": "2.2(c)",
+            "category": "Others",
+            "offeredShares": null,
+            "bidShares": 4872,
+            "times": null
+          },
+          {
+            "srNo": "3",
+            "category": "Retail Individual Investors(RIIs)",
+            "offeredShares": 2546946,
+            "bidShares": 5162406,
+            "times": 2.03
+          },
+          {
+            "srNo": "3(a)",
+            "category": "Cut Off",
+            "offeredShares": null,
+            "bidShares": 4517475,
+            "times": null
+          },
+          {
+            "srNo": "3(b)",
+            "category": "Price bids",
+            "offeredShares": null,
+            "bidShares": 644931,
+            "times": null
+          },
+          {
             "srNo": "",
             "category": "Total",
-            "offeredShares": 0,
-            "bidShares": 0,
-            "times": 0
+            "offeredShares": 5093891,
+            "bidShares": 12047847,
+            "times": 2.37
           }
         ]
       }
@@ -384,13 +309,13 @@
       "issueEndDate": "03-Dec-2026",
       "issuePrice": "Rs.175 to Rs.180",
       "issueSizeText": "21.60 L Shares",
-      "status": "Forthcoming",
+      "status": "Active",
       "issueShares": 2160000,
       "upperPrice": 180,
       "issueSizeCr": 38.88,
       "sharesOffered": 2160000,
-      "sharesBid": null,
-      "totalSubscriptionTimes": 0,
+      "sharesBid": 7219200,
+      "totalSubscriptionTimes": 3.34,
       "lotSize": null,
       "minInvestment": null,
       "research": {
@@ -415,15 +340,115 @@
         "documents": [],
         "subscription": [
           {
+            "srNo": "1",
+            "category": "Qualified Institutional Buyers(QIBs)",
+            "offeredShares": 0,
+            "bidShares": 6180800,
+            "times": 0
+          },
+          {
+            "srNo": "1(a)",
+            "category": "Foreign Institutional Investors(FIIs)",
+            "offeredShares": null,
+            "bidShares": 0,
+            "times": null
+          },
+          {
+            "srNo": "1(b)",
+            "category": "Domestic Financial Institutions(Banks/ Financial Institutions(FIs)/ Insurance Companies)",
+            "offeredShares": null,
+            "bidShares": 0,
+            "times": null
+          },
+          {
+            "srNo": "1(c)",
+            "category": "Mutual funds",
+            "offeredShares": null,
+            "bidShares": 0,
+            "times": null
+          },
+          {
+            "srNo": "1(d)",
+            "category": "Others",
+            "offeredShares": null,
+            "bidShares": 6180800,
+            "times": null
+          },
+          {
+            "srNo": "2",
+            "category": "Non Institutional Investors",
+            "offeredShares": 0,
+            "bidShares": 265600,
+            "times": 0
+          },
+          {
+            "srNo": "2.1",
+            "category": "Non Institutional Investors(Bid amount of more than Ten Lakh Rupees)",
+            "offeredShares": 0,
+            "bidShares": 184800,
+            "times": 0
+          },
+          {
+            "srNo": "2.1(a)",
+            "category": "Corporates",
+            "offeredShares": null,
+            "bidShares": 0,
+            "times": null
+          },
+          {
+            "srNo": "2.1(b)",
+            "category": "Individuals(Other than RIIs)",
+            "offeredShares": null,
+            "bidShares": 184800,
+            "times": null
+          },
+          {
+            "srNo": "2.1(c)",
+            "category": "Others",
+            "offeredShares": null,
+            "bidShares": 0,
+            "times": null
+          },
+          {
+            "srNo": "2.2",
+            "category": "Non Institutional Investors(Bid amount of more than Two Lakh Rupees upto Ten Lakh Rupees)",
+            "offeredShares": 0,
+            "bidShares": 80800,
+            "times": 0
+          },
+          {
+            "srNo": "2.2(a)",
+            "category": "Corporates",
+            "offeredShares": null,
+            "bidShares": 4000,
+            "times": null
+          },
+          {
+            "srNo": "2.2(b)",
+            "category": "Individuals(Other than RIIs)",
+            "offeredShares": null,
+            "bidShares": 76800,
+            "times": null
+          },
+          {
+            "srNo": "2.2(c)",
+            "category": "Others",
+            "offeredShares": null,
+            "bidShares": 0,
+            "times": null
+          },
+          {
             "srNo": "",
             "category": "Total",
             "offeredShares": 0,
-            "bidShares": 0,
+            "bidShares": 6446400,
             "times": 0
           }
         ]
       }
-    },
+    }
+  ],
+  "upcomingIpos": [
     {
       "symbol": "MONOMARK",
       "companyName": "Monomark Engineering (India) Limited",
@@ -557,6 +582,21 @@
   ],
   "pastIpos": [
     {
+      "symbol": "FOODLINK",
+      "companyName": "Foodlink F&B Holdings (India) Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "26-NOV-2026",
+      "ipoEndDate": "30-NOV-2026",
+      "listingDate": "--",
+      "priceRange": "Rs.181 to Rs.191",
+      "issuePrice": null,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
       "symbol": "SHREESIDHI",
       "companyName": "Shree Siddhivinayak Greentech Industries Limited",
       "securityType": "SME",
@@ -632,21 +672,6 @@
       "sector": ""
     },
     {
-      "symbol": "HGSINDIALT",
-      "companyName": "HGS (India) Limited",
-      "securityType": "SME",
-      "ipoStartDate": "30-OCT-2026",
-      "ipoEndDate": "03-NOV-2026",
-      "listingDate": "06-NOV-2026",
-      "priceRange": "Rs.114 to Rs.120",
-      "issuePrice": 120,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "MAXENGS",
       "companyName": "Maxwell Engineering Solutions Limited",
       "securityType": "SME",
@@ -655,6 +680,21 @@
       "listingDate": "06-NOV-2026",
       "priceRange": "Rs.150 to Rs.158",
       "issuePrice": 158,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "HGSINDIALT",
+      "companyName": "HGS (India) Limited",
+      "securityType": "SME",
+      "ipoStartDate": "30-OCT-2026",
+      "ipoEndDate": "03-NOV-2026",
+      "listingDate": "06-NOV-2026",
+      "priceRange": "Rs.114 to Rs.120",
+      "issuePrice": 120,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -692,21 +732,6 @@
       "sector": "Retail & Lifestyle"
     },
     {
-      "symbol": "SFCTECH",
-      "companyName": "SFC Environmental Technologies Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "27-OCT-2026",
-      "ipoEndDate": "29-OCT-2026",
-      "listingDate": "03-NOV-2026",
-      "priceRange": "Rs.313 to Rs.330",
-      "issuePrice": 330,
-      "cmp": 425.1,
-      "gainPct": 28.82,
-      "marketCapCr": 2452,
-      "pe": 45.6,
-      "sector": "Capital Goods & Industrial Machinery"
-    },
-    {
       "symbol": "BLSPOLY",
       "companyName": "BLS Polymers Limited",
       "securityType": "Equity",
@@ -719,6 +744,21 @@
       "gainPct": 75.83,
       "marketCapCr": 3626,
       "pe": 41.2,
+      "sector": "Capital Goods & Industrial Machinery"
+    },
+    {
+      "symbol": "SFCTECH",
+      "companyName": "SFC Environmental Technologies Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "27-OCT-2026",
+      "ipoEndDate": "29-OCT-2026",
+      "listingDate": "03-NOV-2026",
+      "priceRange": "Rs.313 to Rs.330",
+      "issuePrice": 330,
+      "cmp": 425.1,
+      "gainPct": 28.82,
+      "marketCapCr": 2452,
+      "pe": 45.6,
       "sector": "Capital Goods & Industrial Machinery"
     },
     {
@@ -737,21 +777,6 @@
       "sector": "Capital Markets & Asset Management"
     },
     {
-      "symbol": "PARASHLTH",
-      "companyName": "Paras Healthcare Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "21-OCT-2026",
-      "ipoEndDate": "23-OCT-2026",
-      "listingDate": "28-OCT-2026",
-      "priceRange": "Rs.660 to Rs.693",
-      "issuePrice": 693,
-      "cmp": 873.45,
-      "gainPct": 26.04,
-      "marketCapCr": 8779,
-      "pe": 56.3,
-      "sector": "Pharmaceuticals & Healthcare"
-    },
-    {
       "symbol": "JPL",
       "companyName": "Jio Platforms Limited",
       "securityType": "Equity",
@@ -767,19 +792,19 @@
       "sector": "Media & Telecommunications"
     },
     {
-      "symbol": "BONFIG",
-      "companyName": "Bonfiglioli Transmissions Limited",
+      "symbol": "PARASHLTH",
+      "companyName": "Paras Healthcare Limited",
       "securityType": "Equity",
-      "ipoStartDate": "15-OCT-2026",
-      "ipoEndDate": "19-OCT-2026",
-      "listingDate": "23-OCT-2026",
-      "priceRange": "Rs.558 to Rs.586",
-      "issuePrice": 586,
-      "cmp": 811.55,
-      "gainPct": 38.49,
-      "marketCapCr": 15249,
-      "pe": 43.8,
-      "sector": "Capital Goods & Industrial Machinery"
+      "ipoStartDate": "21-OCT-2026",
+      "ipoEndDate": "23-OCT-2026",
+      "listingDate": "28-OCT-2026",
+      "priceRange": "Rs.660 to Rs.693",
+      "issuePrice": 693,
+      "cmp": 873.45,
+      "gainPct": 26.04,
+      "marketCapCr": 8779,
+      "pe": 56.3,
+      "sector": "Pharmaceuticals & Healthcare"
     },
     {
       "symbol": "ZETWERK",
@@ -810,6 +835,21 @@
       "marketCapCr": 5241,
       "pe": 131,
       "sector": "Pharmaceuticals & Healthcare"
+    },
+    {
+      "symbol": "BONFIG",
+      "companyName": "Bonfiglioli Transmissions Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "15-OCT-2026",
+      "ipoEndDate": "19-OCT-2026",
+      "listingDate": "23-OCT-2026",
+      "priceRange": "Rs.558 to Rs.586",
+      "issuePrice": 586,
+      "cmp": 811.55,
+      "gainPct": 38.49,
+      "marketCapCr": 15249,
+      "pe": 43.8,
+      "sector": "Capital Goods & Industrial Machinery"
     },
     {
       "symbol": "TONBO",
@@ -917,21 +957,6 @@
       "sector": ""
     },
     {
-      "symbol": "NITYAS",
-      "companyName": "Nityas Gems and Jewellery Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "30-SEP-2026",
-      "ipoEndDate": "05-OCT-2026",
-      "listingDate": "08-OCT-2026",
-      "priceRange": "Rs.70 to Rs.75",
-      "issuePrice": 75,
-      "cmp": 62.07,
-      "gainPct": -17.24,
-      "marketCapCr": 278,
-      "pe": 12.8,
-      "sector": "Retail & Lifestyle"
-    },
-    {
       "symbol": "VNL",
       "companyName": "Vishal Nirmiti Limited",
       "securityType": "Equity",
@@ -945,6 +970,21 @@
       "marketCapCr": 227,
       "pe": 8.1,
       "sector": "Infrastructure & Construction"
+    },
+    {
+      "symbol": "NITYAS",
+      "companyName": "Nityas Gems and Jewellery Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "30-SEP-2026",
+      "ipoEndDate": "05-OCT-2026",
+      "listingDate": "08-OCT-2026",
+      "priceRange": "Rs.70 to Rs.75",
+      "issuePrice": 75,
+      "cmp": 62.07,
+      "gainPct": -17.24,
+      "marketCapCr": 278,
+      "pe": 12.8,
+      "sector": "Retail & Lifestyle"
     },
     {
       "symbol": "EVENTIONS",
@@ -1007,19 +1047,19 @@
       "sector": "Information Technology"
     },
     {
-      "symbol": "ACEVECTOR",
-      "companyName": "AceVector Limited",
+      "symbol": "GERMAN",
+      "companyName": "German Green Steel and Power Limited",
       "securityType": "Equity",
       "ipoStartDate": "25-SEP-2026",
       "ipoEndDate": "29-SEP-2026",
       "listingDate": "05-OCT-2026",
-      "priceRange": "Rs.30 to Rs.32",
-      "issuePrice": 32,
-      "cmp": 18.78,
-      "gainPct": -41.31,
-      "marketCapCr": 898,
-      "pe": null,
-      "sector": "Retail & Lifestyle"
+      "priceRange": "Rs.132 to Rs.139",
+      "issuePrice": 139,
+      "cmp": 108.76,
+      "gainPct": -21.76,
+      "marketCapCr": 596,
+      "pe": 9.8,
+      "sector": "Metals & Mining"
     },
     {
       "symbol": "RUNWALENTR",
@@ -1037,21 +1077,6 @@
       "sector": "Real Estate & Housing"
     },
     {
-      "symbol": "GERMAN",
-      "companyName": "German Green Steel and Power Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "25-SEP-2026",
-      "ipoEndDate": "29-SEP-2026",
-      "listingDate": "05-OCT-2026",
-      "priceRange": "Rs.132 to Rs.139",
-      "issuePrice": 139,
-      "cmp": 108.76,
-      "gainPct": -21.76,
-      "marketCapCr": 596,
-      "pe": 9.8,
-      "sector": "Metals & Mining"
-    },
-    {
       "symbol": "ORIENTCABL",
       "companyName": "Orient Cables (India) Limited",
       "securityType": "Equity",
@@ -1067,19 +1092,19 @@
       "sector": "Capital Goods & Industrial Machinery"
     },
     {
-      "symbol": "HIMALAYAN",
-      "companyName": "Himalayan Solar Limited",
-      "securityType": "SME",
+      "symbol": "ACEVECTOR",
+      "companyName": "AceVector Limited",
+      "securityType": "Equity",
       "ipoStartDate": "25-SEP-2026",
       "ipoEndDate": "29-SEP-2026",
       "listingDate": "05-OCT-2026",
-      "priceRange": "Rs.98 to Rs.103",
-      "issuePrice": 103,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
+      "priceRange": "Rs.30 to Rs.32",
+      "issuePrice": 32,
+      "cmp": 18.78,
+      "gainPct": -41.31,
+      "marketCapCr": 898,
       "pe": null,
-      "sector": ""
+      "sector": "Retail & Lifestyle"
     },
     {
       "symbol": "BMISL",
@@ -1097,19 +1122,19 @@
       "sector": ""
     },
     {
-      "symbol": "AONESTEELS",
-      "companyName": "A-One Steels India Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "24-SEP-2026",
-      "ipoEndDate": "28-SEP-2026",
-      "listingDate": "01-OCT-2026",
-      "priceRange": "Rs.385 to Rs.405",
-      "issuePrice": 405,
-      "cmp": 463.8,
-      "gainPct": 14.52,
-      "marketCapCr": 3177,
-      "pe": 23,
-      "sector": "Metals & Mining"
+      "symbol": "HIMALAYAN",
+      "companyName": "Himalayan Solar Limited",
+      "securityType": "SME",
+      "ipoStartDate": "25-SEP-2026",
+      "ipoEndDate": "29-SEP-2026",
+      "listingDate": "05-OCT-2026",
+      "priceRange": "Rs.98 to Rs.103",
+      "issuePrice": 103,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
     },
     {
       "symbol": "MONEYVIEW",
@@ -1127,6 +1152,21 @@
       "sector": "Information Technology"
     },
     {
+      "symbol": "AONESTEELS",
+      "companyName": "A-One Steels India Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "24-SEP-2026",
+      "ipoEndDate": "28-SEP-2026",
+      "listingDate": "01-OCT-2026",
+      "priceRange": "Rs.385 to Rs.405",
+      "issuePrice": 405,
+      "cmp": 463.8,
+      "gainPct": 14.52,
+      "marketCapCr": 3177,
+      "pe": 23,
+      "sector": "Metals & Mining"
+    },
+    {
       "symbol": "GREENASIA",
       "companyName": "Green Asia Impex Limited",
       "securityType": "SME",
@@ -1140,36 +1180,6 @@
       "marketCapCr": null,
       "pe": null,
       "sector": ""
-    },
-    {
-      "symbol": "ELEVATE",
-      "companyName": "Elevate Campuses Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "23-SEP-2026",
-      "ipoEndDate": "25-SEP-2026",
-      "listingDate": "30-SEP-2026",
-      "priceRange": "Rs.343 to Rs.362",
-      "issuePrice": 362,
-      "cmp": 306.85,
-      "gainPct": -15.23,
-      "marketCapCr": 2630,
-      "pe": 210.2,
-      "sector": "Hospitality & Tourism"
-    },
-    {
-      "symbol": "SWASTIKAIN",
-      "companyName": "Swastika Infra Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "23-SEP-2026",
-      "ipoEndDate": "25-SEP-2026",
-      "listingDate": "30-SEP-2026",
-      "priceRange": "Rs.175 to Rs.185",
-      "issuePrice": 185,
-      "cmp": 198.58,
-      "gainPct": 7.34,
-      "marketCapCr": 529,
-      "pe": 13.5,
-      "sector": "Infrastructure & Construction"
     },
     {
       "symbol": "ARMEE",
@@ -1187,6 +1197,36 @@
       "sector": "Information Technology"
     },
     {
+      "symbol": "SWASTIKAIN",
+      "companyName": "Swastika Infra Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "23-SEP-2026",
+      "ipoEndDate": "25-SEP-2026",
+      "listingDate": "30-SEP-2026",
+      "priceRange": "Rs.175 to Rs.185",
+      "issuePrice": 185,
+      "cmp": 198.58,
+      "gainPct": 7.34,
+      "marketCapCr": 529,
+      "pe": 13.5,
+      "sector": "Infrastructure & Construction"
+    },
+    {
+      "symbol": "ELEVATE",
+      "companyName": "Elevate Campuses Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "23-SEP-2026",
+      "ipoEndDate": "25-SEP-2026",
+      "listingDate": "30-SEP-2026",
+      "priceRange": "Rs.343 to Rs.362",
+      "issuePrice": 362,
+      "cmp": 306.85,
+      "gainPct": -15.23,
+      "marketCapCr": 2630,
+      "pe": 210.2,
+      "sector": "Hospitality & Tourism"
+    },
+    {
       "symbol": "ADROITIND",
       "companyName": "Adroit Industries (India) Limited",
       "securityType": "Equity",
@@ -1202,21 +1242,6 @@
       "sector": "Automotive & Ancillaries"
     },
     {
-      "symbol": "COREIN",
-      "companyName": "Coreintegra Consulting Services Limited",
-      "securityType": "SME",
-      "ipoStartDate": "23-SEP-2026",
-      "ipoEndDate": "25-SEP-2026",
-      "listingDate": "30-SEP-2026",
-      "priceRange": "Rs.74 to Rs.78",
-      "issuePrice": 78,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "POOJALOGIS",
       "companyName": "Pooja Logistics Limited",
       "securityType": "SME",
@@ -1225,6 +1250,21 @@
       "listingDate": "30-SEP-2026",
       "priceRange": "Rs.109 to Rs.115",
       "issuePrice": 115,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "COREIN",
+      "companyName": "Coreintegra Consulting Services Limited",
+      "securityType": "SME",
+      "ipoStartDate": "23-SEP-2026",
+      "ipoEndDate": "25-SEP-2026",
+      "listingDate": "30-SEP-2026",
+      "priceRange": "Rs.74 to Rs.78",
+      "issuePrice": 78,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -1292,21 +1332,6 @@
       "sector": "Textiles & Apparels"
     },
     {
-      "symbol": "KHERIAAUTO",
-      "companyName": "Kheria Autocomp Limited",
-      "securityType": "SME",
-      "ipoStartDate": "17-SEP-2026",
-      "ipoEndDate": "21-SEP-2026",
-      "listingDate": "24-SEP-2026",
-      "priceRange": "Rs.96 to Rs.101",
-      "issuePrice": 101,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "SPECTRAA",
       "companyName": "SpectraA Technology Solutions Limited",
       "securityType": "SME",
@@ -1315,6 +1340,21 @@
       "listingDate": "24-SEP-2026",
       "priceRange": "Rs.112 to Rs.118",
       "issuePrice": 118,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "KHERIAAUTO",
+      "companyName": "Kheria Autocomp Limited",
+      "securityType": "SME",
+      "ipoStartDate": "17-SEP-2026",
+      "ipoEndDate": "21-SEP-2026",
+      "listingDate": "24-SEP-2026",
+      "priceRange": "Rs.96 to Rs.101",
+      "issuePrice": 101,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -1397,64 +1437,19 @@
       "sector": "Real Estate & Housing"
     },
     {
-      "symbol": "MPIMANIPAL",
-      "companyName": "Manipal Payment and Identity Solutions Limited",
+      "symbol": "KARAMTARA",
+      "companyName": "Karamtara Engineering Limited",
       "securityType": "Equity",
       "ipoStartDate": "09-SEP-2026",
       "ipoEndDate": "11-SEP-2026",
       "listingDate": "17-SEP-2026",
-      "priceRange": "Rs.322 to Rs.339",
-      "issuePrice": 339,
-      "cmp": 305.7,
-      "gainPct": -9.82,
-      "marketCapCr": 6775,
-      "pe": 21.5,
-      "sector": "Information Technology"
-    },
-    {
-      "symbol": "ARCIL",
-      "companyName": "Asset Reconstruction Company (India) Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "09-SEP-2026",
-      "ipoEndDate": "11-SEP-2026",
-      "listingDate": "17-SEP-2026",
-      "priceRange": "Rs.132 to Rs.139",
-      "issuePrice": 139,
-      "cmp": 129.55,
-      "gainPct": -6.8,
-      "marketCapCr": 4213,
-      "pe": 7.3,
-      "sector": "Capital Markets & Asset Management"
-    },
-    {
-      "symbol": "STEAMHOUSE",
-      "companyName": "Steamhouse India Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "09-SEP-2026",
-      "ipoEndDate": "11-SEP-2026",
-      "listingDate": "17-SEP-2026",
-      "priceRange": "Rs.77 to Rs.81",
-      "issuePrice": 81,
-      "cmp": 172.12,
-      "gainPct": 112.49,
-      "marketCapCr": 4173,
-      "pe": 75.5,
+      "priceRange": "Rs.241 to Rs.254",
+      "issuePrice": 254,
+      "cmp": 374.4,
+      "gainPct": 47.4,
+      "marketCapCr": 11195,
+      "pe": 37.7,
       "sector": "Energy, Oil & Power"
-    },
-    {
-      "symbol": "RENTOMOJO",
-      "companyName": "Rentomojo Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "09-SEP-2026",
-      "ipoEndDate": "11-SEP-2026",
-      "listingDate": "17-SEP-2026",
-      "priceRange": "Rs.384 to Rs.404",
-      "issuePrice": 404,
-      "cmp": 594.25,
-      "gainPct": 47.09,
-      "marketCapCr": 5852,
-      "pe": 86.9,
-      "sector": "Capital Goods & Industrial Machinery"
     },
     {
       "symbol": "LCCPROJECT",
@@ -1472,19 +1467,64 @@
       "sector": "Infrastructure & Construction"
     },
     {
-      "symbol": "KARAMTARA",
-      "companyName": "Karamtara Engineering Limited",
+      "symbol": "RENTOMOJO",
+      "companyName": "Rentomojo Limited",
       "securityType": "Equity",
       "ipoStartDate": "09-SEP-2026",
       "ipoEndDate": "11-SEP-2026",
       "listingDate": "17-SEP-2026",
-      "priceRange": "Rs.241 to Rs.254",
-      "issuePrice": 254,
-      "cmp": 374.4,
-      "gainPct": 47.4,
-      "marketCapCr": 11195,
-      "pe": 37.7,
+      "priceRange": "Rs.384 to Rs.404",
+      "issuePrice": 404,
+      "cmp": 594.25,
+      "gainPct": 47.09,
+      "marketCapCr": 5852,
+      "pe": 86.9,
+      "sector": "Capital Goods & Industrial Machinery"
+    },
+    {
+      "symbol": "STEAMHOUSE",
+      "companyName": "Steamhouse India Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "09-SEP-2026",
+      "ipoEndDate": "11-SEP-2026",
+      "listingDate": "17-SEP-2026",
+      "priceRange": "Rs.77 to Rs.81",
+      "issuePrice": 81,
+      "cmp": 172.12,
+      "gainPct": 112.49,
+      "marketCapCr": 4173,
+      "pe": 75.5,
       "sector": "Energy, Oil & Power"
+    },
+    {
+      "symbol": "ARCIL",
+      "companyName": "Asset Reconstruction Company (India) Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "09-SEP-2026",
+      "ipoEndDate": "11-SEP-2026",
+      "listingDate": "17-SEP-2026",
+      "priceRange": "Rs.132 to Rs.139",
+      "issuePrice": 139,
+      "cmp": 129.55,
+      "gainPct": -6.8,
+      "marketCapCr": 4213,
+      "pe": 7.3,
+      "sector": "Capital Markets & Asset Management"
+    },
+    {
+      "symbol": "MPIMANIPAL",
+      "companyName": "Manipal Payment and Identity Solutions Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "09-SEP-2026",
+      "ipoEndDate": "11-SEP-2026",
+      "listingDate": "17-SEP-2026",
+      "priceRange": "Rs.322 to Rs.339",
+      "issuePrice": 339,
+      "cmp": 305.7,
+      "gainPct": -9.82,
+      "marketCapCr": 6775,
+      "pe": 21.5,
+      "sector": "Information Technology"
     },
     {
       "symbol": "VINOD",
@@ -1500,6 +1540,21 @@
       "marketCapCr": null,
       "pe": null,
       "sector": ""
+    },
+    {
+      "symbol": "GLASSWALL",
+      "companyName": "Glass Wall Systems (India) Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "08-SEP-2026",
+      "ipoEndDate": "10-SEP-2026",
+      "listingDate": "16-SEP-2026",
+      "priceRange": "Rs.172 to Rs.182",
+      "issuePrice": 182,
+      "cmp": 252.03,
+      "gainPct": 38.48,
+      "marketCapCr": 2139,
+      "pe": 27.4,
+      "sector": "Infrastructure & Construction"
     },
     {
       "symbol": "PRASOLCHEM",
@@ -1532,21 +1587,6 @@
       "sector": "Capital Goods & Industrial Machinery"
     },
     {
-      "symbol": "GLASSWALL",
-      "companyName": "Glass Wall Systems (India) Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "08-SEP-2026",
-      "ipoEndDate": "10-SEP-2026",
-      "listingDate": "16-SEP-2026",
-      "priceRange": "Rs.172 to Rs.182",
-      "issuePrice": 182,
-      "cmp": 252.03,
-      "gainPct": 38.48,
-      "marketCapCr": 2139,
-      "pe": 27.4,
-      "sector": "Infrastructure & Construction"
-    },
-    {
       "symbol": "PRANAV",
       "companyName": "Pranav Constructions Limited",
       "securityType": "Equity",
@@ -1577,21 +1617,6 @@
       "sector": ""
     },
     {
-      "symbol": "MOMSBELIEF",
-      "companyName": "Rays of Belief Limited- For Profit Social Enterprise (FPSE)",
-      "securityType": "Equity",
-      "ipoStartDate": "01-SEP-2026",
-      "ipoEndDate": "03-SEP-2026",
-      "listingDate": "--",
-      "priceRange": "Rs.227 to Rs.239",
-      "issuePrice": null,
-      "cmp": 314.99,
-      "gainPct": null,
-      "marketCapCr": 612,
-      "pe": 81.2,
-      "sector": "Pharmaceuticals & Healthcare"
-    },
-    {
       "symbol": "DEEPA",
       "companyName": "Deepa Jewellers Limited",
       "securityType": "Equity",
@@ -1605,6 +1630,21 @@
       "marketCapCr": 1665,
       "pe": 12.5,
       "sector": "Retail & Lifestyle"
+    },
+    {
+      "symbol": "MOMSBELIEF",
+      "companyName": "Rays of Belief Limited- For Profit Social Enterprise (FPSE)",
+      "securityType": "Equity",
+      "ipoStartDate": "01-SEP-2026",
+      "ipoEndDate": "03-SEP-2026",
+      "listingDate": "--",
+      "priceRange": "Rs.227 to Rs.239",
+      "issuePrice": null,
+      "cmp": 314.99,
+      "gainPct": null,
+      "marketCapCr": 612,
+      "pe": 81.2,
+      "sector": "Pharmaceuticals & Healthcare"
     },
     {
       "symbol": "PERNIASPOP",
@@ -1622,21 +1662,6 @@
       "sector": "Textiles & Apparels"
     },
     {
-      "symbol": "ASHUTOSH",
-      "companyName": "Ashutosh Fibre Limited",
-      "securityType": "SME",
-      "ipoStartDate": "31-AUG-2026",
-      "ipoEndDate": "02-SEP-2026",
-      "listingDate": "07-SEP-2026",
-      "priceRange": "Rs.87 to Rs.92",
-      "issuePrice": 92,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "SHANTIINOR",
       "companyName": "Shanti Inorganics Limited",
       "securityType": "SME",
@@ -1652,19 +1677,19 @@
       "sector": ""
     },
     {
-      "symbol": "ESDS",
-      "companyName": "ESDS Software Solution Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "28-AUG-2026",
-      "ipoEndDate": "01-SEP-2026",
-      "listingDate": "04-SEP-2026",
-      "priceRange": "Rs.408 to Rs.429",
-      "issuePrice": 429,
-      "cmp": 1136,
-      "gainPct": 164.8,
-      "marketCapCr": 12387,
-      "pe": 102,
-      "sector": "Information Technology"
+      "symbol": "ASHUTOSH",
+      "companyName": "Ashutosh Fibre Limited",
+      "securityType": "SME",
+      "ipoStartDate": "31-AUG-2026",
+      "ipoEndDate": "02-SEP-2026",
+      "listingDate": "07-SEP-2026",
+      "priceRange": "Rs.87 to Rs.92",
+      "issuePrice": 92,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
     },
     {
       "symbol": "PRIORITY",
@@ -1680,6 +1705,21 @@
       "marketCapCr": 397,
       "pe": 14.2,
       "sector": "Retail & Lifestyle"
+    },
+    {
+      "symbol": "ESDS",
+      "companyName": "ESDS Software Solution Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "28-AUG-2026",
+      "ipoEndDate": "01-SEP-2026",
+      "listingDate": "04-SEP-2026",
+      "priceRange": "Rs.408 to Rs.429",
+      "issuePrice": 429,
+      "cmp": 1136,
+      "gainPct": 164.8,
+      "marketCapCr": 12387,
+      "pe": 102,
+      "sector": "Information Technology"
     },
     {
       "symbol": "LUMINO",
@@ -1727,21 +1767,6 @@
       "sector": ""
     },
     {
-      "symbol": "HTEL",
-      "companyName": "Hy-Tech Engineers Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "24-AUG-2026",
-      "ipoEndDate": "27-AUG-2026",
-      "listingDate": "01-SEP-2026",
-      "priceRange": "Rs.50 to Rs.53",
-      "issuePrice": 53,
-      "cmp": 68.13,
-      "gainPct": 28.55,
-      "marketCapCr": 579,
-      "pe": 16.4,
-      "sector": "Capital Goods & Industrial Machinery"
-    },
-    {
       "symbol": "SKYWAYS",
       "companyName": "Skyways Air Services Limited",
       "securityType": "Equity",
@@ -1755,6 +1780,21 @@
       "marketCapCr": 1461,
       "pe": 19,
       "sector": "Logistics & Transport"
+    },
+    {
+      "symbol": "HTEL",
+      "companyName": "Hy-Tech Engineers Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "24-AUG-2026",
+      "ipoEndDate": "27-AUG-2026",
+      "listingDate": "01-SEP-2026",
+      "priceRange": "Rs.50 to Rs.53",
+      "issuePrice": 53,
+      "cmp": 68.13,
+      "gainPct": 28.55,
+      "marketCapCr": 579,
+      "pe": 16.4,
+      "sector": "Capital Goods & Industrial Machinery"
     },
     {
       "symbol": "SYMBIOTEC",
@@ -2042,21 +2082,6 @@
       "sector": "Automotive & Ancillaries"
     },
     {
-      "symbol": "TECHNOCRAF",
-      "companyName": "Technocraft Ventures Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "07-AUG-2026",
-      "ipoEndDate": "11-AUG-2026",
-      "listingDate": "14-AUG-2026",
-      "priceRange": "Rs.200 to Rs.212",
-      "issuePrice": 212,
-      "cmp": 508.3,
-      "gainPct": 139.76,
-      "marketCapCr": 1654,
-      "pe": 36.7,
-      "sector": "Infrastructure & Construction"
-    },
-    {
       "symbol": "LEAP",
       "companyName": "Leap India Limited",
       "securityType": "Equity",
@@ -2070,6 +2095,21 @@
       "marketCapCr": null,
       "pe": null,
       "sector": ""
+    },
+    {
+      "symbol": "TECHNOCRAF",
+      "companyName": "Technocraft Ventures Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "07-AUG-2026",
+      "ipoEndDate": "11-AUG-2026",
+      "listingDate": "14-AUG-2026",
+      "priceRange": "Rs.200 to Rs.212",
+      "issuePrice": 212,
+      "cmp": 508.3,
+      "gainPct": 139.76,
+      "marketCapCr": 1654,
+      "pe": 36.7,
+      "sector": "Infrastructure & Construction"
     },
     {
       "symbol": "OPTIMYSTIX",
@@ -2372,21 +2412,6 @@
       "sector": "Chemicals & Materials"
     },
     {
-      "symbol": "VMOBILE",
-      "companyName": "Vinit Mobile Limited",
-      "securityType": "SME",
-      "ipoStartDate": "30-JUN-2026",
-      "ipoEndDate": "02-JUL-2026",
-      "listingDate": "07-JUL-2026",
-      "priceRange": "Rs.150 to Rs.158",
-      "issuePrice": 158,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "TEJA",
       "companyName": "Teja Engineering Industries Limited",
       "securityType": "SME",
@@ -2395,6 +2420,21 @@
       "listingDate": "07-JUL-2026",
       "priceRange": "Rs.220",
       "issuePrice": 220,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "VMOBILE",
+      "companyName": "Vinit Mobile Limited",
+      "securityType": "SME",
+      "ipoStartDate": "30-JUN-2026",
+      "ipoEndDate": "02-JUL-2026",
+      "listingDate": "07-JUL-2026",
+      "priceRange": "Rs.150 to Rs.158",
+      "issuePrice": 158,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -2462,21 +2502,6 @@
       "sector": ""
     },
     {
-      "symbol": "CORDELIA",
-      "companyName": "Waterways Leisure Tourism Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "23-JUN-2026",
-      "ipoEndDate": "25-JUN-2026",
-      "listingDate": "01-JUL-2026",
-      "priceRange": "Rs.769 to Rs.808",
-      "issuePrice": 808,
-      "cmp": 81.72,
-      "gainPct": -89.89,
-      "marketCapCr": 5448,
-      "pe": 8.7,
-      "sector": "Logistics & Transport"
-    },
-    {
       "symbol": "RAMBHAJO",
       "companyName": "Advit Jewels Limited",
       "securityType": "Equity",
@@ -2490,6 +2515,21 @@
       "marketCapCr": 1458,
       "pe": 29.5,
       "sector": "Retail & Lifestyle"
+    },
+    {
+      "symbol": "CORDELIA",
+      "companyName": "Waterways Leisure Tourism Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "23-JUN-2026",
+      "ipoEndDate": "25-JUN-2026",
+      "listingDate": "01-JUL-2026",
+      "priceRange": "Rs.769 to Rs.808",
+      "issuePrice": 808,
+      "cmp": 81.72,
+      "gainPct": -89.89,
+      "marketCapCr": 5448,
+      "pe": 8.7,
+      "sector": "Logistics & Transport"
     },
     {
       "symbol": "SHREEDHAR",
@@ -2612,21 +2652,6 @@
       "sector": "Metals & Mining"
     },
     {
-      "symbol": "QLINE",
-      "companyName": "Q-Line Biotech Limited",
-      "securityType": "SME",
-      "ipoStartDate": "21-MAY-2026",
-      "ipoEndDate": "25-MAY-2026",
-      "listingDate": "29-MAY-2026",
-      "priceRange": "Rs.326 to Rs.343",
-      "issuePrice": 343,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "BMLL",
       "companyName": "Bio Medica Laboratories Limited",
       "securityType": "SME",
@@ -2635,6 +2660,21 @@
       "listingDate": "29-MAY-2026",
       "priceRange": "Rs.132 to Rs.139",
       "issuePrice": 139,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "QLINE",
+      "companyName": "Q-Line Biotech Limited",
+      "securityType": "SME",
+      "ipoStartDate": "21-MAY-2026",
+      "ipoEndDate": "25-MAY-2026",
+      "listingDate": "29-MAY-2026",
+      "priceRange": "Rs.326 to Rs.343",
+      "issuePrice": 343,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -2822,21 +2862,6 @@
       "sector": ""
     },
     {
-      "symbol": "SAIPARENT",
-      "companyName": "Sai Parenteral's Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "24-MAR-2026",
-      "ipoEndDate": "27-MAR-2026",
-      "listingDate": "02-APR-2026",
-      "priceRange": "Rs.372 to Rs.392",
-      "issuePrice": 392,
-      "cmp": 471.45,
-      "gainPct": 20.27,
-      "marketCapCr": 1924,
-      "pe": 71,
-      "sector": "Pharmaceuticals & Healthcare"
-    },
-    {
       "symbol": "POWERICA",
       "companyName": "Powerica Limited",
       "securityType": "Equity",
@@ -2850,6 +2875,21 @@
       "marketCapCr": 6041,
       "pe": 27.8,
       "sector": "Capital Goods & Industrial Machinery"
+    },
+    {
+      "symbol": "SAIPARENT",
+      "companyName": "Sai Parenteral's Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "24-MAR-2026",
+      "ipoEndDate": "27-MAR-2026",
+      "listingDate": "02-APR-2026",
+      "priceRange": "Rs.372 to Rs.392",
+      "issuePrice": 392,
+      "cmp": 471.45,
+      "gainPct": 20.27,
+      "marketCapCr": 1924,
+      "pe": 71,
+      "sector": "Pharmaceuticals & Healthcare"
     },
     {
       "symbol": "AMIRCHAND",
@@ -3092,21 +3132,6 @@
       "sector": "Retail & Lifestyle"
     },
     {
-      "symbol": "CLEANMAX",
-      "companyName": "Clean Max Enviro Energy Solutions Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "23-FEB-2026",
-      "ipoEndDate": "25-FEB-2026",
-      "listingDate": "02-MAR-2026",
-      "priceRange": "Rs.1000 to Rs.1053",
-      "issuePrice": 1053,
-      "cmp": 1304.8,
-      "gainPct": 23.91,
-      "marketCapCr": 15281,
-      "pe": 16,
-      "sector": "Energy, Oil & Power"
-    },
-    {
       "symbol": "SRTL",
       "companyName": "Shree Ram Twistex Limited",
       "securityType": "Equity",
@@ -3120,6 +3145,21 @@
       "marketCapCr": 120,
       "pe": 7.2,
       "sector": "Textiles & Apparels"
+    },
+    {
+      "symbol": "CLEANMAX",
+      "companyName": "Clean Max Enviro Energy Solutions Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "23-FEB-2026",
+      "ipoEndDate": "25-FEB-2026",
+      "listingDate": "02-MAR-2026",
+      "priceRange": "Rs.1000 to Rs.1053",
+      "issuePrice": 1053,
+      "cmp": 1304.8,
+      "gainPct": 23.91,
+      "marketCapCr": 15281,
+      "pe": 16,
+      "sector": "Energy, Oil & Power"
     },
     {
       "symbol": "MOBILISE",
@@ -3197,21 +3237,6 @@
       "sector": ""
     },
     {
-      "symbol": "AYE",
-      "companyName": "Aye Finance Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "09-FEB-2026",
-      "ipoEndDate": "11-FEB-2026",
-      "listingDate": "16-FEB-2026",
-      "priceRange": "Rs.122 to Rs.129",
-      "issuePrice": 129,
-      "cmp": 129.64,
-      "gainPct": 0.5,
-      "marketCapCr": 3213,
-      "pe": 10.3,
-      "sector": "Financial Services & NBFC"
-    },
-    {
       "symbol": "FRACTAL",
       "companyName": "Fractal Analytics Limited",
       "securityType": "Equity",
@@ -3225,6 +3250,21 @@
       "marketCapCr": 13926,
       "pe": 50.4,
       "sector": "Information Technology"
+    },
+    {
+      "symbol": "AYE",
+      "companyName": "Aye Finance Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "09-FEB-2026",
+      "ipoEndDate": "11-FEB-2026",
+      "listingDate": "16-FEB-2026",
+      "priceRange": "Rs.122 to Rs.129",
+      "issuePrice": 129,
+      "cmp": 129.64,
+      "gainPct": 0.5,
+      "marketCapCr": 3213,
+      "pe": 10.3,
+      "sector": "Financial Services & NBFC"
     },
     {
       "symbol": "BIOPOL",
@@ -3257,21 +3297,6 @@
       "sector": ""
     },
     {
-      "symbol": "GJL",
-      "companyName": "Grover Jewells Limited",
-      "securityType": "SME",
-      "ipoStartDate": "04-FEB-2026",
-      "ipoEndDate": "06-FEB-2026",
-      "listingDate": "11-FEB-2026",
-      "priceRange": "Rs.83 to Rs.88",
-      "issuePrice": 88,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "BRANDMAN",
       "companyName": "Brandman Retail Limited",
       "securityType": "SME",
@@ -3280,6 +3305,21 @@
       "listingDate": "11-FEB-2026",
       "priceRange": "Rs.167 to Rs.176",
       "issuePrice": 176,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "GJL",
+      "companyName": "Grover Jewells Limited",
+      "securityType": "SME",
+      "ipoStartDate": "04-FEB-2026",
+      "ipoEndDate": "06-FEB-2026",
+      "listingDate": "11-FEB-2026",
+      "priceRange": "Rs.83 to Rs.88",
+      "issuePrice": 88,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -3332,13 +3372,13 @@
       "sector": "Logistics & Transport"
     },
     {
-      "symbol": "PFCZCB1",
-      "companyName": "Power Finance Corporation Limited (Zero Coupon NCD)",
+      "symbol": "PFC2026",
+      "companyName": "Power Finance Corporation Limited",
       "securityType": "DEBT",
       "ipoStartDate": "16-JAN-2026",
       "ipoEndDate": "30-JAN-2026",
-      "listingDate": "--",
-      "priceRange": "Rs.100000",
+      "listingDate": "01-DEC-2026",
+      "priceRange": "Rs.1000",
       "issuePrice": null,
       "cmp": null,
       "gainPct": null,
@@ -3347,13 +3387,13 @@
       "sector": ""
     },
     {
-      "symbol": "PFC2026",
-      "companyName": "Power Finance Corporation Limited",
+      "symbol": "PFCZCB1",
+      "companyName": "Power Finance Corporation Limited (Zero Coupon NCD)",
       "securityType": "DEBT",
       "ipoStartDate": "16-JAN-2026",
       "ipoEndDate": "30-JAN-2026",
-      "listingDate": "19-NOV-2026",
-      "priceRange": "Rs.1000",
+      "listingDate": "--",
+      "priceRange": "Rs.100000",
       "issuePrice": null,
       "cmp": null,
       "gainPct": null,
@@ -3512,21 +3552,6 @@
       "sector": ""
     },
     {
-      "symbol": "SOCL",
-      "companyName": "Sundrex Oil Company Limited",
-      "securityType": "SME",
-      "ipoStartDate": "22-DEC-2025",
-      "ipoEndDate": "24-DEC-2025",
-      "listingDate": "30-DEC-2025",
-      "priceRange": "RS.81 to RS.86",
-      "issuePrice": 86,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "SHYAMDHANI",
       "companyName": "Shyam Dhani Industries Limited",
       "securityType": "SME",
@@ -3535,6 +3560,21 @@
       "listingDate": "30-DEC-2025",
       "priceRange": "RS.65 to RS.70",
       "issuePrice": 70,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "SOCL",
+      "companyName": "Sundrex Oil Company Limited",
+      "securityType": "SME",
+      "ipoStartDate": "22-DEC-2025",
+      "ipoEndDate": "24-DEC-2025",
+      "listingDate": "30-DEC-2025",
+      "priceRange": "RS.81 to RS.86",
+      "issuePrice": 86,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -3587,21 +3627,6 @@
       "sector": "Capital Markets & Asset Management"
     },
     {
-      "symbol": "EXIMROUTES",
-      "companyName": "Exim Routes Limited",
-      "securityType": "SME",
-      "ipoStartDate": "12-DEC-2025",
-      "ipoEndDate": "16-DEC-2025",
-      "listingDate": "19-DEC-2025",
-      "priceRange": "RS.83 to RS.88",
-      "issuePrice": 88,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "ASHWINI",
       "companyName": "Ashwini Container Movers Limited",
       "securityType": "SME",
@@ -3610,6 +3635,21 @@
       "listingDate": "19-DEC-2025",
       "priceRange": "RS.135 to RS.142",
       "issuePrice": 142,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "EXIMROUTES",
+      "companyName": "Exim Routes Limited",
+      "securityType": "SME",
+      "ipoStartDate": "12-DEC-2025",
+      "ipoEndDate": "16-DEC-2025",
+      "listingDate": "19-DEC-2025",
+      "priceRange": "RS.83 to RS.88",
+      "issuePrice": 88,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -3677,21 +3717,6 @@
       "sector": "Pharmaceuticals & Healthcare"
     },
     {
-      "symbol": "ENCOMPAS",
-      "companyName": "Encompass Design India Limited",
-      "securityType": "SME",
-      "ipoStartDate": "05-DEC-2025",
-      "ipoEndDate": "09-DEC-2025",
-      "listingDate": "12-DEC-2025",
-      "priceRange": "RS.101 to RS.107",
-      "issuePrice": 107,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "FWSTC",
       "companyName": "Flywings Simulator Training Centre Limited",
       "securityType": "SME",
@@ -3700,6 +3725,21 @@
       "listingDate": "12-DEC-2025",
       "priceRange": "RS.181 to RS.191",
       "issuePrice": 191,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "ENCOMPAS",
+      "companyName": "Encompass Design India Limited",
+      "securityType": "SME",
+      "ipoStartDate": "05-DEC-2025",
+      "ipoEndDate": "09-DEC-2025",
+      "listingDate": "12-DEC-2025",
+      "priceRange": "RS.101 to RS.107",
+      "issuePrice": 107,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -3722,21 +3762,6 @@
       "sector": "Capital Goods & Industrial Machinery"
     },
     {
-      "symbol": "VIDYAWIRES",
-      "companyName": "Vidya Wires Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "03-DEC-2025",
-      "ipoEndDate": "05-DEC-2025",
-      "listingDate": "10-DEC-2025",
-      "priceRange": "Rs.48 to Rs.52",
-      "issuePrice": 52,
-      "cmp": 71.6,
-      "gainPct": 37.69,
-      "marketCapCr": 1488,
-      "pe": 21.6,
-      "sector": "Capital Goods & Industrial Machinery"
-    },
-    {
       "symbol": "MEESHO",
       "companyName": "Meesho Limited",
       "securityType": "Equity",
@@ -3750,6 +3775,21 @@
       "marketCapCr": 121327,
       "pe": 73.3,
       "sector": "Retail & Lifestyle"
+    },
+    {
+      "symbol": "VIDYAWIRES",
+      "companyName": "Vidya Wires Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "03-DEC-2025",
+      "ipoEndDate": "05-DEC-2025",
+      "listingDate": "10-DEC-2025",
+      "priceRange": "Rs.48 to Rs.52",
+      "issuePrice": 52,
+      "cmp": 71.6,
+      "gainPct": 37.69,
+      "marketCapCr": 1488,
+      "pe": 21.6,
+      "sector": "Capital Goods & Industrial Machinery"
     },
     {
       "symbol": "SHRIKANHA",
@@ -3782,6 +3822,21 @@
       "sector": ""
     },
     {
+      "symbol": "INVICTA",
+      "companyName": "Invicta Diagnostic Limited",
+      "securityType": "SME",
+      "ipoStartDate": "01-DEC-2025",
+      "ipoEndDate": "03-DEC-2025",
+      "listingDate": "08-DEC-2025",
+      "priceRange": "RS.80 to RS.85",
+      "issuePrice": 85,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
       "symbol": "CSSL",
       "companyName": "Clear Secured Services Limited",
       "securityType": "SME",
@@ -3805,21 +3860,6 @@
       "listingDate": "08-DEC-2025",
       "priceRange": "RS.52 to RS.56",
       "issuePrice": 56,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
-      "symbol": "INVICTA",
-      "companyName": "Invicta Diagnostic Limited",
-      "securityType": "SME",
-      "ipoStartDate": "01-DEC-2025",
-      "ipoEndDate": "03-DEC-2025",
-      "listingDate": "08-DEC-2025",
-      "priceRange": "RS.80 to RS.85",
-      "issuePrice": 85,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -4112,21 +4152,6 @@
       "sector": ""
     },
     {
-      "symbol": "CRAMC",
-      "companyName": "Canara Robeco Asset Management Company Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "09-OCT-2025",
-      "ipoEndDate": "13-OCT-2025",
-      "listingDate": "16-OCT-2025",
-      "priceRange": "Rs.253 to Rs.266",
-      "issuePrice": 266,
-      "cmp": 227.89,
-      "gainPct": -14.33,
-      "marketCapCr": 4527,
-      "pe": 19.9,
-      "sector": "Capital Markets & Asset Management"
-    },
-    {
       "symbol": "RUBICON",
       "companyName": "Rubicon Research Limited",
       "securityType": "Equity",
@@ -4140,6 +4165,21 @@
       "marketCapCr": 31112,
       "pe": 123,
       "sector": "Pharmaceuticals & Healthcare"
+    },
+    {
+      "symbol": "CRAMC",
+      "companyName": "Canara Robeco Asset Management Company Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "09-OCT-2025",
+      "ipoEndDate": "13-OCT-2025",
+      "listingDate": "16-OCT-2025",
+      "priceRange": "Rs.253 to Rs.266",
+      "issuePrice": 266,
+      "cmp": 227.89,
+      "gainPct": -14.33,
+      "marketCapCr": 4527,
+      "pe": 19.9,
+      "sector": "Capital Markets & Asset Management"
     },
     {
       "symbol": "LGEINDIA",
@@ -4187,12 +4227,12 @@
       "sector": ""
     },
     {
-      "symbol": "8565TACA30",
+      "symbol": "876TACA36",
       "companyName": "Tata Capital Limited",
       "securityType": "DEBT",
       "ipoStartDate": "06-OCT-2025",
       "ipoEndDate": "08-OCT-2025",
-      "listingDate": "16-NOV-2026",
+      "listingDate": "01-DEC-2026",
       "priceRange": "Rs.310 to Rs.326",
       "issuePrice": null,
       "cmp": null,
@@ -4232,14 +4272,14 @@
       "sector": "Agri & Fertilizers"
     },
     {
-      "symbol": "MUNISH",
-      "companyName": "Munish Forge Limited",
+      "symbol": "GREENLEAF",
+      "companyName": "Greenleaf Envirotech Limited",
       "securityType": "SME",
       "ipoStartDate": "30-SEP-2025",
-      "ipoEndDate": "03-OCT-2025",
-      "listingDate": "08-OCT-2025",
-      "priceRange": "RS.91 to RS.96",
-      "issuePrice": 96,
+      "ipoEndDate": "06-OCT-2025",
+      "listingDate": "09-OCT-2025",
+      "priceRange": "RS.136",
+      "issuePrice": 136,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -4262,6 +4302,21 @@
       "sector": ""
     },
     {
+      "symbol": "MUNISH",
+      "companyName": "Munish Forge Limited",
+      "securityType": "SME",
+      "ipoStartDate": "30-SEP-2025",
+      "ipoEndDate": "03-OCT-2025",
+      "listingDate": "08-OCT-2025",
+      "priceRange": "RS.91 to RS.96",
+      "issuePrice": 96,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
       "symbol": "SHEEL",
       "companyName": "Sheel Biotech Limited",
       "securityType": "SME",
@@ -4277,19 +4332,19 @@
       "sector": ""
     },
     {
-      "symbol": "GREENLEAF",
-      "companyName": "Greenleaf Envirotech Limited",
-      "securityType": "SME",
-      "ipoStartDate": "30-SEP-2025",
-      "ipoEndDate": "06-OCT-2025",
-      "listingDate": "09-OCT-2025",
-      "priceRange": "RS.136",
-      "issuePrice": 136,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
+      "symbol": "OMFREIGHT",
+      "companyName": "Om Freight Forwarders Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "29-SEP-2025",
+      "ipoEndDate": "03-OCT-2025",
+      "listingDate": "08-OCT-2025",
+      "priceRange": "Rs.128 to Rs.135",
+      "issuePrice": 135,
+      "cmp": 114.59,
+      "gainPct": -15.12,
+      "marketCapCr": 406,
+      "pe": 16,
+      "sector": "Logistics & Transport"
     },
     {
       "symbol": "GLOTTIS",
@@ -4320,21 +4375,6 @@
       "marketCapCr": 592,
       "pe": 21.4,
       "sector": "Pharmaceuticals & Healthcare"
-    },
-    {
-      "symbol": "OMFREIGHT",
-      "companyName": "Om Freight Forwarders Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "29-SEP-2025",
-      "ipoEndDate": "03-OCT-2025",
-      "listingDate": "08-OCT-2025",
-      "priceRange": "Rs.128 to Rs.135",
-      "issuePrice": 135,
-      "cmp": 114.59,
-      "gainPct": -15.12,
-      "marketCapCr": 406,
-      "pe": 16,
-      "sector": "Logistics & Transport"
     },
     {
       "symbol": "VIJAYPD",
@@ -4502,21 +4542,6 @@
       "sector": "Energy, Oil & Power"
     },
     {
-      "symbol": "STYL",
-      "companyName": "Seshaasai Technologies Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "23-SEP-2025",
-      "ipoEndDate": "25-SEP-2025",
-      "listingDate": "30-SEP-2025",
-      "priceRange": "Rs.402 to Rs.423",
-      "issuePrice": 423,
-      "cmp": 289.95,
-      "gainPct": -31.45,
-      "marketCapCr": 4719,
-      "pe": 16.8,
-      "sector": "Information Technology"
-    },
-    {
       "symbol": "ARSSBL",
       "companyName": "Anand Rathi Share and Stock Brokers Limited",
       "securityType": "Equity",
@@ -4547,19 +4572,19 @@
       "sector": "Consumer & FMCG"
     },
     {
-      "symbol": "ECOLINE",
-      "companyName": "Ecoline Exim Limited",
-      "securityType": "SME",
+      "symbol": "STYL",
+      "companyName": "Seshaasai Technologies Limited",
+      "securityType": "Equity",
       "ipoStartDate": "23-SEP-2025",
       "ipoEndDate": "25-SEP-2025",
       "listingDate": "30-SEP-2025",
-      "priceRange": "RS.134 to RS.141",
-      "issuePrice": 141,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
+      "priceRange": "Rs.402 to Rs.423",
+      "issuePrice": 423,
+      "cmp": 289.95,
+      "gainPct": -31.45,
+      "marketCapCr": 4719,
+      "pe": 16.8,
+      "sector": "Information Technology"
     },
     {
       "symbol": "MGSL",
@@ -4577,19 +4602,19 @@
       "sector": ""
     },
     {
-      "symbol": "ATLANTAELE",
-      "companyName": "Atlanta Electricals Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "22-SEP-2025",
-      "ipoEndDate": "24-SEP-2025",
-      "listingDate": "29-SEP-2025",
-      "priceRange": "Rs.718 to Rs.754",
-      "issuePrice": 754,
-      "cmp": 1452.6,
-      "gainPct": 92.65,
-      "marketCapCr": 11304,
-      "pe": 27.2,
-      "sector": "Capital Goods & Industrial Machinery"
+      "symbol": "ECOLINE",
+      "companyName": "Ecoline Exim Limited",
+      "securityType": "SME",
+      "ipoStartDate": "23-SEP-2025",
+      "ipoEndDate": "25-SEP-2025",
+      "listingDate": "30-SEP-2025",
+      "priceRange": "RS.134 to RS.141",
+      "issuePrice": 141,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
     },
     {
       "symbol": "GANESHCP",
@@ -4607,6 +4632,21 @@
       "sector": "Consumer & FMCG"
     },
     {
+      "symbol": "ATLANTAELE",
+      "companyName": "Atlanta Electricals Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "22-SEP-2025",
+      "ipoEndDate": "24-SEP-2025",
+      "listingDate": "29-SEP-2025",
+      "priceRange": "Rs.718 to Rs.754",
+      "issuePrice": 754,
+      "cmp": 1452.6,
+      "gainPct": 92.65,
+      "marketCapCr": 11304,
+      "pe": 27.2,
+      "sector": "Capital Goods & Industrial Machinery"
+    },
+    {
       "symbol": "PRIMECAB",
       "companyName": "Prime Cable Industries Limited",
       "securityType": "SME",
@@ -4615,6 +4655,21 @@
       "listingDate": "29-SEP-2025",
       "priceRange": "RS.78 to RS.83",
       "issuePrice": 83,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "SAATVIK",
+      "companyName": "Saatvik Green Energy Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "19-SEP-2025",
+      "ipoEndDate": "23-SEP-2025",
+      "listingDate": "26-SEP-2025",
+      "priceRange": "Rs.442 to Rs.465",
+      "issuePrice": 465,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -4635,21 +4690,6 @@
       "marketCapCr": 1953,
       "pe": 8.4,
       "sector": "Energy, Oil & Power"
-    },
-    {
-      "symbol": "SAATVIK",
-      "companyName": "Saatvik Green Energy Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "19-SEP-2025",
-      "ipoEndDate": "23-SEP-2025",
-      "listingDate": "26-SEP-2025",
-      "priceRange": "Rs.442 to Rs.465",
-      "issuePrice": 465,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
     },
     {
       "symbol": "SIDDHICOTS",
@@ -4862,21 +4902,6 @@
       "sector": ""
     },
     {
-      "symbol": "VIKRAN",
-      "companyName": "Vikran Engineering Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "26-AUG-2025",
-      "ipoEndDate": "29-AUG-2025",
-      "listingDate": "03-SEP-2025",
-      "priceRange": "Rs.92 to Rs.97",
-      "issuePrice": 97,
-      "cmp": 53.91,
-      "gainPct": -44.42,
-      "marketCapCr": 1438,
-      "pe": 12.8,
-      "sector": "Infrastructure & Construction"
-    },
-    {
       "symbol": "AHCL",
       "companyName": "Anlon Healthcare Limited",
       "securityType": "Equity",
@@ -4890,6 +4915,21 @@
       "marketCapCr": 1331,
       "pe": 7.1,
       "sector": "Pharmaceuticals & Healthcare"
+    },
+    {
+      "symbol": "VIKRAN",
+      "companyName": "Vikran Engineering Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "26-AUG-2025",
+      "ipoEndDate": "29-AUG-2025",
+      "listingDate": "03-SEP-2025",
+      "priceRange": "Rs.92 to Rs.97",
+      "issuePrice": 97,
+      "cmp": 53.91,
+      "gainPct": -44.42,
+      "marketCapCr": 1438,
+      "pe": 12.8,
+      "sector": "Infrastructure & Construction"
     },
     {
       "symbol": "CURRENT",
@@ -4922,14 +4962,14 @@
       "sector": ""
     },
     {
-      "symbol": "ANONDITA",
-      "companyName": "Anondita Medicare Limited",
+      "symbol": "CLASSICEIL",
+      "companyName": "Classic Electrodes (India) Limited",
       "securityType": "SME",
       "ipoStartDate": "22-AUG-2025",
       "ipoEndDate": "26-AUG-2025",
       "listingDate": "01-SEP-2025",
-      "priceRange": "RS.137 to RS.145",
-      "issuePrice": 145,
+      "priceRange": "RS.82 to RS.87",
+      "issuePrice": 87,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -4952,14 +4992,14 @@
       "sector": ""
     },
     {
-      "symbol": "CLASSICEIL",
-      "companyName": "Classic Electrodes (India) Limited",
+      "symbol": "ANONDITA",
+      "companyName": "Anondita Medicare Limited",
       "securityType": "SME",
       "ipoStartDate": "22-AUG-2025",
       "ipoEndDate": "26-AUG-2025",
       "listingDate": "01-SEP-2025",
-      "priceRange": "RS.82 to RS.87",
-      "issuePrice": 87,
+      "priceRange": "RS.137 to RS.145",
+      "issuePrice": 145,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -4997,34 +5037,19 @@
       "sector": "Capital Goods & Industrial Machinery"
     },
     {
-      "symbol": "VIKRAMSOLR",
-      "companyName": "Vikram Solar Limited",
+      "symbol": "PATELRMART",
+      "companyName": "Patel Retail Limited",
       "securityType": "Equity",
       "ipoStartDate": "19-AUG-2025",
       "ipoEndDate": "21-AUG-2025",
       "listingDate": "26-AUG-2025",
-      "priceRange": "Rs.315 to Rs.332",
-      "issuePrice": 332,
-      "cmp": 140.32,
-      "gainPct": -57.73,
-      "marketCapCr": 5613,
-      "pe": 22.2,
-      "sector": "Energy, Oil & Power"
-    },
-    {
-      "symbol": "SHREEJISPG",
-      "companyName": "Shreeji Shipping Global Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "19-AUG-2025",
-      "ipoEndDate": "21-AUG-2025",
-      "listingDate": "26-AUG-2025",
-      "priceRange": "Rs.240 to Rs.252",
-      "issuePrice": 252,
-      "cmp": 922.55,
-      "gainPct": 266.09,
-      "marketCapCr": 14827,
-      "pe": 95.2,
-      "sector": "Logistics & Transport"
+      "priceRange": "Rs.237 to Rs.255",
+      "issuePrice": 255,
+      "cmp": 230.97,
+      "gainPct": -9.42,
+      "marketCapCr": 778,
+      "pe": 18.6,
+      "sector": "Retail & Lifestyle"
     },
     {
       "symbol": "GEMAROMA",
@@ -5042,19 +5067,34 @@
       "sector": "Chemicals & Materials"
     },
     {
-      "symbol": "PATELRMART",
-      "companyName": "Patel Retail Limited",
+      "symbol": "SHREEJISPG",
+      "companyName": "Shreeji Shipping Global Limited",
       "securityType": "Equity",
       "ipoStartDate": "19-AUG-2025",
       "ipoEndDate": "21-AUG-2025",
       "listingDate": "26-AUG-2025",
-      "priceRange": "Rs.237 to Rs.255",
-      "issuePrice": 255,
-      "cmp": 230.97,
-      "gainPct": -9.42,
-      "marketCapCr": 778,
-      "pe": 18.6,
-      "sector": "Retail & Lifestyle"
+      "priceRange": "Rs.240 to Rs.252",
+      "issuePrice": 252,
+      "cmp": 922.55,
+      "gainPct": 266.09,
+      "marketCapCr": 14827,
+      "pe": 95.2,
+      "sector": "Logistics & Transport"
+    },
+    {
+      "symbol": "VIKRAMSOLR",
+      "companyName": "Vikram Solar Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "19-AUG-2025",
+      "ipoEndDate": "21-AUG-2025",
+      "listingDate": "26-AUG-2025",
+      "priceRange": "Rs.315 to Rs.332",
+      "issuePrice": 332,
+      "cmp": 140.32,
+      "gainPct": -57.73,
+      "marketCapCr": 5613,
+      "pe": 22.2,
+      "sector": "Energy, Oil & Power"
     },
     {
       "symbol": "STUDIOLSD",
@@ -5237,6 +5277,21 @@
       "sector": "Real Estate & Housing"
     },
     {
+      "symbol": "JYOTIGLOBL",
+      "companyName": "Jyoti Global Plast Limited",
+      "securityType": "SME",
+      "ipoStartDate": "04-AUG-2025",
+      "ipoEndDate": "06-AUG-2025",
+      "listingDate": "11-AUG-2025",
+      "priceRange": "RS.62 to RS.66",
+      "issuePrice": 66,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
       "symbol": "BHADORA",
       "companyName": "Bhadora Industries Limited",
       "securityType": "SME",
@@ -5282,21 +5337,6 @@
       "sector": ""
     },
     {
-      "symbol": "JYOTIGLOBL",
-      "companyName": "Jyoti Global Plast Limited",
-      "securityType": "SME",
-      "ipoStartDate": "04-AUG-2025",
-      "ipoEndDate": "06-AUG-2025",
-      "listingDate": "11-AUG-2025",
-      "priceRange": "RS.62 to RS.66",
-      "issuePrice": 66,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "FLYSBS",
       "companyName": "FlySBS Aviation Limited",
       "securityType": "SME",
@@ -5312,21 +5352,6 @@
       "sector": ""
     },
     {
-      "symbol": "RNPL",
-      "companyName": "Renol Polychem Limited",
-      "securityType": "SME",
-      "ipoStartDate": "31-JUL-2025",
-      "ipoEndDate": "04-AUG-2025",
-      "listingDate": "07-AUG-2025",
-      "priceRange": "RS.100 to RS.105",
-      "issuePrice": 105,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "CUDML",
       "companyName": "Cash Ur Drive Marketing Limited",
       "securityType": "SME",
@@ -5335,6 +5360,21 @@
       "listingDate": "07-AUG-2025",
       "priceRange": "RS.123 to RS.130",
       "issuePrice": 130,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "RNPL",
+      "companyName": "Renol Polychem Limited",
+      "securityType": "SME",
+      "ipoStartDate": "31-JUL-2025",
+      "ipoEndDate": "04-AUG-2025",
+      "listingDate": "07-AUG-2025",
+      "priceRange": "RS.100 to RS.105",
+      "issuePrice": 105,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -5387,21 +5427,6 @@
       "sector": "Infrastructure & Construction"
     },
     {
-      "symbol": "CPPLUS",
-      "companyName": "Aditya Infotech Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "29-JUL-2025",
-      "ipoEndDate": "31-JUL-2025",
-      "listingDate": "05-AUG-2025",
-      "priceRange": "Rs.640 to Rs.675",
-      "issuePrice": 675,
-      "cmp": 4312,
-      "gainPct": 538.81,
-      "marketCapCr": 50933,
-      "pe": 105.3,
-      "sector": "Infrastructure & Construction"
-    },
-    {
       "symbol": "LAXMIINDIA",
       "companyName": "Laxmi India Finance Limited",
       "securityType": "Equity",
@@ -5415,6 +5440,21 @@
       "marketCapCr": 506,
       "pe": 7.3,
       "sector": "Financial Services & NBFC"
+    },
+    {
+      "symbol": "CPPLUS",
+      "companyName": "Aditya Infotech Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "29-JUL-2025",
+      "ipoEndDate": "31-JUL-2025",
+      "listingDate": "05-AUG-2025",
+      "priceRange": "Rs.640 to Rs.675",
+      "issuePrice": 675,
+      "cmp": 4312,
+      "gainPct": 538.81,
+      "marketCapCr": 50933,
+      "pe": 105.3,
+      "sector": "Infrastructure & Construction"
     },
     {
       "symbol": "KAYTEX",
@@ -5672,14 +5712,14 @@
       "sector": "Consumer & FMCG"
     },
     {
-      "symbol": "PUSHPA",
-      "companyName": "Pushpa Jewellers Limited",
+      "symbol": "CEDAAR",
+      "companyName": "Cedaar Textile Limited",
       "securityType": "SME",
       "ipoStartDate": "30-JUN-2025",
       "ipoEndDate": "02-JUL-2025",
       "listingDate": "07-JUL-2025",
-      "priceRange": "Rs.143 to RS.147",
-      "issuePrice": 147,
+      "priceRange": "Rs.130 to RS.140",
+      "issuePrice": 140,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -5702,14 +5742,14 @@
       "sector": ""
     },
     {
-      "symbol": "CEDAAR",
-      "companyName": "Cedaar Textile Limited",
+      "symbol": "PUSHPA",
+      "companyName": "Pushpa Jewellers Limited",
       "securityType": "SME",
       "ipoStartDate": "30-JUN-2025",
       "ipoEndDate": "02-JUL-2025",
       "listingDate": "07-JUL-2025",
-      "priceRange": "Rs.130 to RS.140",
-      "issuePrice": 140,
+      "priceRange": "Rs.143 to RS.147",
+      "issuePrice": 147,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -5732,21 +5772,6 @@
       "sector": "Agri & Fertilizers"
     },
     {
-      "symbol": "MMEL",
-      "companyName": "Moving Media Entertainment Limited",
-      "securityType": "SME",
-      "ipoStartDate": "26-JUN-2025",
-      "ipoEndDate": "30-JUN-2025",
-      "listingDate": "03-JUL-2025",
-      "priceRange": "Rs.66 to RS.70",
-      "issuePrice": 70,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "PROFX",
       "companyName": "PRO FX Tech Limited",
       "securityType": "SME",
@@ -5762,19 +5787,19 @@
       "sector": ""
     },
     {
-      "symbol": "SAMBHV",
-      "companyName": "Sambhv Steel Tubes Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "25-JUN-2025",
-      "ipoEndDate": "27-JUN-2025",
-      "listingDate": "02-JUL-2025",
-      "priceRange": "Rs.77 to Rs.82",
-      "issuePrice": 82,
-      "cmp": 177,
-      "gainPct": 115.85,
-      "marketCapCr": 5191,
-      "pe": 26.4,
-      "sector": "Metals & Mining"
+      "symbol": "MMEL",
+      "companyName": "Moving Media Entertainment Limited",
+      "securityType": "SME",
+      "ipoStartDate": "26-JUN-2025",
+      "ipoEndDate": "30-JUN-2025",
+      "listingDate": "03-JUL-2025",
+      "priceRange": "Rs.66 to RS.70",
+      "issuePrice": 70,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
     },
     {
       "symbol": "HDBFS",
@@ -5790,6 +5815,21 @@
       "marketCapCr": 45002,
       "pe": 15.2,
       "sector": "Financial Services & NBFC"
+    },
+    {
+      "symbol": "SAMBHV",
+      "companyName": "Sambhv Steel Tubes Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "25-JUN-2025",
+      "ipoEndDate": "27-JUN-2025",
+      "listingDate": "02-JUL-2025",
+      "priceRange": "Rs.77 to Rs.82",
+      "issuePrice": 82,
+      "cmp": 177,
+      "gainPct": 115.85,
+      "marketCapCr": 5191,
+      "pe": 26.4,
+      "sector": "Metals & Mining"
     },
     {
       "symbol": "SUNTECH",
@@ -5882,21 +5922,6 @@
       "sector": ""
     },
     {
-      "symbol": "SAFEENTP",
-      "companyName": "Safe Enterprises Retail Fixtures Limited",
-      "securityType": "SME",
-      "ipoStartDate": "20-JUN-2025",
-      "ipoEndDate": "24-JUN-2025",
-      "listingDate": "27-JUN-2025",
-      "priceRange": "Rs.131 to RS. 138",
-      "issuePrice": 138,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "AAKAAR",
       "companyName": "Aakaar Medical Technologies Limited",
       "securityType": "SME",
@@ -5905,6 +5930,21 @@
       "listingDate": "27-JUN-2025",
       "priceRange": "Rs.68 to RS. 72",
       "issuePrice": 72,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "SAFEENTP",
+      "companyName": "Safe Enterprises Retail Fixtures Limited",
+      "securityType": "SME",
+      "ipoStartDate": "20-JUN-2025",
+      "ipoEndDate": "24-JUN-2025",
+      "listingDate": "27-JUN-2025",
+      "priceRange": "Rs.131 to RS. 138",
+      "issuePrice": 138,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -5972,21 +6012,6 @@
       "sector": ""
     },
     {
-      "symbol": "PATILAUTOM",
-      "companyName": "Patil Automation Limited",
-      "securityType": "SME",
-      "ipoStartDate": "16-JUN-2025",
-      "ipoEndDate": "18-JUN-2025",
-      "listingDate": "23-JUN-2025",
-      "priceRange": "Rs.114 to RS. 120",
-      "issuePrice": 120,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "SAMAY",
       "companyName": "Samay Project Services Limited",
       "securityType": "SME",
@@ -5995,6 +6020,21 @@
       "listingDate": "23-JUN-2025",
       "priceRange": "Rs.32 to RS. 34",
       "issuePrice": 34,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "PATILAUTOM",
+      "companyName": "Patil Automation Limited",
+      "securityType": "SME",
+      "ipoStartDate": "16-JUN-2025",
+      "ipoEndDate": "18-JUN-2025",
+      "listingDate": "23-JUN-2025",
+      "priceRange": "Rs.114 to RS. 120",
+      "issuePrice": 120,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -6092,21 +6132,6 @@
       "sector": "Metals & Mining"
     },
     {
-      "symbol": "NRVANDANA",
-      "companyName": "N R Vandana Tex Industries Limited",
-      "securityType": "SME",
-      "ipoStartDate": "28-MAY-2025",
-      "ipoEndDate": "30-MAY-2025",
-      "listingDate": "04-JUN-2025",
-      "priceRange": "Rs.42 to Rs.45",
-      "issuePrice": 45,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "NEPTUNE",
       "companyName": "Neptune Petrochemicals Limited",
       "securityType": "SME",
@@ -6115,6 +6140,21 @@
       "listingDate": "04-JUN-2025",
       "priceRange": "Rs.115 to RS. 122",
       "issuePrice": 122,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "NRVANDANA",
+      "companyName": "N R Vandana Tex Industries Limited",
+      "securityType": "SME",
+      "ipoStartDate": "28-MAY-2025",
+      "ipoEndDate": "30-MAY-2025",
+      "listingDate": "04-JUN-2025",
+      "priceRange": "Rs.42 to Rs.45",
+      "issuePrice": 45,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -6497,7 +6537,7 @@
       "sector": ""
     },
     {
-      "symbol": "975SCL35",
+      "symbol": "SCL003",
       "companyName": "Sammaan Capital Limited",
       "securityType": "DEBT",
       "ipoStartDate": "27-FEB-2025",
@@ -6542,21 +6582,6 @@
       "sector": "Capital Goods & Industrial Machinery"
     },
     {
-      "symbol": "ROYALARC",
-      "companyName": "Royal Arc Electrodes Limited",
-      "securityType": "SME",
-      "ipoStartDate": "14-FEB-2025",
-      "ipoEndDate": "18-FEB-2025",
-      "listingDate": "24-FEB-2025",
-      "priceRange": "Rs.114 to Rs.120",
-      "issuePrice": 120,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "TEJASCARGO",
       "companyName": "Tejas Cargo India Limited",
       "securityType": "SME",
@@ -6565,6 +6590,21 @@
       "listingDate": "24-FEB-2025",
       "priceRange": "Rs.160 to Rs.168",
       "issuePrice": 168,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "ROYALARC",
+      "companyName": "Royal Arc Electrodes Limited",
+      "securityType": "SME",
+      "ipoStartDate": "14-FEB-2025",
+      "ipoEndDate": "18-FEB-2025",
+      "listingDate": "24-FEB-2025",
+      "priceRange": "Rs.114 to Rs.120",
+      "issuePrice": 120,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -6602,21 +6642,6 @@
       "sector": ""
     },
     {
-      "symbol": "PSRAJ",
-      "companyName": "P S Raj Steels Limited",
-      "securityType": "SME",
-      "ipoStartDate": "12-FEB-2025",
-      "ipoEndDate": "14-FEB-2025",
-      "listingDate": "19-FEB-2025",
-      "priceRange": "Rs.132 to Rs.140",
-      "issuePrice": 140,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "MAXVOLT",
       "companyName": "Maxvolt Energy Industries Limited",
       "securityType": "SME",
@@ -6625,6 +6650,21 @@
       "listingDate": "19-FEB-2025",
       "priceRange": "Rs.171 to Rs.180",
       "issuePrice": 180,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "PSRAJ",
+      "companyName": "P S Raj Steels Limited",
+      "securityType": "SME",
+      "ipoStartDate": "12-FEB-2025",
+      "ipoEndDate": "14-FEB-2025",
+      "listingDate": "19-FEB-2025",
+      "priceRange": "Rs.132 to Rs.140",
+      "issuePrice": 140,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -6827,21 +6867,6 @@
       "sector": "Pharmaceuticals & Healthcare"
     },
     {
-      "symbol": "BARFLEX",
-      "companyName": "Barflex Polyfilms Limited",
-      "securityType": "SME",
-      "ipoStartDate": "10-JAN-2025",
-      "ipoEndDate": "15-JAN-2025",
-      "listingDate": "20-JAN-2025",
-      "priceRange": "Rs.57 to Rs.60",
-      "issuePrice": 60,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "SATKARTAR",
       "companyName": "Sat Kartar Shopping Limited",
       "securityType": "SME",
@@ -6850,6 +6875,21 @@
       "listingDate": "17-JAN-2025",
       "priceRange": "Rs.77 to Rs.81",
       "issuePrice": 81,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "BARFLEX",
+      "companyName": "Barflex Polyfilms Limited",
+      "securityType": "SME",
+      "ipoStartDate": "10-JAN-2025",
+      "ipoEndDate": "15-JAN-2025",
+      "listingDate": "20-JAN-2025",
+      "priceRange": "Rs.57 to Rs.60",
+      "issuePrice": 60,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -6962,21 +7002,6 @@
       "sector": "Capital Goods & Industrial Machinery"
     },
     {
-      "symbol": "SENORES",
-      "companyName": "Senores Pharmaceuticals Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "20-DEC-2024",
-      "ipoEndDate": "24-DEC-2024",
-      "listingDate": "30-DEC-2024",
-      "priceRange": "Rs.372 to Rs.391",
-      "issuePrice": 391,
-      "cmp": 1111.6,
-      "gainPct": 184.3,
-      "marketCapCr": 5293,
-      "pe": 194.3,
-      "sector": "Pharmaceuticals & Healthcare"
-    },
-    {
       "symbol": "VENTIVE",
       "companyName": "Ventive Hospitality Limited",
       "securityType": "Equity",
@@ -7007,19 +7032,19 @@
       "sector": "Automotive & Ancillaries"
     },
     {
-      "symbol": "MAMATA",
-      "companyName": "Mamata Machinery Limited",
+      "symbol": "SENORES",
+      "companyName": "Senores Pharmaceuticals Limited",
       "securityType": "Equity",
-      "ipoStartDate": "19-DEC-2024",
-      "ipoEndDate": "23-DEC-2024",
-      "listingDate": "27-DEC-2024",
-      "priceRange": "Rs.230 to Rs.243",
-      "issuePrice": 243,
-      "cmp": 329.5,
-      "gainPct": 35.6,
-      "marketCapCr": 845,
-      "pe": 155.4,
-      "sector": "Capital Goods & Industrial Machinery"
+      "ipoStartDate": "20-DEC-2024",
+      "ipoEndDate": "24-DEC-2024",
+      "listingDate": "30-DEC-2024",
+      "priceRange": "Rs.372 to Rs.391",
+      "issuePrice": 391,
+      "cmp": 1111.6,
+      "gainPct": 184.3,
+      "marketCapCr": 5293,
+      "pe": 194.3,
+      "sector": "Pharmaceuticals & Healthcare"
     },
     {
       "symbol": "SANATHAN",
@@ -7037,6 +7062,21 @@
       "sector": "Textiles & Apparels"
     },
     {
+      "symbol": "MAMATA",
+      "companyName": "Mamata Machinery Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "19-DEC-2024",
+      "ipoEndDate": "23-DEC-2024",
+      "listingDate": "27-DEC-2024",
+      "priceRange": "Rs.230 to Rs.243",
+      "issuePrice": 243,
+      "cmp": 329.5,
+      "gainPct": 35.6,
+      "marketCapCr": 845,
+      "pe": 155.4,
+      "sector": "Capital Goods & Industrial Machinery"
+    },
+    {
       "symbol": "CEWATER",
       "companyName": "Concord Enviro Systems Limited",
       "securityType": "Equity",
@@ -7052,21 +7092,6 @@
       "sector": "Energy, Oil & Power"
     },
     {
-      "symbol": "TRANSRAILL",
-      "companyName": "Transrail Lighting Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "19-DEC-2024",
-      "ipoEndDate": "23-DEC-2024",
-      "listingDate": "27-DEC-2024",
-      "priceRange": "Rs.410 to Rs.432",
-      "issuePrice": 432,
-      "cmp": 424.65,
-      "gainPct": -1.7,
-      "marketCapCr": 5716,
-      "pe": 13.3,
-      "sector": "Infrastructure & Construction"
-    },
-    {
       "symbol": "DAMCAPITAL",
       "companyName": "DAM Capital Advisors Limited",
       "securityType": "Equity",
@@ -7080,6 +7105,21 @@
       "marketCapCr": 1019,
       "pe": 31.1,
       "sector": "Capital Markets & Asset Management"
+    },
+    {
+      "symbol": "TRANSRAILL",
+      "companyName": "Transrail Lighting Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "19-DEC-2024",
+      "ipoEndDate": "23-DEC-2024",
+      "listingDate": "27-DEC-2024",
+      "priceRange": "Rs.410 to Rs.432",
+      "issuePrice": 432,
+      "cmp": 424.65,
+      "gainPct": -1.7,
+      "marketCapCr": 5716,
+      "pe": 13.3,
+      "sector": "Infrastructure & Construction"
     },
     {
       "symbol": "NMSTEEL",
@@ -7142,21 +7182,6 @@
       "sector": "Pharmaceuticals & Healthcare"
     },
     {
-      "symbol": "VMM",
-      "companyName": "Vishal Mega Mart Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "11-DEC-2024",
-      "ipoEndDate": "13-DEC-2024",
-      "listingDate": "18-DEC-2024",
-      "priceRange": "Rs.74 to Rs.78",
-      "issuePrice": 78,
-      "cmp": 100,
-      "gainPct": 28.21,
-      "marketCapCr": 47143,
-      "pe": 68,
-      "sector": "Retail & Lifestyle"
-    },
-    {
       "symbol": "MOBIKWIK",
       "companyName": "One MobiKwik Systems Limited",
       "securityType": "Equity",
@@ -7187,19 +7212,19 @@
       "sector": "Pharmaceuticals & Healthcare"
     },
     {
-      "symbol": "PURPLEUTED",
-      "companyName": "Purple United Sales Limited",
-      "securityType": "SME",
+      "symbol": "VMM",
+      "companyName": "Vishal Mega Mart Limited",
+      "securityType": "Equity",
       "ipoStartDate": "11-DEC-2024",
       "ipoEndDate": "13-DEC-2024",
       "listingDate": "18-DEC-2024",
-      "priceRange": "Rs.121 to Rs.126",
-      "issuePrice": 126,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
+      "priceRange": "Rs.74 to Rs.78",
+      "issuePrice": 78,
+      "cmp": 100,
+      "gainPct": 28.21,
+      "marketCapCr": 47143,
+      "pe": 68,
+      "sector": "Retail & Lifestyle"
     },
     {
       "symbol": "SFML",
@@ -7217,7 +7242,22 @@
       "sector": ""
     },
     {
-      "symbol": "975SCL35",
+      "symbol": "PURPLEUTED",
+      "companyName": "Purple United Sales Limited",
+      "securityType": "SME",
+      "ipoStartDate": "11-DEC-2024",
+      "ipoEndDate": "13-DEC-2024",
+      "listingDate": "18-DEC-2024",
+      "priceRange": "Rs.121 to Rs.126",
+      "issuePrice": 126,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "SCL19325A",
       "companyName": "Sammaan Capital Limited",
       "securityType": "DEBT",
       "ipoStartDate": "09-DEC-2024",
@@ -7352,21 +7392,6 @@
       "sector": ""
     },
     {
-      "symbol": "C2CW",
-      "companyName": "C2C Advanced Systems Limited- Withdrawal Window",
-      "securityType": "SME",
-      "ipoStartDate": "26-NOV-2024",
-      "ipoEndDate": "29-NOV-2024",
-      "listingDate": "--",
-      "priceRange": "Rs.214 to Rs.226",
-      "issuePrice": null,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "RAJPUTANA",
       "companyName": "Rajputana Biodiesel Limited",
       "securityType": "SME",
@@ -7380,6 +7405,21 @@
       "marketCapCr": null,
       "pe": null,
       "sector": "Financial Services & NBFC"
+    },
+    {
+      "symbol": "C2CW",
+      "companyName": "C2C Advanced Systems Limited- Withdrawal Window",
+      "securityType": "SME",
+      "ipoStartDate": "26-NOV-2024",
+      "ipoEndDate": "29-NOV-2024",
+      "listingDate": "--",
+      "priceRange": "Rs.214 to Rs.226",
+      "issuePrice": null,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
     },
     {
       "symbol": "EIEL",
@@ -7502,21 +7542,6 @@
       "sector": "Financial Services & NBFC"
     },
     {
-      "symbol": "SWIGGY",
-      "companyName": "Swiggy Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "06-NOV-2024",
-      "ipoEndDate": "08-NOV-2024",
-      "listingDate": "13-NOV-2024",
-      "priceRange": "Rs.371 to Rs.390",
-      "issuePrice": 390,
-      "cmp": 178.54,
-      "gainPct": -54.22,
-      "marketCapCr": 47889,
-      "pe": null,
-      "sector": "Retail & Lifestyle"
-    },
-    {
       "symbol": "ACMESOLAR",
       "companyName": "ACME Solar Holdings Limited",
       "securityType": "Equity",
@@ -7530,6 +7555,21 @@
       "marketCapCr": 29040,
       "pe": 40.9,
       "sector": "Energy, Oil & Power"
+    },
+    {
+      "symbol": "SWIGGY",
+      "companyName": "Swiggy Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "06-NOV-2024",
+      "ipoEndDate": "08-NOV-2024",
+      "listingDate": "13-NOV-2024",
+      "priceRange": "Rs.371 to Rs.390",
+      "issuePrice": 390,
+      "cmp": 178.54,
+      "gainPct": -54.22,
+      "marketCapCr": 47889,
+      "pe": null,
+      "sector": "Retail & Lifestyle"
     },
     {
       "symbol": "SAGILITY",
@@ -7592,21 +7632,6 @@
       "sector": "Chemicals & Materials"
     },
     {
-      "symbol": "OBSCP",
-      "companyName": "OBSC Perfection Limited",
-      "securityType": "SME",
-      "ipoStartDate": "22-OCT-2024",
-      "ipoEndDate": "24-OCT-2024",
-      "listingDate": "29-OCT-2024",
-      "priceRange": "Rs.95 to Rs.100",
-      "issuePrice": 100,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "DANISH",
       "companyName": "Danish Power Limited",
       "securityType": "SME",
@@ -7615,6 +7640,21 @@
       "listingDate": "29-OCT-2024",
       "priceRange": "Rs.360 to Rs.380",
       "issuePrice": 380,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "OBSCP",
+      "companyName": "OBSC Perfection Limited",
+      "securityType": "SME",
+      "ipoStartDate": "22-OCT-2024",
+      "ipoEndDate": "24-OCT-2024",
+      "listingDate": "29-OCT-2024",
+      "priceRange": "Rs.95 to Rs.100",
+      "issuePrice": 100,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -7832,21 +7872,6 @@
       "sector": "Capital Goods & Industrial Machinery"
     },
     {
-      "symbol": "FORGEAUTO",
-      "companyName": "Forge Auto International Limited",
-      "securityType": "SME",
-      "ipoStartDate": "26-SEP-2024",
-      "ipoEndDate": "30-SEP-2024",
-      "listingDate": "04-OCT-2024",
-      "priceRange": "Rs.102 to Rs.108",
-      "issuePrice": 108,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "SAHASRA",
       "companyName": "Sahasra Electronic Solutions Limited",
       "securityType": "SME",
@@ -7877,6 +7902,21 @@
       "sector": ""
     },
     {
+      "symbol": "FORGEAUTO",
+      "companyName": "Forge Auto International Limited",
+      "securityType": "SME",
+      "ipoStartDate": "26-SEP-2024",
+      "ipoEndDate": "30-SEP-2024",
+      "listingDate": "04-OCT-2024",
+      "priceRange": "Rs.102 to Rs.108",
+      "issuePrice": 108,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
       "symbol": "KRN",
       "companyName": "KRN Heat Exchanger and Refrigeration Limited",
       "securityType": "Equity",
@@ -7890,6 +7930,21 @@
       "marketCapCr": 6555,
       "pe": 92.8,
       "sector": "Information Technology"
+    },
+    {
+      "symbol": "UNILEX",
+      "companyName": "Unilex Colours and Chemicals Limited",
+      "securityType": "SME",
+      "ipoStartDate": "25-SEP-2024",
+      "ipoEndDate": "27-SEP-2024",
+      "listingDate": "03-OCT-2024",
+      "priceRange": "Rs.82 to Rs.87",
+      "issuePrice": 87,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
     },
     {
       "symbol": "THESL",
@@ -7922,21 +7977,6 @@
       "sector": ""
     },
     {
-      "symbol": "UNILEX",
-      "companyName": "Unilex Colours and Chemicals Limited",
-      "securityType": "SME",
-      "ipoStartDate": "25-SEP-2024",
-      "ipoEndDate": "27-SEP-2024",
-      "listingDate": "03-OCT-2024",
-      "priceRange": "Rs.82 to Rs.87",
-      "issuePrice": 87,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "MANBA",
       "companyName": "Manba Finance Limited",
       "securityType": "Equity",
@@ -7952,21 +7992,6 @@
       "sector": "Financial Services & NBFC"
     },
     {
-      "symbol": "WOL3D",
-      "companyName": "WOL 3D India Limited",
-      "securityType": "SME",
-      "ipoStartDate": "23-SEP-2024",
-      "ipoEndDate": "25-SEP-2024",
-      "listingDate": "30-SEP-2024",
-      "priceRange": "Rs.142 to Rs.150",
-      "issuePrice": 150,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "RAPPID",
       "companyName": "Rappid Valves (India) Limited",
       "securityType": "SME",
@@ -7975,6 +8000,21 @@
       "listingDate": "30-SEP-2024",
       "priceRange": "Rs.210 to Rs.222",
       "issuePrice": 222,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "WOL3D",
+      "companyName": "WOL 3D India Limited",
+      "securityType": "SME",
+      "ipoStartDate": "23-SEP-2024",
+      "ipoEndDate": "25-SEP-2024",
+      "listingDate": "30-SEP-2024",
+      "priceRange": "Rs.142 to Rs.150",
+      "issuePrice": 150,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -7997,21 +8037,6 @@
       "sector": ""
     },
     {
-      "symbol": "BIKEWO",
-      "companyName": "Bikewo Green Tech Limited",
-      "securityType": "SME",
-      "ipoStartDate": "20-SEP-2024",
-      "ipoEndDate": "24-SEP-2024",
-      "listingDate": "27-SEP-2024",
-      "priceRange": "Rs.59 to Rs.62",
-      "issuePrice": 62,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "SDREAMS",
       "companyName": "S D Retail Limited",
       "securityType": "SME",
@@ -8020,6 +8045,21 @@
       "listingDate": "27-SEP-2024",
       "priceRange": "Rs.124 to Rs.131",
       "issuePrice": 131,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "BIKEWO",
+      "companyName": "Bikewo Green Tech Limited",
+      "securityType": "SME",
+      "ipoStartDate": "20-SEP-2024",
+      "ipoEndDate": "24-SEP-2024",
+      "listingDate": "27-SEP-2024",
+      "priceRange": "Rs.59 to Rs.62",
+      "issuePrice": 62,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -8102,21 +8142,6 @@
       "sector": ""
     },
     {
-      "symbol": "OSELDEVICE",
-      "companyName": "Osel Devices Limited",
-      "securityType": "SME",
-      "ipoStartDate": "16-SEP-2024",
-      "ipoEndDate": "19-SEP-2024",
-      "listingDate": "24-SEP-2024",
-      "priceRange": "Rs.155 to Rs.160",
-      "issuePrice": 160,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "PELATRO",
       "companyName": "Pelatro Limited",
       "securityType": "SME",
@@ -8125,6 +8150,21 @@
       "listingDate": "24-SEP-2024",
       "priceRange": "Rs.190 to Rs.200",
       "issuePrice": 200,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "OSELDEVICE",
+      "companyName": "Osel Devices Limited",
+      "securityType": "SME",
+      "ipoStartDate": "16-SEP-2024",
+      "ipoEndDate": "19-SEP-2024",
+      "listingDate": "24-SEP-2024",
+      "priceRange": "Rs.155 to Rs.160",
+      "issuePrice": 160,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -8147,21 +8187,6 @@
       "sector": "Logistics & Transport"
     },
     {
-      "symbol": "ENVIRO",
-      "companyName": "Envirotech Systems Limited",
-      "securityType": "SME",
-      "ipoStartDate": "13-SEP-2024",
-      "ipoEndDate": "19-SEP-2024",
-      "listingDate": "24-SEP-2024",
-      "priceRange": "Rs.53 to Rs.56",
-      "issuePrice": 56,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "DECCANTRAN",
       "companyName": "Deccan Transcon Leasing Limited",
       "securityType": "SME",
@@ -8170,6 +8195,21 @@
       "listingDate": "24-SEP-2024",
       "priceRange": "Rs.102 to Rs.108",
       "issuePrice": 108,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "ENVIRO",
+      "companyName": "Envirotech Systems Limited",
+      "securityType": "SME",
+      "ipoStartDate": "13-SEP-2024",
+      "ipoEndDate": "19-SEP-2024",
+      "listingDate": "24-SEP-2024",
+      "priceRange": "Rs.53 to Rs.56",
+      "issuePrice": 56,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -8237,6 +8277,21 @@
       "sector": ""
     },
     {
+      "symbol": "TOLINS",
+      "companyName": "Tolins Tyres Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "09-SEP-2024",
+      "ipoEndDate": "11-SEP-2024",
+      "listingDate": "16-SEP-2024",
+      "priceRange": "Rs.215 to Rs.226",
+      "issuePrice": 226,
+      "cmp": 84.17,
+      "gainPct": -62.76,
+      "marketCapCr": 320,
+      "pe": 24.8,
+      "sector": "Automotive & Ancillaries"
+    },
+    {
       "symbol": "KROSS",
       "companyName": "Kross Limited",
       "securityType": "Equity",
@@ -8267,21 +8322,6 @@
       "sector": "Financial Services & NBFC"
     },
     {
-      "symbol": "TOLINS",
-      "companyName": "Tolins Tyres Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "09-SEP-2024",
-      "ipoEndDate": "11-SEP-2024",
-      "listingDate": "16-SEP-2024",
-      "priceRange": "Rs.215 to Rs.226",
-      "issuePrice": 226,
-      "cmp": 84.17,
-      "gainPct": -62.76,
-      "marketCapCr": 320,
-      "pe": 24.8,
-      "sector": "Automotive & Ancillaries"
-    },
-    {
       "symbol": "GAJANAND",
       "companyName": "Gajanand International Limited",
       "securityType": "SME",
@@ -8290,21 +8330,6 @@
       "listingDate": "16-SEP-2024",
       "priceRange": "Rs.36",
       "issuePrice": 36,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
-      "symbol": "SHUBHSHREE",
-      "companyName": "Shubhshree Biofuels Energy Limited",
-      "securityType": "SME",
-      "ipoStartDate": "09-SEP-2024",
-      "ipoEndDate": "11-SEP-2024",
-      "listingDate": "16-SEP-2024",
-      "priceRange": "Rs.113 to Rs.119",
-      "issuePrice": 119,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -8327,7 +8352,22 @@
       "sector": ""
     },
     {
-      "symbol": "975SCL35",
+      "symbol": "SHUBHSHREE",
+      "companyName": "Shubhshree Biofuels Energy Limited",
+      "securityType": "SME",
+      "ipoStartDate": "09-SEP-2024",
+      "ipoEndDate": "11-SEP-2024",
+      "listingDate": "16-SEP-2024",
+      "priceRange": "Rs.113 to Rs.119",
+      "issuePrice": 119,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "SCL19325A",
       "companyName": "Sammaan Capital Limited",
       "securityType": "DEBT",
       "ipoStartDate": "06-SEP-2024",
@@ -8537,21 +8577,6 @@
       "sector": ""
     },
     {
-      "symbol": "PARAMATRIX",
-      "companyName": "Paramatrix Technologies Limited",
-      "securityType": "SME",
-      "ipoStartDate": "27-AUG-2024",
-      "ipoEndDate": "30-AUG-2024",
-      "listingDate": "04-SEP-2024",
-      "priceRange": "Rs.110",
-      "issuePrice": 110,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "JAYBEE",
       "companyName": "Jay Bee Laminations Limited",
       "securityType": "SME",
@@ -8560,6 +8585,21 @@
       "listingDate": "03-SEP-2024",
       "priceRange": "Rs.138 to Rs.146",
       "issuePrice": 146,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "PARAMATRIX",
+      "companyName": "Paramatrix Technologies Limited",
+      "securityType": "SME",
+      "ipoStartDate": "27-AUG-2024",
+      "ipoEndDate": "30-AUG-2024",
+      "listingDate": "04-SEP-2024",
+      "priceRange": "Rs.110",
+      "issuePrice": 110,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -8702,21 +8742,6 @@
       "sector": "Textiles & Apparels"
     },
     {
-      "symbol": "POSITRON",
-      "companyName": "Positron Energy Limited",
-      "securityType": "SME",
-      "ipoStartDate": "12-AUG-2024",
-      "ipoEndDate": "14-AUG-2024",
-      "listingDate": "20-AUG-2024",
-      "priceRange": "Rs.238 to Rs.250",
-      "issuePrice": 250,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "SUNLITE",
       "companyName": "Sunlite Recycling Industries Limited",
       "securityType": "SME",
@@ -8725,6 +8750,21 @@
       "listingDate": "20-AUG-2024",
       "priceRange": "Rs.100 to Rs.105",
       "issuePrice": 105,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "POSITRON",
+      "companyName": "Positron Energy Limited",
+      "securityType": "SME",
+      "ipoStartDate": "12-AUG-2024",
+      "ipoEndDate": "14-AUG-2024",
+      "listingDate": "20-AUG-2024",
+      "priceRange": "Rs.238 to Rs.250",
+      "issuePrice": 250,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -8927,21 +8967,6 @@
       "sector": ""
     },
     {
-      "symbol": "SATECH",
-      "companyName": "S A Tech Software India Limited",
-      "securityType": "SME",
-      "ipoStartDate": "26-JUL-2024",
-      "ipoEndDate": "30-JUL-2024",
-      "listingDate": "02-AUG-2024",
-      "priceRange": "Rs.56 to Rs.59",
-      "issuePrice": 59,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "ESPRIT",
       "companyName": "Esprit Stones Limited",
       "securityType": "SME",
@@ -8957,14 +8982,14 @@
       "sector": ""
     },
     {
-      "symbol": "TROM",
-      "companyName": "Trom Industries Limited",
+      "symbol": "SATECH",
+      "companyName": "S A Tech Software India Limited",
       "securityType": "SME",
-      "ipoStartDate": "25-JUL-2024",
-      "ipoEndDate": "29-JUL-2024",
-      "listingDate": "01-AUG-2024",
-      "priceRange": "Rs.110 to Rs.115",
-      "issuePrice": 115,
+      "ipoStartDate": "26-JUL-2024",
+      "ipoEndDate": "30-JUL-2024",
+      "listingDate": "02-AUG-2024",
+      "priceRange": "Rs.56 to Rs.59",
+      "issuePrice": 59,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -8980,6 +9005,21 @@
       "listingDate": "01-AUG-2024",
       "priceRange": "Rs.56 to Rs.58",
       "issuePrice": 58,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "TROM",
+      "companyName": "Trom Industries Limited",
+      "securityType": "SME",
+      "ipoStartDate": "25-JUL-2024",
+      "ipoEndDate": "29-JUL-2024",
+      "listingDate": "01-AUG-2024",
+      "priceRange": "Rs.110 to Rs.115",
+      "issuePrice": 115,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -9032,21 +9072,6 @@
       "sector": ""
     },
     {
-      "symbol": "RNFI",
-      "companyName": "RNFI Services Limited",
-      "securityType": "SME",
-      "ipoStartDate": "22-JUL-2024",
-      "ipoEndDate": "24-JUL-2024",
-      "listingDate": "29-JUL-2024",
-      "priceRange": "Rs.98 to Rs.105",
-      "issuePrice": 105,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "SARTELEFPO",
       "companyName": "SAR Televenture Limited - FPO",
       "securityType": "SME",
@@ -9055,6 +9080,21 @@
       "listingDate": "--",
       "priceRange": "Rs.200 to Rs.210",
       "issuePrice": null,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "RNFI",
+      "companyName": "RNFI Services Limited",
+      "securityType": "SME",
+      "ipoStartDate": "22-JUL-2024",
+      "ipoEndDate": "24-JUL-2024",
+      "listingDate": "29-JUL-2024",
+      "priceRange": "Rs.98 to Rs.105",
+      "issuePrice": 105,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -9092,21 +9132,6 @@
       "sector": ""
     },
     {
-      "symbol": "KATARIA",
-      "companyName": "Kataria Industries Limited",
-      "securityType": "SME",
-      "ipoStartDate": "16-JUL-2024",
-      "ipoEndDate": "19-JUL-2024",
-      "listingDate": "24-JUL-2024",
-      "priceRange": "Rs.91 to Rs.96",
-      "issuePrice": 96,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "MACOBSTECH",
       "companyName": "Macobs Technologies Limited",
       "securityType": "SME",
@@ -9115,6 +9140,21 @@
       "listingDate": "24-JUL-2024",
       "priceRange": "Rs.71 to Rs.75",
       "issuePrice": 75,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "KATARIA",
+      "companyName": "Kataria Industries Limited",
+      "securityType": "SME",
+      "ipoStartDate": "16-JUL-2024",
+      "ipoEndDate": "19-JUL-2024",
+      "listingDate": "24-JUL-2024",
+      "priceRange": "Rs.91 to Rs.96",
+      "issuePrice": 96,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -9182,21 +9222,6 @@
       "sector": ""
     },
     {
-      "symbol": "EFFWA",
-      "companyName": "Effwa Infra & Research Limited",
-      "securityType": "SME",
-      "ipoStartDate": "05-JUL-2024",
-      "ipoEndDate": "09-JUL-2024",
-      "listingDate": "12-JUL-2024",
-      "priceRange": "Rs.78 to Rs.82",
-      "issuePrice": 82,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "GGBL",
       "companyName": "Ganesh Green Bharat Limited",
       "securityType": "SME",
@@ -9205,6 +9230,21 @@
       "listingDate": "12-JUL-2024",
       "priceRange": "Rs.181 to Rs.190",
       "issuePrice": 190,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "EFFWA",
+      "companyName": "Effwa Infra & Research Limited",
+      "securityType": "SME",
+      "ipoStartDate": "05-JUL-2024",
+      "ipoEndDate": "09-JUL-2024",
+      "listingDate": "12-JUL-2024",
+      "priceRange": "Rs.78 to Rs.82",
+      "issuePrice": 82,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -9227,21 +9267,6 @@
       "sector": ""
     },
     {
-      "symbol": "EMCURE",
-      "companyName": "Emcure Pharmaceuticals Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "03-JUL-2024",
-      "ipoEndDate": "05-JUL-2024",
-      "listingDate": "10-JUL-2024",
-      "priceRange": "Rs.960 to Rs.1008",
-      "issuePrice": 1008,
-      "cmp": 2323.1,
-      "gainPct": 130.47,
-      "marketCapCr": 43979,
-      "pe": 46.8,
-      "sector": "Pharmaceuticals & Healthcare"
-    },
-    {
       "symbol": "BANSALWIRE",
       "companyName": "Bansal Wire Industries Limited",
       "securityType": "Equity",
@@ -9255,6 +9280,21 @@
       "marketCapCr": 4236,
       "pe": 9.1,
       "sector": "Metals & Mining"
+    },
+    {
+      "symbol": "EMCURE",
+      "companyName": "Emcure Pharmaceuticals Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "03-JUL-2024",
+      "ipoEndDate": "05-JUL-2024",
+      "listingDate": "10-JUL-2024",
+      "priceRange": "Rs.960 to Rs.1008",
+      "issuePrice": 1008,
+      "cmp": 2323.1,
+      "gainPct": 130.47,
+      "marketCapCr": 43979,
+      "pe": 46.8,
+      "sector": "Pharmaceuticals & Healthcare"
     },
     {
       "symbol": "NEPHROCARE",
@@ -9317,14 +9357,14 @@
       "sector": "Consumer & FMCG"
     },
     {
-      "symbol": "PCCL",
-      "companyName": "Petro Carbon and Chemicals Limited",
+      "symbol": "AKIKO",
+      "companyName": "Akiko Global Services Limited",
       "securityType": "SME",
       "ipoStartDate": "25-JUN-2024",
       "ipoEndDate": "27-JUN-2024",
       "listingDate": "02-JUL-2024",
-      "priceRange": "Rs.162 to Rs.171",
-      "issuePrice": 171,
+      "priceRange": "Rs.73 to Rs.77",
+      "issuePrice": 77,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -9347,44 +9387,14 @@
       "sector": ""
     },
     {
-      "symbol": "AKIKO",
-      "companyName": "Akiko Global Services Limited",
+      "symbol": "PCCL",
+      "companyName": "Petro Carbon and Chemicals Limited",
       "securityType": "SME",
       "ipoStartDate": "25-JUN-2024",
       "ipoEndDate": "27-JUN-2024",
       "listingDate": "02-JUL-2024",
-      "priceRange": "Rs.73 to Rs.77",
-      "issuePrice": 77,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
-      "symbol": "SYLVANPLY",
-      "companyName": "Sylvan Plyboard (India) Limited",
-      "securityType": "SME",
-      "ipoStartDate": "24-JUN-2024",
-      "ipoEndDate": "26-JUN-2024",
-      "listingDate": "01-JUL-2024",
-      "priceRange": "Rs.55",
-      "issuePrice": 55,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
-      "symbol": "SPCL",
-      "companyName": "Shivalic Power Control Limited",
-      "securityType": "SME",
-      "ipoStartDate": "24-JUN-2024",
-      "ipoEndDate": "26-JUN-2024",
-      "listingDate": "01-JUL-2024",
-      "priceRange": "Rs.95 to Rs.100",
-      "issuePrice": 100,
+      "priceRange": "Rs.162 to Rs.171",
+      "issuePrice": 171,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -9415,6 +9425,36 @@
       "listingDate": "01-JUL-2024",
       "priceRange": "Rs.62 to Rs.64",
       "issuePrice": 64,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "SYLVANPLY",
+      "companyName": "Sylvan Plyboard (India) Limited",
+      "securityType": "SME",
+      "ipoStartDate": "24-JUN-2024",
+      "ipoEndDate": "26-JUN-2024",
+      "listingDate": "01-JUL-2024",
+      "priceRange": "Rs.55",
+      "issuePrice": 55,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "SPCL",
+      "companyName": "Shivalic Power Control Limited",
+      "securityType": "SME",
+      "ipoStartDate": "24-JUN-2024",
+      "ipoEndDate": "26-JUN-2024",
+      "listingDate": "01-JUL-2024",
+      "priceRange": "Rs.95 to Rs.100",
+      "issuePrice": 100,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -9692,21 +9732,6 @@
       "sector": "Capital Goods & Industrial Machinery"
     },
     {
-      "symbol": "RULKA",
-      "companyName": "Rulka Electricals Limited",
-      "securityType": "SME",
-      "ipoStartDate": "16-MAY-2024",
-      "ipoEndDate": "21-MAY-2024",
-      "listingDate": "24-MAY-2024",
-      "priceRange": "Rs.223 to Rs.235",
-      "issuePrice": 235,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "HOACFOODS",
       "companyName": "HOAC Foods India Limited",
       "securityType": "SME",
@@ -9715,6 +9740,21 @@
       "listingDate": "24-MAY-2024",
       "priceRange": "Rs.48",
       "issuePrice": 48,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "RULKA",
+      "companyName": "Rulka Electricals Limited",
+      "securityType": "SME",
+      "ipoStartDate": "16-MAY-2024",
+      "ipoEndDate": "21-MAY-2024",
+      "listingDate": "24-MAY-2024",
+      "priceRange": "Rs.223 to Rs.235",
+      "issuePrice": 235,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -9767,21 +9807,6 @@
       "sector": ""
     },
     {
-      "symbol": "IEML",
-      "companyName": "Indian Emulsifiers Limited",
-      "securityType": "SME",
-      "ipoStartDate": "13-MAY-2024",
-      "ipoEndDate": "16-MAY-2024",
-      "listingDate": "22-MAY-2024",
-      "priceRange": "Rs.125 to Rs.132",
-      "issuePrice": 132,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "MANDEEP",
       "companyName": "Mandeep Auto Industries Limited",
       "securityType": "SME",
@@ -9812,14 +9837,14 @@
       "sector": ""
     },
     {
-      "symbol": "PRLIND",
-      "companyName": "Premier Roadlines Limited",
+      "symbol": "IEML",
+      "companyName": "Indian Emulsifiers Limited",
       "securityType": "SME",
-      "ipoStartDate": "10-MAY-2024",
-      "ipoEndDate": "14-MAY-2024",
-      "listingDate": "17-MAY-2024",
-      "priceRange": "Rs.63 to Rs.67",
-      "issuePrice": 67,
+      "ipoStartDate": "13-MAY-2024",
+      "ipoEndDate": "16-MAY-2024",
+      "listingDate": "22-MAY-2024",
+      "priceRange": "Rs.125 to Rs.132",
+      "issuePrice": 132,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -9842,6 +9867,21 @@
       "sector": ""
     },
     {
+      "symbol": "PRLIND",
+      "companyName": "Premier Roadlines Limited",
+      "securityType": "SME",
+      "ipoStartDate": "10-MAY-2024",
+      "ipoEndDate": "14-MAY-2024",
+      "listingDate": "17-MAY-2024",
+      "priceRange": "Rs.63 to Rs.67",
+      "issuePrice": 67,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
       "symbol": "EMMIL",
       "companyName": "Energy-Mission Machineries (India) Limited",
       "securityType": "SME",
@@ -9857,21 +9897,6 @@
       "sector": ""
     },
     {
-      "symbol": "AADHARHFC",
-      "companyName": "Aadhar Housing Finance Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "08-MAY-2024",
-      "ipoEndDate": "10-MAY-2024",
-      "listingDate": "15-MAY-2024",
-      "priceRange": "Rs.300 to Rs.315",
-      "issuePrice": 315,
-      "cmp": 425.6,
-      "gainPct": 35.11,
-      "marketCapCr": 18620,
-      "pe": 15.7,
-      "sector": "Financial Services & NBFC"
-    },
-    {
       "symbol": "TBOTEK",
       "companyName": "TBO Tek Limited",
       "securityType": "Equity",
@@ -9885,6 +9910,21 @@
       "marketCapCr": 16569,
       "pe": 246.8,
       "sector": "Hospitality & Tourism"
+    },
+    {
+      "symbol": "AADHARHFC",
+      "companyName": "Aadhar Housing Finance Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "08-MAY-2024",
+      "ipoEndDate": "10-MAY-2024",
+      "listingDate": "15-MAY-2024",
+      "priceRange": "Rs.300 to Rs.315",
+      "issuePrice": 315,
+      "cmp": 425.6,
+      "gainPct": 35.11,
+      "marketCapCr": 18620,
+      "pe": 15.7,
+      "sector": "Financial Services & NBFC"
     },
     {
       "symbol": "SILKFLEX",
@@ -10142,21 +10182,6 @@
       "sector": ""
     },
     {
-      "symbol": "TAC",
-      "companyName": "TAC Infosec Limited",
-      "securityType": "SME",
-      "ipoStartDate": "27-MAR-2024",
-      "ipoEndDate": "02-APR-2024",
-      "listingDate": "05-APR-2024",
-      "priceRange": "Rs.100 to Rs.106",
-      "issuePrice": 106,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "RADIOWALLA",
       "companyName": "Radiowalla Network Limited",
       "securityType": "SME",
@@ -10165,6 +10190,21 @@
       "listingDate": "05-APR-2024",
       "priceRange": "Rs.72 to Rs.76",
       "issuePrice": 76,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "TAC",
+      "companyName": "TAC Infosec Limited",
+      "securityType": "SME",
+      "ipoStartDate": "27-MAR-2024",
+      "ipoEndDate": "02-APR-2024",
+      "listingDate": "05-APR-2024",
+      "priceRange": "Rs.100 to Rs.106",
+      "issuePrice": 106,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -10697,6 +10737,36 @@
       "sector": ""
     },
     {
+      "symbol": "INM",
+      "companyName": "Interiors & More Limited",
+      "securityType": "SME",
+      "ipoStartDate": "15-FEB-2024",
+      "ipoEndDate": "20-FEB-2024",
+      "listingDate": "23-FEB-2024",
+      "priceRange": "Rs.216 to Rs.227",
+      "issuePrice": 227,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "KTL",
+      "companyName": "Kalahridhaan Trendz Limited",
+      "securityType": "SME",
+      "ipoStartDate": "15-FEB-2024",
+      "ipoEndDate": "20-FEB-2024",
+      "listingDate": "23-FEB-2024",
+      "priceRange": "Rs.45",
+      "issuePrice": 10,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
       "symbol": "TCL",
       "companyName": "Thaai Casting Limited",
       "securityType": "SME",
@@ -10720,36 +10790,6 @@
       "listingDate": "23-FEB-2024",
       "priceRange": "Rs.77",
       "issuePrice": 77,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
-      "symbol": "KTL",
-      "companyName": "Kalahridhaan Trendz Limited",
-      "securityType": "SME",
-      "ipoStartDate": "15-FEB-2024",
-      "ipoEndDate": "20-FEB-2024",
-      "listingDate": "23-FEB-2024",
-      "priceRange": "Rs.45",
-      "issuePrice": 10,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
-      "symbol": "INM",
-      "companyName": "Interiors & More Limited",
-      "securityType": "SME",
-      "ipoStartDate": "15-FEB-2024",
-      "ipoEndDate": "20-FEB-2024",
-      "listingDate": "23-FEB-2024",
-      "priceRange": "Rs.216 to Rs.227",
-      "issuePrice": 227,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -10847,18 +10887,18 @@
       "sector": ""
     },
     {
-      "symbol": "JSFB",
-      "companyName": "Jana Small Finance Bank Limited",
+      "symbol": "CAPITALSFB",
+      "companyName": "Capital Small Finance Bank Limited",
       "securityType": "Equity",
       "ipoStartDate": "07-FEB-2024",
       "ipoEndDate": "09-FEB-2024",
       "listingDate": "14-FEB-2024",
-      "priceRange": "Rs.393 to Rs.414",
-      "issuePrice": 414,
-      "cmp": 416.3,
-      "gainPct": 0.56,
-      "marketCapCr": 4390,
-      "pe": 9.2,
+      "priceRange": "Rs.445 to Rs.468",
+      "issuePrice": 468,
+      "cmp": 281.95,
+      "gainPct": -39.75,
+      "marketCapCr": 1293,
+      "pe": 7.9,
       "sector": "Banking & Financial Services"
     },
     {
@@ -10877,18 +10917,18 @@
       "sector": "Information Technology"
     },
     {
-      "symbol": "CAPITALSFB",
-      "companyName": "Capital Small Finance Bank Limited",
+      "symbol": "JSFB",
+      "companyName": "Jana Small Finance Bank Limited",
       "securityType": "Equity",
       "ipoStartDate": "07-FEB-2024",
       "ipoEndDate": "09-FEB-2024",
       "listingDate": "14-FEB-2024",
-      "priceRange": "Rs.445 to Rs.468",
-      "issuePrice": 468,
-      "cmp": 281.95,
-      "gainPct": -39.75,
-      "marketCapCr": 1293,
-      "pe": 7.9,
+      "priceRange": "Rs.393 to Rs.414",
+      "issuePrice": 414,
+      "cmp": 416.3,
+      "gainPct": 0.56,
+      "marketCapCr": 4390,
+      "pe": 9.2,
       "sector": "Banking & Financial Services"
     },
     {
@@ -10937,21 +10977,6 @@
       "sector": "Information Technology"
     },
     {
-      "symbol": "MEGATHERM",
-      "companyName": "Megatherm Induction Limited",
-      "securityType": "SME",
-      "ipoStartDate": "29-JAN-2024",
-      "ipoEndDate": "31-JAN-2024",
-      "listingDate": "05-FEB-2024",
-      "priceRange": "Rs.100 to Rs.108",
-      "issuePrice": 108,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "BAWEJA",
       "companyName": "Baweja Studios Limited",
       "securityType": "SME",
@@ -10960,6 +10985,21 @@
       "listingDate": "06-FEB-2024",
       "priceRange": "Rs.170 to Rs.180",
       "issuePrice": 180,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "MEGATHERM",
+      "companyName": "Megatherm Induction Limited",
+      "securityType": "SME",
+      "ipoStartDate": "29-JAN-2024",
+      "ipoEndDate": "31-JAN-2024",
+      "listingDate": "05-FEB-2024",
+      "priceRange": "Rs.100 to Rs.108",
+      "issuePrice": 108,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -10982,21 +11022,6 @@
       "sector": ""
     },
     {
-      "symbol": "FONEBOX",
-      "companyName": "Fonebox Retail Limited",
-      "securityType": "SME",
-      "ipoStartDate": "25-JAN-2024",
-      "ipoEndDate": "30-JAN-2024",
-      "listingDate": "02-FEB-2024",
-      "priceRange": "Rs.66 to Rs.70",
-      "issuePrice": 70,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "DHTL",
       "companyName": "Docmode Health Technologies Limited",
       "securityType": "SME",
@@ -11005,6 +11030,21 @@
       "listingDate": "02-FEB-2024",
       "priceRange": "Rs.79",
       "issuePrice": 79,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "FONEBOX",
+      "companyName": "Fonebox Retail Limited",
+      "securityType": "SME",
+      "ipoStartDate": "25-JAN-2024",
+      "ipoEndDate": "30-JAN-2024",
+      "listingDate": "02-FEB-2024",
+      "priceRange": "Rs.66 to Rs.70",
+      "issuePrice": 70,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -11192,21 +11232,6 @@
       "sector": ""
     },
     {
-      "symbol": "HRHNEXT",
-      "companyName": "HRH Next Services Limited",
-      "securityType": "SME",
-      "ipoStartDate": "27-DEC-2023",
-      "ipoEndDate": "29-DEC-2023",
-      "listingDate": "03-JAN-2024",
-      "priceRange": "Rs.36",
-      "issuePrice": 36,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "AKANKSHA",
       "companyName": "Akanksha Power and Infrastructure Limited",
       "securityType": "SME",
@@ -11215,6 +11240,21 @@
       "listingDate": "03-JAN-2024",
       "priceRange": "Rs.52 to Rs.55",
       "issuePrice": 55,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "HRHNEXT",
+      "companyName": "HRH Next Services Limited",
+      "securityType": "SME",
+      "ipoStartDate": "27-DEC-2023",
+      "ipoEndDate": "29-DEC-2023",
+      "listingDate": "03-JAN-2024",
+      "priceRange": "Rs.36",
+      "issuePrice": 36,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -11237,21 +11277,6 @@
       "sector": "Pharmaceuticals & Healthcare"
     },
     {
-      "symbol": "INDIFRA",
-      "companyName": "Indifra Limited",
-      "securityType": "SME",
-      "ipoStartDate": "21-DEC-2023",
-      "ipoEndDate": "26-DEC-2023",
-      "listingDate": "29-DEC-2023",
-      "priceRange": "Rs.65",
-      "issuePrice": 65,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "TECHLABS",
       "companyName": "Trident Techlabs Limited",
       "securityType": "SME",
@@ -11260,21 +11285,6 @@
       "listingDate": "29-DEC-2023",
       "priceRange": "Rs.33 to Rs.35",
       "issuePrice": 35,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
-      "symbol": "SAIFL",
-      "companyName": "Sameera Agro and Infra Limited",
-      "securityType": "SME",
-      "ipoStartDate": "21-DEC-2023",
-      "ipoEndDate": "27-DEC-2023",
-      "listingDate": "01-JAN-2024",
-      "priceRange": "Rs.180",
-      "issuePrice": 180,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -11297,6 +11307,36 @@
       "sector": ""
     },
     {
+      "symbol": "INDIFRA",
+      "companyName": "Indifra Limited",
+      "securityType": "SME",
+      "ipoStartDate": "21-DEC-2023",
+      "ipoEndDate": "26-DEC-2023",
+      "listingDate": "29-DEC-2023",
+      "priceRange": "Rs.65",
+      "issuePrice": 65,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "SAIFL",
+      "companyName": "Sameera Agro and Infra Limited",
+      "securityType": "SME",
+      "ipoStartDate": "21-DEC-2023",
+      "ipoEndDate": "27-DEC-2023",
+      "listingDate": "01-JAN-2024",
+      "priceRange": "Rs.180",
+      "issuePrice": 180,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
       "symbol": "AZAD",
       "companyName": "Azad Engineering Limited",
       "securityType": "Equity",
@@ -11312,21 +11352,6 @@
       "sector": "Capital Goods & Industrial Machinery"
     },
     {
-      "symbol": "RBZJEWEL",
-      "companyName": "RBZ Jewellers Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "19-DEC-2023",
-      "ipoEndDate": "21-DEC-2023",
-      "listingDate": "27-DEC-2023",
-      "priceRange": "Rs.95 to Rs.100",
-      "issuePrice": 100,
-      "cmp": 156.3,
-      "gainPct": 56.3,
-      "marketCapCr": 610,
-      "pe": 11.5,
-      "sector": "Retail & Lifestyle"
-    },
-    {
       "symbol": "MUFTI",
       "companyName": "Credo Brands Marketing Limited",
       "securityType": "Equity",
@@ -11340,6 +11365,21 @@
       "marketCapCr": 480,
       "pe": 9.4,
       "sector": "Textiles & Apparels"
+    },
+    {
+      "symbol": "RBZJEWEL",
+      "companyName": "RBZ Jewellers Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "19-DEC-2023",
+      "ipoEndDate": "21-DEC-2023",
+      "listingDate": "27-DEC-2023",
+      "priceRange": "Rs.95 to Rs.100",
+      "issuePrice": 100,
+      "cmp": 156.3,
+      "gainPct": 56.3,
+      "marketCapCr": 610,
+      "pe": 11.5,
+      "sector": "Retail & Lifestyle"
     },
     {
       "symbol": "HAPPYFORGE",
@@ -11372,21 +11412,6 @@
       "sector": ""
     },
     {
-      "symbol": "MUTHOOTMF",
-      "companyName": "Muthoot Microfin Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "18-DEC-2023",
-      "ipoEndDate": "20-DEC-2023",
-      "listingDate": "26-DEC-2023",
-      "priceRange": "Rs.277 to Rs.291",
-      "issuePrice": 291,
-      "cmp": 159.53,
-      "gainPct": -45.18,
-      "marketCapCr": 2683,
-      "pe": 8.2,
-      "sector": "Financial Services & NBFC"
-    },
-    {
       "symbol": "SURAJEST",
       "companyName": "Suraj Estate Developers Limited",
       "securityType": "Equity",
@@ -11400,6 +11425,21 @@
       "marketCapCr": 863,
       "pe": 15.2,
       "sector": "Real Estate & Housing"
+    },
+    {
+      "symbol": "MUTHOOTMF",
+      "companyName": "Muthoot Microfin Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "18-DEC-2023",
+      "ipoEndDate": "20-DEC-2023",
+      "listingDate": "26-DEC-2023",
+      "priceRange": "Rs.277 to Rs.291",
+      "issuePrice": 291,
+      "cmp": 159.53,
+      "gainPct": -45.18,
+      "marketCapCr": 2683,
+      "pe": 8.2,
+      "sector": "Financial Services & NBFC"
     },
     {
       "symbol": "MOTISONS",
@@ -11567,14 +11607,14 @@
       "sector": ""
     },
     {
-      "symbol": "CBAZAAR",
-      "companyName": "Net Avenue Technologies Limited",
+      "symbol": "MARINETRAN",
+      "companyName": "Marinetrans India Limited",
       "securityType": "SME",
       "ipoStartDate": "30-NOV-2023",
-      "ipoEndDate": "04-DEC-2023",
+      "ipoEndDate": "05-DEC-2023",
       "listingDate": "08-DEC-2023",
-      "priceRange": "Rs.16 to Rs.18",
-      "issuePrice": 18,
+      "priceRange": "Rs.26",
+      "issuePrice": 26,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -11597,14 +11637,14 @@
       "sector": ""
     },
     {
-      "symbol": "MARINETRAN",
-      "companyName": "Marinetrans India Limited",
+      "symbol": "CBAZAAR",
+      "companyName": "Net Avenue Technologies Limited",
       "securityType": "SME",
       "ipoStartDate": "30-NOV-2023",
-      "ipoEndDate": "05-DEC-2023",
+      "ipoEndDate": "04-DEC-2023",
       "listingDate": "08-DEC-2023",
-      "priceRange": "Rs.26",
-      "issuePrice": 26,
+      "priceRange": "Rs.16 to Rs.18",
+      "issuePrice": 18,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -11625,6 +11665,21 @@
       "marketCapCr": null,
       "pe": null,
       "sector": ""
+    },
+    {
+      "symbol": "GANDHAR",
+      "companyName": "Gandhar Oil Refinery (India) Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "22-NOV-2023",
+      "ipoEndDate": "24-NOV-2023",
+      "listingDate": "30-NOV-2023",
+      "priceRange": "Rs.160 to Rs.169",
+      "issuePrice": 169,
+      "cmp": 242.01,
+      "gainPct": 43.2,
+      "marketCapCr": 2368,
+      "pe": 5.6,
+      "sector": "Energy, Oil & Power"
     },
     {
       "symbol": "FEDFINA",
@@ -11670,21 +11725,6 @@
       "marketCapCr": 2653,
       "pe": 20.1,
       "sector": "Consumer & FMCG"
-    },
-    {
-      "symbol": "GANDHAR",
-      "companyName": "Gandhar Oil Refinery (India) Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "22-NOV-2023",
-      "ipoEndDate": "24-NOV-2023",
-      "listingDate": "30-NOV-2023",
-      "priceRange": "Rs.160 to Rs.169",
-      "issuePrice": 169,
-      "cmp": 242.01,
-      "gainPct": 43.2,
-      "marketCapCr": 2368,
-      "pe": 5.6,
-      "sector": "Energy, Oil & Power"
     },
     {
       "symbol": "ROCKPP",
@@ -12077,36 +12117,6 @@
       "sector": "Capital Goods & Industrial Machinery"
     },
     {
-      "symbol": "PLADAINFO",
-      "companyName": "Plada Infotech Services Limited",
-      "securityType": "SME",
-      "ipoStartDate": "29-SEP-2023",
-      "ipoEndDate": "05-OCT-2023",
-      "listingDate": "13-OCT-2023",
-      "priceRange": "Rs.48",
-      "issuePrice": 48,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
-      "symbol": "VISHNUINFR",
-      "companyName": "Vishnusurya Projects and Infra Limited",
-      "securityType": "SME",
-      "ipoStartDate": "29-SEP-2023",
-      "ipoEndDate": "05-OCT-2023",
-      "listingDate": "10-OCT-2023",
-      "priceRange": "Rs.68",
-      "issuePrice": 68,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "SCML",
       "companyName": "Sharp Chucks and Machines Limited",
       "securityType": "SME",
@@ -12122,6 +12132,21 @@
       "sector": ""
     },
     {
+      "symbol": "PLADAINFO",
+      "companyName": "Plada Infotech Services Limited",
+      "securityType": "SME",
+      "ipoStartDate": "29-SEP-2023",
+      "ipoEndDate": "05-OCT-2023",
+      "listingDate": "13-OCT-2023",
+      "priceRange": "Rs.48",
+      "issuePrice": 48,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
       "symbol": "KARNIKA",
       "companyName": "Karnika Industries Limited",
       "securityType": "SME",
@@ -12130,6 +12155,21 @@
       "listingDate": "12-OCT-2023",
       "priceRange": "Rs.76",
       "issuePrice": 76,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "VISHNUINFR",
+      "companyName": "Vishnusurya Projects and Infra Limited",
+      "securityType": "SME",
+      "ipoStartDate": "29-SEP-2023",
+      "ipoEndDate": "05-OCT-2023",
+      "listingDate": "10-OCT-2023",
+      "priceRange": "Rs.68",
+      "issuePrice": 68,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -12167,21 +12207,6 @@
       "sector": ""
     },
     {
-      "symbol": "OLIL",
-      "companyName": "Oneclick Logistics India Limited",
-      "securityType": "SME",
-      "ipoStartDate": "27-SEP-2023",
-      "ipoEndDate": "03-OCT-2023",
-      "listingDate": "26-NOV-2026",
-      "priceRange": "Rs.99",
-      "issuePrice": 363,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "KONTOR",
       "companyName": "Kontor Space Limited",
       "securityType": "SME",
@@ -12190,6 +12215,21 @@
       "listingDate": "10-OCT-2023",
       "priceRange": "Rs.93",
       "issuePrice": 93,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "CANARYS",
+      "companyName": "Canarys Automations Limited",
+      "securityType": "SME",
+      "ipoStartDate": "27-SEP-2023",
+      "ipoEndDate": "03-OCT-2023",
+      "listingDate": "11-OCT-2023",
+      "priceRange": "Rs.29 to Rs.31",
+      "issuePrice": 31,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -12227,14 +12267,14 @@
       "sector": ""
     },
     {
-      "symbol": "CANARYS",
-      "companyName": "Canarys Automations Limited",
+      "symbol": "OLIL",
+      "companyName": "Oneclick Logistics India Limited",
       "securityType": "SME",
       "ipoStartDate": "27-SEP-2023",
       "ipoEndDate": "03-OCT-2023",
-      "listingDate": "11-OCT-2023",
-      "priceRange": "Rs.29 to Rs.31",
-      "issuePrice": 31,
+      "listingDate": "26-NOV-2026",
+      "priceRange": "Rs.99",
+      "issuePrice": 363,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -12257,21 +12297,6 @@
       "sector": ""
     },
     {
-      "symbol": "JSWINFRA",
-      "companyName": "JSW Infrastructure Limited",
-      "securityType": "Equity",
-      "ipoStartDate": "25-SEP-2023",
-      "ipoEndDate": "27-SEP-2023",
-      "listingDate": "03-OCT-2023",
-      "priceRange": "Rs.113 to Rs.119",
-      "issuePrice": 119,
-      "cmp": 356.5,
-      "gainPct": 199.58,
-      "marketCapCr": 80213,
-      "pe": 216.1,
-      "sector": "Logistics & Transport"
-    },
-    {
       "symbol": "UDS",
       "companyName": "Updater Services Limited",
       "securityType": "Equity",
@@ -12287,6 +12312,21 @@
       "sector": "Information Technology"
     },
     {
+      "symbol": "JSWINFRA",
+      "companyName": "JSW Infrastructure Limited",
+      "securityType": "Equity",
+      "ipoStartDate": "25-SEP-2023",
+      "ipoEndDate": "27-SEP-2023",
+      "listingDate": "03-OCT-2023",
+      "priceRange": "Rs.113 to Rs.119",
+      "issuePrice": 119,
+      "cmp": 356.5,
+      "gainPct": 199.58,
+      "marketCapCr": 80213,
+      "pe": 216.1,
+      "sector": "Logistics & Transport"
+    },
+    {
       "symbol": "SAAKSHI",
       "companyName": "Saakshi Medtech and Panels Limited",
       "securityType": "SME",
@@ -12295,21 +12335,6 @@
       "listingDate": "03-OCT-2023",
       "priceRange": "Rs.92 to Rs.97",
       "issuePrice": 97,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
-      "symbol": "DIGIKORE",
-      "companyName": "Digikore Studios Limited",
-      "securityType": "SME",
-      "ipoStartDate": "25-SEP-2023",
-      "ipoEndDate": "27-SEP-2023",
-      "listingDate": "04-OCT-2023",
-      "priceRange": "Rs.168 to Rs.171",
-      "issuePrice": 171,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -12332,14 +12357,14 @@
       "sector": ""
     },
     {
-      "symbol": "NEWJAISA",
-      "companyName": "Newjaisa Technologies Limited",
+      "symbol": "DIGIKORE",
+      "companyName": "Digikore Studios Limited",
       "securityType": "SME",
       "ipoStartDate": "25-SEP-2023",
       "ipoEndDate": "27-SEP-2023",
-      "listingDate": "05-OCT-2023",
-      "priceRange": "Rs.44 to Rs.47",
-      "issuePrice": 47,
+      "listingDate": "04-OCT-2023",
+      "priceRange": "Rs.168 to Rs.171",
+      "issuePrice": 171,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -12362,6 +12387,21 @@
       "sector": ""
     },
     {
+      "symbol": "NEWJAISA",
+      "companyName": "Newjaisa Technologies Limited",
+      "securityType": "SME",
+      "ipoStartDate": "25-SEP-2023",
+      "ipoEndDate": "27-SEP-2023",
+      "listingDate": "05-OCT-2023",
+      "priceRange": "Rs.44 to Rs.47",
+      "issuePrice": 47,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
       "symbol": "MVGJL",
       "companyName": "Manoj Vaibhav Gems N Jewellers Limited",
       "securityType": "Equity",
@@ -12377,14 +12417,14 @@
       "sector": "Retail & Lifestyle"
     },
     {
-      "symbol": "HIGREEN",
-      "companyName": "HI-Green Carbon Limited",
+      "symbol": "MARCO",
+      "companyName": "Marco Cables and Conductors Limited",
       "securityType": "SME",
       "ipoStartDate": "21-SEP-2023",
       "ipoEndDate": "25-SEP-2023",
       "listingDate": "28-SEP-2023",
-      "priceRange": "Rs.71 to Rs.75",
-      "issuePrice": 75,
+      "priceRange": "Rs.36",
+      "issuePrice": null,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -12407,14 +12447,14 @@
       "sector": "Textiles & Apparels"
     },
     {
-      "symbol": "MARCO",
-      "companyName": "Marco Cables and Conductors Limited",
+      "symbol": "HIGREEN",
+      "companyName": "HI-Green Carbon Limited",
       "securityType": "SME",
       "ipoStartDate": "21-SEP-2023",
       "ipoEndDate": "25-SEP-2023",
       "listingDate": "28-SEP-2023",
-      "priceRange": "Rs.36",
-      "issuePrice": null,
+      "priceRange": "Rs.71 to Rs.75",
+      "issuePrice": 75,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -12497,6 +12537,21 @@
       "sector": "Hospitality & Tourism"
     },
     {
+      "symbol": "KODYTECH",
+      "companyName": "Kody Technolab Limited",
+      "securityType": "SME",
+      "ipoStartDate": "15-SEP-2023",
+      "ipoEndDate": "20-SEP-2023",
+      "listingDate": "27-SEP-2023",
+      "priceRange": "Rs.160",
+      "issuePrice": 160,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
       "symbol": "HOLMARC",
       "companyName": "Holmarc Opto-Mechatronics Limited",
       "securityType": "SME",
@@ -12520,21 +12575,6 @@
       "listingDate": "28-SEP-2023",
       "priceRange": "Rs.87 to Rs.92",
       "issuePrice": 92,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
-      "symbol": "KODYTECH",
-      "companyName": "Kody Technolab Limited",
-      "securityType": "SME",
-      "ipoStartDate": "15-SEP-2023",
-      "ipoEndDate": "20-SEP-2023",
-      "listingDate": "27-SEP-2023",
-      "priceRange": "Rs.160",
-      "issuePrice": 160,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -12587,21 +12627,6 @@
       "sector": "Capital Goods & Industrial Machinery"
     },
     {
-      "symbol": "CHAVDA",
-      "companyName": "Chavda Infra Limited",
-      "securityType": "SME",
-      "ipoStartDate": "12-SEP-2023",
-      "ipoEndDate": "14-SEP-2023",
-      "listingDate": "25-SEP-2023",
-      "priceRange": "Rs.60 to Rs.65",
-      "issuePrice": 65,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "KEL",
       "companyName": "Kundan Edifice Limited",
       "securityType": "SME",
@@ -12615,6 +12640,21 @@
       "marketCapCr": null,
       "pe": null,
       "sector": "Diversified Equities"
+    },
+    {
+      "symbol": "CHAVDA",
+      "companyName": "Chavda Infra Limited",
+      "securityType": "SME",
+      "ipoStartDate": "12-SEP-2023",
+      "ipoEndDate": "14-SEP-2023",
+      "listingDate": "25-SEP-2023",
+      "priceRange": "Rs.60 to Rs.65",
+      "issuePrice": 65,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
     },
     {
       "symbol": "EMSLIMITED",
@@ -12632,21 +12672,6 @@
       "sector": "Infrastructure & Construction"
     },
     {
-      "symbol": "UNIHEALTH",
-      "companyName": "Unihealth Consultancy Limited",
-      "securityType": "SME",
-      "ipoStartDate": "08-SEP-2023",
-      "ipoEndDate": "12-SEP-2023",
-      "listingDate": "21-SEP-2023",
-      "priceRange": "Rs.126 to Rs.132",
-      "issuePrice": 132,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "JIWANRAM",
       "companyName": "Jiwanram Sheoduttrai Industries Limited",
       "securityType": "SME",
@@ -12655,6 +12680,21 @@
       "listingDate": "18-SEP-2023",
       "priceRange": "Rs.23",
       "issuePrice": 23,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "UNIHEALTH",
+      "companyName": "Unihealth Consultancy Limited",
+      "securityType": "SME",
+      "ipoStartDate": "08-SEP-2023",
+      "ipoEndDate": "12-SEP-2023",
+      "listingDate": "21-SEP-2023",
+      "priceRange": "Rs.126 to Rs.132",
+      "issuePrice": 132,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -12992,21 +13032,6 @@
       "sector": "Financial Services & NBFC"
     },
     {
-      "symbol": "VINSYS",
-      "companyName": "Vinsys IT Services India Limited",
-      "securityType": "SME",
-      "ipoStartDate": "01-AUG-2023",
-      "ipoEndDate": "04-AUG-2023",
-      "listingDate": "11-AUG-2023",
-      "priceRange": "Rs.121 to Rs.128",
-      "issuePrice": 128,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "ORIANA",
       "companyName": "Oriana Power Limited",
       "securityType": "SME",
@@ -13015,6 +13040,21 @@
       "listingDate": "11-AUG-2023",
       "priceRange": "Rs.115 to Rs.118",
       "issuePrice": 118,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "VINSYS",
+      "companyName": "Vinsys IT Services India Limited",
+      "securityType": "SME",
+      "ipoStartDate": "01-AUG-2023",
+      "ipoEndDate": "04-AUG-2023",
+      "listingDate": "11-AUG-2023",
+      "priceRange": "Rs.121 to Rs.128",
+      "issuePrice": 128,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -13462,9 +13502,9 @@
       "securityType": "SME",
       "ipoStartDate": "09-JUN-2023",
       "ipoEndDate": "14-JUN-2023",
-      "listingDate": "22-JUN-2023",
+      "listingDate": "01-DEC-2026",
       "priceRange": "Rs.169 to Rs.173",
-      "issuePrice": 173,
+      "issuePrice": 58,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,
@@ -13907,21 +13947,6 @@
       "sector": ""
     },
     {
-      "symbol": "VERTEXPLUS",
-      "companyName": "Vertexplus Technologies Limited",
-      "securityType": "SME",
-      "ipoStartDate": "02-MAR-2023",
-      "ipoEndDate": "06-MAR-2023",
-      "listingDate": "15-MAR-2023",
-      "priceRange": "Rs.91 to Rs.96",
-      "issuePrice": 96,
-      "cmp": null,
-      "gainPct": null,
-      "marketCapCr": null,
-      "pe": null,
-      "sector": ""
-    },
-    {
       "symbol": "SYSTANGO",
       "companyName": "Systango Technologies Limited",
       "securityType": "SME",
@@ -13930,6 +13955,21 @@
       "listingDate": "15-MAR-2023",
       "priceRange": "Rs.85 to Rs.90",
       "issuePrice": 90,
+      "cmp": null,
+      "gainPct": null,
+      "marketCapCr": null,
+      "pe": null,
+      "sector": ""
+    },
+    {
+      "symbol": "VERTEXPLUS",
+      "companyName": "Vertexplus Technologies Limited",
+      "securityType": "SME",
+      "ipoStartDate": "02-MAR-2023",
+      "ipoEndDate": "06-MAR-2023",
+      "listingDate": "15-MAR-2023",
+      "priceRange": "Rs.91 to Rs.96",
+      "issuePrice": 96,
       "cmp": null,
       "gainPct": null,
       "marketCapCr": null,

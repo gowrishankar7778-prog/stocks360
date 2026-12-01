@@ -1,8 +1,9 @@
 {
-  "updatedAt": "2026-11-30T15:56:34.407Z",
+  "updatedAt": "2026-12-01T06:41:40.297Z",
   "source": "Official NSE SEBI PIT V2.0 Insider Trading Disclosures (XBRL)",
-  "latestTradeDate": "30-NOV-2026",
+  "latestTradeDate": "01-DEC-2026",
   "availableDates": [
+    "01-DEC-2026",
     "30-NOV-2026",
     "28-NOV-2026",
     "27-NOV-2026",
@@ -930,8 +931,50 @@
     "22-FEB-2016",
     "22-DEC-2015"
   ],
-  "totalDeals": 3472,
+  "totalDeals": 3475,
   "deals": [
+    {
+      "date": "01-DEC-2026",
+      "symbol": "DAMCAPITAL",
+      "companyName": "DAM CAPITAL ADVISORS LIMITED",
+      "clientName": "DAM CAPITAL ESOP TRUST",
+      "category": "Connected Person",
+      "mode": "Market Purchase",
+      "dealType": "Connected Person • Market Purchase",
+      "side": "BUY",
+      "quantity": 14000,
+      "price": 149.43,
+      "valueCr": 0.21,
+      "postPct": 1.43
+    },
+    {
+      "date": "01-DEC-2026",
+      "symbol": "THYROCARE",
+      "companyName": "Thyrocare Technologies Limited",
+      "clientName": "Mohammad Shadab Alam",
+      "category": "Designated Person",
+      "mode": "Market Sale",
+      "dealType": "Designated Person • Market Sale",
+      "side": "SELL",
+      "quantity": 350,
+      "price": 524.5,
+      "valueCr": 0.02,
+      "postPct": 0
+    },
+    {
+      "date": "01-DEC-2026",
+      "symbol": "THYROCARE",
+      "companyName": "Thyrocare Technologies Limited",
+      "clientName": "Ashwin Suresh Kurup",
+      "category": "Designated Person",
+      "mode": "Market Sale",
+      "dealType": "Designated Person • Market Sale",
+      "side": "SELL",
+      "quantity": 97,
+      "price": 539.9,
+      "valueCr": 0.01,
+      "postPct": 0
+    },
     {
       "date": "30-NOV-2026",
       "symbol": "LGEINDIA",
