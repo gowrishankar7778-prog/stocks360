@@ -62,6 +62,17 @@
   }
 
   const QUOTE_PROXY_BASE = "https://stocks360-quotes.stocks360-app.workers.dev/quote";
+  const QUOTE_BATCH_BASE = "https://stocks360-quotes.stocks360-app.workers.dev/quotes";
+  const DELAYED_LIVE_SEGMENTS = new Set([
+    "indices",
+    "sectors",
+    "top-gainers",
+    "top-losers",
+    "high-52",
+    "low-52",
+    "upper-circuit",
+    "lower-circuit"
+  ]);
 
   function isEodSyncedForToday() {
     try {
@@ -165,7 +176,7 @@
       clearTimeout(snapshotAutoRefreshTimer);
       snapshotAutoRefreshTimer = null;
     }
-    if ((segId !== "indices" && segId !== "sectors") || activeSegment !== segId || !isIndianMarketHours()) return;
+    if (!DELAYED_LIVE_SEGMENTS.has(segId) || activeSegment !== segId || !isIndianMarketHours()) return;
     try {
       const now = Date.now();
       const ist = new Date(new Date(now).toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
@@ -181,12 +192,35 @@
     } catch (_) {}
   }
 
+  function applyQuoteToRows(panel, sym, q, isIndexSeg) {
+    const matchingRows = panel.querySelectorAll(`tr[data-quote-sym="${sym}"]`);
+    matchingRows.forEach((tr) => {
+      const lastCell = tr.querySelector("[data-quote-last]");
+      const pctCell = tr.querySelector("[data-quote-pct]");
+      const rangeCell = tr.querySelector("[data-quote-range]");
+      const chgColor = q.dayChangePct > 0 ? "#16a34a" : q.dayChangePct < 0 ? "#dc2626" : "#475569";
+
+      if (lastCell) {
+        lastCell.textContent = isIndexSeg
+          ? Number(q.cmp).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+          : fmtPrice(q.cmp);
+      }
+      if (pctCell) {
+        pctCell.textContent = fmtPct(q.dayChangePct);
+        pctCell.style.color = chgColor;
+      }
+      if (rangeCell && typeof q.dayHigh === "number" && typeof q.dayLow === "number") {
+        rangeCell.textContent = `${q.dayHigh.toLocaleString("en-IN")} / ${q.dayLow.toLocaleString("en-IN")}`;
+      }
+    });
+  }
+
   async function refreshSegmentDelayedQuotes(segId) {
     if (snapshotAutoRefreshTimer) {
       clearTimeout(snapshotAutoRefreshTimer);
       snapshotAutoRefreshTimer = null;
     }
-    if ((segId !== "indices" && segId !== "sectors") || !isIndianMarketHours() || typeof fetch !== "function") {
+    if (!DELAYED_LIVE_SEGMENTS.has(segId) || !isIndianMarketHours() || typeof fetch !== "function") {
       return;
     }
     const panel = document.getElementById("snapshot-segment-panel");
@@ -199,49 +233,64 @@
     const subtitleEl = document.getElementById("snapshot-segment-subtitle");
     const targetSlot = getSnapshotIndexSlotMs();
     const slotParam = targetSlot ? `&slot=${targetSlot}` : "";
+    const quoteExchange = (segId === "indices" || segId === "sectors") ? "INDEX" : activeExchange;
+    const isIndexSeg = segId === "indices";
 
     let updatedCount = 0;
     let latestQuoteTs = 0;
-    const batchSize = 5;
-    for (let i = 0; i < uniqueSyms.length; i += batchSize) {
-      if (activeSegment !== segId) return;
-      const batch = uniqueSyms.slice(i, i + batchSize);
-      await Promise.all(
-        batch.map(async (sym) => {
-          try {
-            const res = await fetch(
-              `${QUOTE_PROXY_BASE}?symbol=${encodeURIComponent(sym)}&exchange=INDEX${slotParam}`,
-              { cache: "no-store" }
-            );
-            if (!res || !res.ok) return;
-            const q = await res.json();
-            if (!q || typeof q.cmp !== "number" || activeSegment !== segId) return;
+
+    // Try batch /quotes endpoint first (1 request per segment up to 25 symbols)
+    let usedBatch = false;
+    try {
+      const batchSyms = uniqueSyms.slice(0, 25);
+      const batchRes = await fetch(
+        `${QUOTE_BATCH_BASE}?symbols=${encodeURIComponent(batchSyms.join(","))}&exchange=${encodeURIComponent(quoteExchange)}${slotParam}`,
+        { cache: "no-store" }
+      );
+      if (batchRes && batchRes.ok) {
+        const batchJson = await batchRes.json();
+        if (batchJson && batchJson.quotes && typeof batchJson.quotes === "object") {
+          usedBatch = true;
+          if (activeSegment !== segId) return;
+          if (typeof batchJson.timestamp === "number") latestQuoteTs = batchJson.timestamp;
+          for (const sym of batchSyms) {
+            const q = batchJson.quotes[sym];
+            if (!q || typeof q.cmp !== "number") continue;
             if (typeof q.timestamp === "number" && q.timestamp > latestQuoteTs) {
               latestQuoteTs = q.timestamp;
             }
-
-            const matchingRows = panel.querySelectorAll(`tr[data-quote-sym="${sym}"]`);
-            matchingRows.forEach((tr) => {
-              const lastCell = tr.querySelector("[data-quote-last]");
-              const pctCell = tr.querySelector("[data-quote-pct]");
-              const rangeCell = tr.querySelector("[data-quote-range]");
-              const chgColor = q.dayChangePct > 0 ? "#16a34a" : q.dayChangePct < 0 ? "#dc2626" : "#475569";
-
-              if (lastCell) {
-                lastCell.textContent = Number(q.cmp).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-              }
-              if (pctCell) {
-                pctCell.textContent = fmtPct(q.dayChangePct);
-                pctCell.style.color = chgColor;
-              }
-              if (rangeCell && typeof q.dayHigh === "number" && typeof q.dayLow === "number") {
-                rangeCell.textContent = `${q.dayHigh.toLocaleString("en-IN")} / ${q.dayLow.toLocaleString("en-IN")}`;
-              }
-            });
+            applyQuoteToRows(panel, sym, q, isIndexSeg);
             updatedCount++;
-          } catch (_) {}
-        })
-      );
+          }
+        }
+      }
+    } catch (_) {}
+
+    // Fallback to per-symbol /quote if batch /quotes is unavailable
+    if (!usedBatch) {
+      const batchSize = 5;
+      for (let i = 0; i < uniqueSyms.length; i += batchSize) {
+        if (activeSegment !== segId) return;
+        const batch = uniqueSyms.slice(i, i + batchSize);
+        await Promise.all(
+          batch.map(async (sym) => {
+            try {
+              const res = await fetch(
+                `${QUOTE_PROXY_BASE}?symbol=${encodeURIComponent(sym)}&exchange=${encodeURIComponent(quoteExchange)}${slotParam}`,
+                { cache: "no-store" }
+              );
+              if (!res || !res.ok) return;
+              const q = await res.json();
+              if (!q || typeof q.cmp !== "number" || activeSegment !== segId) return;
+              if (typeof q.timestamp === "number" && q.timestamp > latestQuoteTs) {
+                latestQuoteTs = q.timestamp;
+              }
+              applyQuoteToRows(panel, sym, q, isIndexSeg);
+              updatedCount++;
+            } catch (_) {}
+          })
+        );
+      }
     }
 
     if (updatedCount > 0 && subtitleEl && activeSegment === segId) {
@@ -372,14 +421,16 @@
               const chgColor = chg > 0 ? "#16a34a" : chg < 0 ? "#dc2626" : "#475569";
               const displaySym = activeExchange === "BSE" && s.bseCode ? s.bseCode : s.symbol;
               const linkSym = s.symbol || s.bseCode || "";
+              const quoteSym = activeExchange === "BSE" && s.bseCode ? String(s.bseCode) : String(s.symbol || "").toUpperCase();
+              const rowAttr = quoteSym ? ` data-quote-sym="${esc(quoteSym)}"` : "";
               return `
-                <tr style="border-bottom:1px solid #f1f5f9;">
+                <tr${rowAttr} style="border-bottom:1px solid #f1f5f9;">
                   <td style="padding:10px 14px;">
                     <a href="index.html?symbol=${encodeURIComponent(linkSym)}" style="font-weight:800; color:#1d4ed8; text-decoration:none;">${esc(displaySym)}</a>
                     <div style="font-size:0.78rem; color:#64748b;">${esc(s.name)}</div>
                   </td>
-                  <td style="padding:10px 14px; text-align:right; font-weight:700; color:#0f172a; white-space:nowrap;">${fmtPrice(s.cmp)}</td>
-                  <td style="padding:10px 14px; text-align:right; font-weight:800; color:${chgColor}; white-space:nowrap;">${fmtPct(s.dayChangePct)}</td>
+                  <td data-quote-last style="padding:10px 14px; text-align:right; font-weight:700; color:#0f172a; white-space:nowrap;">${fmtPrice(s.cmp)}</td>
+                  <td data-quote-pct style="padding:10px 14px; text-align:right; font-weight:800; color:${chgColor}; white-space:nowrap;">${fmtPct(s.dayChangePct)}</td>
                   <td style="padding:10px 14px; text-align:right; color:#334155; white-space:nowrap;">${extraColFn(s)}</td>
                 </tr>
               `;

@@ -664,11 +664,11 @@ document.addEventListener("DOMContentLoaded", function () {
     const metaEl = document.getElementById("home-metals-meta");
     if (!stripEl || !listEl || !detailEl) return;
 
-    const CACHE_KEY = "stocks360_home_metals_cache_v2";
+    const CACHE_KEY = "stocks360_home_metals_cache_v3";
     const SLOT_MS = 15 * 60 * 1000;
     const PROXY_BASE = "https://stocks360-quotes.stocks360-app.workers.dev/quote";
 
-    let metalsState = { gold: null, silver: null, updatedTs: 0 };
+    let metalsState = { gold: null, silver: null, usdinr: null, updatedTs: 0 };
     let activeMetalKey = null;
     let lastSlotStart = 0;
     let refreshTimerId = null;
@@ -716,6 +716,15 @@ document.addEventListener("DOMContentLoaded", function () {
       return "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
+    function fmtInrRate(v) {
+      if (typeof v !== "number" || !Number.isFinite(v)) return "--";
+      return "₹" + v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function fmtStripVal(key, v) {
+      return key === "usdinr" ? fmtInrRate(v) : fmtUsd(v);
+    }
+
     function buildMetalQuote(raw, label, subLabel) {
       if (!raw || typeof raw.cmp !== "number") return null;
       const chg = typeof raw.dayChange === "number" ? raw.dayChange : 0;
@@ -737,7 +746,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function collapseMetalDetail(restoreFocus) {
       if (!activeMetalKey) return;
-      const prevBtn = document.getElementById(activeMetalKey === "gold" ? "metal-btn-gold" : "metal-btn-silver");
+      const btnIdMap = { gold: "metal-btn-gold", silver: "metal-btn-silver", usdinr: "metal-btn-usdinr" };
+      const prevBtn = document.getElementById(btnIdMap[activeMetalKey] || "metal-btn-gold");
       activeMetalKey = null;
       detailEl.hidden = true;
       detailEl.innerHTML = "";
@@ -752,9 +762,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function renderMetalDetail(key) {
       const m = metalsState[key];
+      const nameMap = { gold: "Gold", silver: "Silver", usdinr: "USD / INR" };
       if (!m) {
         detailEl.hidden = false;
-        detailEl.innerHTML = `<p style="margin:0; font-size:0.85rem; color:#64748b;">Loading ${key === "gold" ? "Gold" : "Silver"} quote details...</p>`;
+        detailEl.innerHTML = `<p style="margin:0; font-size:0.85rem; color:#64748b;">Loading ${nameMap[key] || "quote"} details...</p>`;
         return;
       }
       const isUp = m.dayChangePct >= 0;
@@ -763,13 +774,16 @@ document.addEventListener("DOMContentLoaded", function () {
       const pillBorder = isUp ? "#bbf7d0" : "#fecaca";
       const sign = isUp ? "+" : "-";
       const cards = [
-        { label: "Today's Open", val: fmtUsd(m.dayOpen) },
-        { label: "Today's High", val: fmtUsd(m.dayHigh), color: "#15803d" },
-        { label: "Today's Low", val: fmtUsd(m.dayLow), color: "#b91c1c" },
-        { label: "Previous Close", val: fmtUsd(m.prevClose) },
-        { label: "52-Week High", val: fmtUsd(m.high52), color: "#15803d" },
-        { label: "52-Week Low", val: fmtUsd(m.low52), color: "#b91c1c" }
+        { label: "Today's Open", val: fmtStripVal(key, m.dayOpen) },
+        { label: "Today's High", val: fmtStripVal(key, m.dayHigh), color: "#15803d" },
+        { label: "Today's Low", val: fmtStripVal(key, m.dayLow), color: "#b91c1c" },
+        { label: "Previous Close", val: fmtStripVal(key, m.prevClose) },
+        { label: "52-Week High", val: fmtStripVal(key, m.high52), color: "#15803d" },
+        { label: "52-Week Low", val: fmtStripVal(key, m.low52), color: "#b91c1c" }
       ];
+      const sourceNote = key === "usdinr"
+        ? "Global Interbank Spot Rate (INR per 1 USD) &bull; 15-min delayed"
+        : "International COMEX Futures (USD per troy ounce) &bull; 15-min delayed";
 
       detailEl.hidden = false;
       detailEl.innerHTML = `
@@ -778,11 +792,11 @@ document.addEventListener("DOMContentLoaded", function () {
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
               <strong style="font-size:0.96rem; color:#0f172a;">${m.subLabel}</strong>
               <span style="font-size:0.82rem; font-weight:700; padding:2px 8px; border-radius:999px; background:${pillBg}; color:${pillColor}; border:1px solid ${pillBorder};">
-                ${sign}${fmtUsd(Math.abs(m.dayChange))} (${isUp ? "+" : ""}${m.dayChangePct.toFixed(2)}%)
+                ${sign}${fmtStripVal(key, Math.abs(m.dayChange))} (${isUp ? "+" : ""}${m.dayChangePct.toFixed(2)}%)
               </span>
             </div>
             <div style="font-size:0.75rem; color:#64748b; margin-top:3px;">
-              International COMEX Futures (USD per troy ounce) &bull; 15-min delayed
+              ${sourceNote}
             </div>
           </div>
           <button type="button" id="home-metals-close-btn" aria-label="Close metal details" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:3px 9px; font-size:0.78rem; font-weight:700; color:#475569; cursor:pointer;">Close &times;</button>
@@ -809,8 +823,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function renderMetalButtons() {
       [
-        { key: "gold", btnId: "metal-btn-gold", title: "Gold (oz)", baseBg: "#fffbeb", baseBorder: "#fde68a", titleColor: "#92400e" },
-        { key: "silver", btnId: "metal-btn-silver", title: "Silver (oz)", baseBg: "#f8fafc", baseBorder: "#e2e8f0", titleColor: "#334155" }
+        { key: "gold", btnId: "metal-btn-gold", title: "Gold (oz)", baseBg: "#fffbeb", baseBorder: "#fde68a", titleColor: "#92400e", unitAria: "per ounce" },
+        { key: "silver", btnId: "metal-btn-silver", title: "Silver (oz)", baseBg: "#f8fafc", baseBorder: "#e2e8f0", titleColor: "#334155", unitAria: "per ounce" },
+        { key: "usdinr", btnId: "metal-btn-usdinr", title: "USD / INR", baseBg: "#f0f9ff", baseBorder: "#bae6fd", titleColor: "#0369a1", unitAria: "per US dollar" }
       ].forEach(function (cfg) {
         const btn = document.getElementById(cfg.btnId);
         if (!btn) return;
@@ -823,14 +838,15 @@ document.addEventListener("DOMContentLoaded", function () {
         const chgColor = isUp ? "#15803d" : "#b91c1c";
         const sign = isUp ? "+" : "";
         const isOpen = activeMetalKey === cfg.key;
+        const priceStr = fmtStripVal(cfg.key, m.cmp);
         btn.style.background = isUp && cfg.key === "silver" ? "#f0fdf4" : (!isUp && cfg.key === "silver" ? "#fef2f2" : cfg.baseBg);
         btn.style.borderColor = isOpen ? "#2563eb" : cfg.baseBorder;
         btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
-        btn.setAttribute("aria-label", `${cfg.title}: ${fmtUsd(m.cmp)} per ounce, ${sign}${m.dayChangePct.toFixed(2)} percent`);
+        btn.setAttribute("aria-label", `${cfg.title}: ${priceStr} ${cfg.unitAria}, ${sign}${m.dayChangePct.toFixed(2)} percent`);
         btn.innerHTML = `
           <strong style="color:${cfg.titleColor}; font-weight:800;">${cfg.title}</strong>
           <span style="display:inline-flex; align-items:center; gap:6px;">
-            <span style="font-weight:800; color:#0f172a;">${fmtUsd(m.cmp)}</span>
+            <span style="font-weight:800; color:#0f172a;">${priceStr}</span>
             <span style="font-weight:700; color:${chgColor}; font-size:0.8rem;">(${sign}${m.dayChangePct.toFixed(2)}%)</span>
             <span aria-hidden="true" style="font-size:0.7rem; color:#64748b;">${isOpen ? "&#9650;" : "&#9660;"}</span>
           </span>
@@ -886,24 +902,28 @@ document.addEventListener("DOMContentLoaded", function () {
       const targetSlot = getTargetMetalSlotMs(now);
       const slotParam = targetSlot ? `&slot=${targetSlot}` : "";
       try {
-        const [goldRes, silverRes] = await Promise.all([
+        const [goldRes, silverRes, fxRes] = await Promise.all([
           fetch(`${PROXY_BASE}?symbol=GC%3DF&exchange=COMMODITY${slotParam}`, { cache: "no-store" }),
-          fetch(`${PROXY_BASE}?symbol=SI%3DF&exchange=COMMODITY${slotParam}`, { cache: "no-store" })
+          fetch(`${PROXY_BASE}?symbol=SI%3DF&exchange=COMMODITY${slotParam}`, { cache: "no-store" }),
+          fetch(`${PROXY_BASE}?symbol=INR%3DX&exchange=FX${slotParam}`, { cache: "no-store" })
         ]);
-        const [goldRaw, silverRaw] = await Promise.all([
+        const [goldRaw, silverRaw, fxRaw] = await Promise.all([
           goldRes.ok ? goldRes.json() : null,
-          silverRes.ok ? silverRes.json() : null
+          silverRes.ok ? silverRes.json() : null,
+          fxRes.ok ? fxRes.json() : null
         ]);
-        if (goldRaw || silverRaw) {
+        if (goldRaw || silverRaw || fxRaw) {
           metalRetryCount = 0;
           const rawMktSec = Math.max(
             (goldRaw && typeof goldRaw.marketTime === "number") ? goldRaw.marketTime : 0,
-            (silverRaw && typeof silverRaw.marketTime === "number") ? silverRaw.marketTime : 0
+            (silverRaw && typeof silverRaw.marketTime === "number") ? silverRaw.marketTime : 0,
+            (fxRaw && typeof fxRaw.marketTime === "number") ? fxRaw.marketTime : 0
           );
           const displayTs = targetSlot || (rawMktSec > 0 ? rawMktSec * 1000 : now);
           metalsState = {
             gold: buildMetalQuote(goldRaw, "Gold (oz)", "Gold (Global Spot • per troy oz)"),
             silver: buildMetalQuote(silverRaw, "Silver (oz)", "Silver (Global Spot • per troy oz)"),
+            usdinr: buildMetalQuote(fxRaw, "USD / INR", "USD / INR (Global Spot Rate)"),
             updatedTs: displayTs
           };
           if (targetSlot) lastSlotStart = targetSlot;

@@ -345,6 +345,124 @@ export default {
       }
     }
 
+async function resolveQuotePayload(rawSym, exchange, bseCode) {
+  const tickerCandidates = buildTickerCandidates(rawSym, exchange, bseCode);
+  let matched = null;
+  let saw404Equivalent = false;
+
+  for (const ticker of tickerCandidates) {
+    const attempt = await tryFetchYahooChart(ticker);
+    if (attempt.ok) {
+      matched = attempt;
+      break;
+    }
+    if (attempt.sawOkWithoutQuote) {
+      saw404Equivalent = true;
+    }
+  }
+
+  if (!matched) {
+    return { ok: false, saw404Equivalent };
+  }
+
+  const { result, meta } = matched;
+  const cmp = Number(meta.regularMarketPrice.toFixed(2));
+  const dayOpen = extractDayOpen(result, meta, cmp);
+  const dayHigh = typeof meta.regularMarketDayHigh === 'number' ? Number(meta.regularMarketDayHigh.toFixed(2)) : cmp;
+  const dayLow = typeof meta.regularMarketDayLow === 'number' ? Number(meta.regularMarketDayLow.toFixed(2)) : cmp;
+  const prevClose = Number((meta.regularMarketPreviousClose || meta.previousClose || meta.chartPreviousClose || cmp).toFixed(2));
+  const high52 = typeof meta.fiftyTwoWeekHigh === 'number' && Number.isFinite(meta.fiftyTwoWeekHigh)
+    ? Number(meta.fiftyTwoWeekHigh.toFixed(2))
+    : null;
+  const low52 = typeof meta.fiftyTwoWeekLow === 'number' && Number.isFinite(meta.fiftyTwoWeekLow)
+    ? Number(meta.fiftyTwoWeekLow.toFixed(2))
+    : null;
+  const dayChange = Number((cmp - prevClose).toFixed(2));
+  const dayChangePct = prevClose > 0 ? Number(((dayChange / prevClose) * 100).toFixed(2)) : 0;
+
+  return {
+    ok: true,
+    payload: {
+      symbol: rawSym || bseCode,
+      exchange,
+      cmp,
+      dayOpen,
+      dayHigh,
+      dayLow,
+      prevClose,
+      high52,
+      low52,
+      dayChange,
+      dayChangePct,
+      isGain: dayChange >= 0,
+      delayedMinutes: 15,
+      marketTime: meta.regularMarketTime || null,
+      timestamp: Date.now()
+    }
+  };
+}
+
+    // -------------------------------------------------------------
+    // 15-MINUTE DELAYED BATCH QUOTE PROXY (/quotes)
+    // -------------------------------------------------------------
+    if (url.pathname === '/quotes') {
+      const rawList = (url.searchParams.get('symbols') || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+      const uniqueSyms = Array.from(new Set(rawList)).slice(0, 25);
+      const exchange = (url.searchParams.get('exchange') || 'NSE').trim().toUpperCase();
+      const slotParam = (url.searchParams.get('slot') || '').trim();
+
+      if (uniqueSyms.length === 0) {
+        return new Response(JSON.stringify({ error: 'Missing symbols parameter' }), {
+          status: 400,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+
+      const cacheKey = new Request(url.toString(), request);
+      const cache = caches.default;
+      const cachedResponse = await cache.match(cacheKey);
+      if (cachedResponse) {
+        return cachedResponse;
+      }
+
+      try {
+        const quotes = {};
+        await Promise.all(
+          uniqueSyms.map(async (sym) => {
+            const bseCode = exchange === 'BSE' && /^\d+$/.test(sym) ? sym : '';
+            const res = await resolveQuotePayload(sym, exchange, bseCode);
+            if (res.ok) {
+              quotes[sym] = res.payload;
+            }
+          })
+        );
+
+        const ttl = slotParam ? 3600 : EDGE_CACHE_SECONDS;
+        const response = new Response(JSON.stringify({
+          exchange,
+          count: Object.keys(quotes).length,
+          delayedMinutes: 15,
+          timestamp: Date.now(),
+          quotes
+        }), {
+          status: 200,
+          headers: {
+            ...headers,
+            'Content-Type': 'application/json',
+            'Cache-Control': `public, max-age=${ttl}`
+          }
+        });
+
+        ctx.waitUntil(cache.put(cacheKey, response.clone()));
+        return response;
+      } catch (_) {
+        return new Response(JSON.stringify({ error: 'Batch quote proxy error' }), {
+          status: 500,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+    }
+
     // -------------------------------------------------------------
     // 15-MINUTE DELAYED QUOTE PROXY (/quote)
     // -------------------------------------------------------------
@@ -373,67 +491,22 @@ export default {
       return cachedResponse;
     }
 
-    const tickerCandidates = buildTickerCandidates(rawSym, exchange, bseCode);
-
     try {
-      let matched = null;
-      let saw404Equivalent = false;
+      const resolved = await resolveQuotePayload(rawSym, exchange, bseCode);
 
-      for (const ticker of tickerCandidates) {
-        const attempt = await tryFetchYahooChart(ticker);
-        if (attempt.ok) {
-          matched = attempt;
-          break;
-        }
-        if (attempt.sawOkWithoutQuote) {
-          saw404Equivalent = true;
-        }
-      }
-
-      if (!matched) {
+      if (!resolved.ok) {
         return new Response(JSON.stringify({
           error: 'Symbol not found on upstream provider',
           symbol: rawSym || bseCode,
           exchange,
-          saw404: saw404Equivalent
+          saw404: resolved.saw404Equivalent
         }), {
           status: 404,
           headers: { ...headers, 'Content-Type': 'application/json' }
         });
       }
 
-      const { result, meta } = matched;
-      const cmp = Number(meta.regularMarketPrice.toFixed(2));
-      const dayOpen = extractDayOpen(result, meta, cmp);
-      const dayHigh = typeof meta.regularMarketDayHigh === 'number' ? Number(meta.regularMarketDayHigh.toFixed(2)) : cmp;
-      const dayLow = typeof meta.regularMarketDayLow === 'number' ? Number(meta.regularMarketDayLow.toFixed(2)) : cmp;
-      const prevClose = Number((meta.regularMarketPreviousClose || meta.previousClose || meta.chartPreviousClose || cmp).toFixed(2));
-      const high52 = typeof meta.fiftyTwoWeekHigh === 'number' && Number.isFinite(meta.fiftyTwoWeekHigh)
-        ? Number(meta.fiftyTwoWeekHigh.toFixed(2))
-        : null;
-      const low52 = typeof meta.fiftyTwoWeekLow === 'number' && Number.isFinite(meta.fiftyTwoWeekLow)
-        ? Number(meta.fiftyTwoWeekLow.toFixed(2))
-        : null;
-      const dayChange = Number((cmp - prevClose).toFixed(2));
-      const dayChangePct = prevClose > 0 ? Number(((dayChange / prevClose) * 100).toFixed(2)) : 0;
-
-      const payload = {
-        symbol: rawSym || bseCode,
-        exchange,
-        cmp,
-        dayOpen,
-        dayHigh,
-        dayLow,
-        prevClose,
-        high52,
-        low52,
-        dayChange,
-        dayChangePct,
-        isGain: dayChange >= 0,
-        delayedMinutes: 15,
-        marketTime: meta.regularMarketTime || null,
-        timestamp: Date.now()
-      };
+      const payload = resolved.payload;
 
       const response = new Response(JSON.stringify(payload), {
         status: 200,
@@ -486,7 +559,8 @@ export default {
     const slot = Math.floor(now / (EDGE_CACHE_SECONDS * 1000)) * (EDGE_CACHE_SECONDS * 1000);
     const warmList = [
       { symbol: 'GC=F', exchange: 'COMMODITY' },
-      { symbol: 'SI=F', exchange: 'COMMODITY' }
+      { symbol: 'SI=F', exchange: 'COMMODITY' },
+      { symbol: 'INR=X', exchange: 'FX' }
     ];
 
     if (totalMins >= 555 && totalMins <= 945) {
