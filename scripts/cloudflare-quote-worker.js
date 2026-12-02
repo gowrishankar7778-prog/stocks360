@@ -1006,7 +1006,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
 
         const quotes = await Promise.all(
           peerSyms.map(async (sym) => {
-            const q = await resolveQuotePayload(sym, 'US', '');
+            const res = await resolveQuotePayload(sym, 'US', '');
+            const q = res && res.ok ? res.payload : null;
             if (!q || typeof q.cmp !== 'number') return null;
             return {
               symbol: sym,
