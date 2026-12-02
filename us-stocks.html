@@ -62,41 +62,44 @@
           </h1>
         </header>
 
-        <!-- US STOCK SEARCH (APPEARS FIRST) -->
-        <section id="us-search-section" aria-label="Search US Stocks" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:18px; margin-bottom:24px; box-shadow:0 1px 4px rgba(15,23,42,0.04);">
-          <label for="us-stock-search" style="display:block; font-size:0.96rem; font-weight:700; color:#0f172a; margin-bottom:8px;">
+        <!-- US STOCK SEARCH (APPEARS FIRST, SAME METHOD AS INDIAN SEARCH) -->
+        <section id="us-search-section" class="stock-search-card" aria-label="Search US Stocks" style="margin-bottom:24px;">
+          <label for="us-stock-search" class="search-label" style="display:block; font-size:0.96rem; font-weight:700; color:#1e293b; margin-bottom:8px;">
             Search US Companies (NASDAQ &amp; NYSE)
           </label>
-          <div style="position:relative;">
-            <input
-              type="search"
-              id="us-stock-search"
-              placeholder="Search US company or ticker (e.g. AAPL, NVDA, MSFT, GOOGL, AMZN, TSLA)..."
-              aria-label="Search US stocks"
-              aria-autocomplete="list"
-              aria-controls="us-stock-suggestions"
-              aria-expanded="false"
-              autocomplete="off"
-              autocorrect="off"
-              autocapitalize="off"
-              spellcheck="false"
-              style="width:100%; padding:12px 14px; font-size:0.96rem; border:1px solid #cbd5e1; border-radius:8px; color:#0f172a; background:#ffffff;"
-            >
-            <ul
-              id="us-stock-suggestions"
-              role="listbox"
-              aria-label="US Stock Suggestions"
-              hidden
-              style="position:absolute; top:calc(100% + 4px); left:0; right:0; z-index:1000; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 10px 24px rgba(15,23,42,0.12); max-height:340px; overflow-y:auto; list-style:none; margin:0; padding:0;"
-            ></ul>
+          <div class="search-input-wrapper">
+            <div class="search-field-container" style="position:relative; flex:1; width:100%;">
+              <input
+                type="search"
+                id="us-stock-search"
+                placeholder="Search US company or ticker (e.g. AAPL, NVDA, MSFT, GOOGL, AMZN, TSLA)..."
+                aria-label="Search US stocks"
+                aria-autocomplete="list"
+                aria-controls="us-stock-suggestions"
+                aria-expanded="false"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                style="width:100%;"
+              >
+              <div
+                id="us-stock-suggestions"
+                class="stock-search-suggestions-container"
+                role="listbox"
+                aria-label="US Stock Suggestions"
+                hidden
+                style="position:absolute; top:100%; left:0; width:100%; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 12px 28px rgba(0,0,0,0.14); z-index:1000; max-height:300px; overflow-y:auto; margin-top:4px;"
+              ></div>
+            </div>
           </div>
           <div id="us-ticker-status" style="margin-top:8px; font-size:0.78rem; color:#64748b; font-weight:600;">
             Loading US listed companies directory...
           </div>
-        </section>
 
-        <!-- US COMPANY ANALYSIS CONTAINER (Populated when a stock is selected) -->
-        <section id="us-company-result" aria-live="polite" hidden style="margin-bottom:22px;"></section>
+          <!-- US COMPANY ANALYSIS RESULT CARD (RENDERS DIRECTLY BELOW SEARCH BOX) -->
+          <section id="us-company-result" class="stock-result-card" aria-live="polite" hidden style="margin-top:18px;"></section>
+        </section>
 
         <!-- US MARKET SNAPSHOT HEADING (APPEARS AFTER SEARCH BOX) -->
         <section id="us-snapshot-header-section" aria-label="US Market Snapshot" style="margin-bottom: 14px;">
@@ -133,7 +136,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="js/firebase-config.js?v=102"></script>
   <script src="js/auth.js?v=102"></script>
-  <script src="js/us-stocks.js?v=103"></script>
+  <script src="js/us-stocks.js?v=104"></script>
   <script src="js/accessibility.js?v=102"></script>
   <script src="js/smart-assist.js?v=102"></script>
 </body>

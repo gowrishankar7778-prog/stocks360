@@ -401,6 +401,24 @@
     activeSuggestIdx = -1;
   }
 
+  function updateSuggestionHighlight() {
+    const listEl = document.getElementById("us-stock-suggestions");
+    if (!listEl) return;
+    const items = listEl.querySelectorAll(".stock-suggest-item");
+    items.forEach((el, idx) => {
+      if (idx === activeSuggestIdx) {
+        el.style.background = "#eff6ff";
+        el.style.borderLeft = "4px solid #2563eb";
+        el.setAttribute("aria-selected", "true");
+        if (typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest" });
+      } else {
+        el.style.background = "#ffffff";
+        el.style.borderLeft = "4px solid transparent";
+        el.setAttribute("aria-selected", "false");
+      }
+    });
+  }
+
   function renderSuggestions(query) {
     const listEl = document.getElementById("us-stock-suggestions");
     const inputEl = document.getElementById("us-stock-search");
@@ -423,24 +441,34 @@
       else if (sl.includes(q) || nl.includes(q)) partial.push(t);
       if (exact.length + prefix.length + partial.length >= 25) break;
     }
-    currentMatches = [...exact, ...prefix, ...partial].slice(0, 12);
+    currentMatches = [...exact, ...prefix, ...partial].slice(0, 6);
     if (currentMatches.length === 0) {
       closeSuggestions();
       return;
     }
 
     listEl.innerHTML = currentMatches.map((m, idx) => `
-      <li role="option" data-idx="${idx}" data-sym="${esc(m.s)}" style="padding:10px 14px; cursor:pointer; border-bottom:1px solid #f1f5f9; display:flex; justify-content:space-between; gap:10px;">
-        <span style="font-weight:700; color:#0f172a;">${esc(m.n)}</span>
-        <span style="font-weight:800; color:#1d4ed8;">${esc(m.s)}</span>
-      </li>
+      <div class="stock-suggest-item" data-idx="${idx}" data-sym="${esc(m.s)}" role="option" aria-selected="false" style="padding:10px 14px; border-bottom:1px solid #f1f5f9; border-left:4px solid transparent; cursor:pointer; display:flex; justify-content:space-between; align-items:center; transition:background 0.15s, border-left 0.15s;">
+        <div>
+          <span style="font-weight:700; color:#2563eb; font-size:0.95rem; margin-right:8px;">${esc(m.s)}</span>
+          <span style="font-size:0.9rem; color:#1e293b;">${esc(m.n)}</span>
+        </div>
+        <div style="font-size:0.75rem; color:#2563eb; font-weight:700;">US Stock</div>
+      </div>
     `).join("");
     listEl.hidden = false;
     inputEl.setAttribute("aria-expanded", "true");
     activeSuggestIdx = -1;
 
-    listEl.querySelectorAll("li").forEach((li) => {
-      li.addEventListener("mousedown", function (e) {
+    listEl.querySelectorAll(".stock-suggest-item").forEach((item) => {
+      item.addEventListener("mouseenter", function () {
+        const idx = parseInt(this.getAttribute("data-idx"), 10);
+        if (!isNaN(idx)) {
+          activeSuggestIdx = idx;
+          updateSuggestionHighlight();
+        }
+      });
+      item.addEventListener("mousedown", function (e) {
         e.preventDefault();
         openUsCompanyPreview(this.getAttribute("data-sym"));
       });
@@ -762,7 +790,6 @@
       window.history.replaceState({}, "", url.toString());
     } catch (_) {}
 
-    const searchSec = document.getElementById("us-search-section");
     const snapHeadSec = document.getElementById("us-snapshot-header-section");
     const benchSec = document.getElementById("us-benchmarks-section");
     const linksSec = document.getElementById("us-snapshot-links-section");
@@ -770,7 +797,6 @@
     const resEl = document.getElementById("us-company-result");
     if (!resEl) return;
 
-    if (searchSec) searchSec.hidden = true;
     if (snapHeadSec) snapHeadSec.hidden = true;
     if (benchSec) benchSec.hidden = true;
     if (linksSec) linksSec.hidden = true;
@@ -899,15 +925,15 @@
       });
       inputEl.addEventListener("keydown", function (e) {
         const listEl = document.getElementById("us-stock-suggestions");
-        const items = listEl ? listEl.querySelectorAll("li") : [];
+        const items = listEl ? listEl.querySelectorAll(".stock-suggest-item") : [];
         if (e.key === "ArrowDown" && items.length > 0) {
           e.preventDefault();
           activeSuggestIdx = (activeSuggestIdx + 1) % items.length;
-          items.forEach((li, i) => { li.style.background = i === activeSuggestIdx ? "#eff6ff" : "#ffffff"; });
+          updateSuggestionHighlight();
         } else if (e.key === "ArrowUp" && items.length > 0) {
           e.preventDefault();
           activeSuggestIdx = (activeSuggestIdx - 1 + items.length) % items.length;
-          items.forEach((li, i) => { li.style.background = i === activeSuggestIdx ? "#eff6ff" : "#ffffff"; });
+          updateSuggestionHighlight();
         } else if (e.key === "Enter") {
           e.preventDefault();
           if (activeSuggestIdx >= 0 && currentMatches[activeSuggestIdx]) {
