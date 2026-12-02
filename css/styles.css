@@ -2816,6 +2816,25 @@ body.high-contrast #us-snapshot-panel a.us-row-pick {
   background: #000000 !important;
 }
 
+body.high-contrast #us-company-result span {
+  background: #000000 !important;
+  background-color: #000000 !important;
+  color: #ffffff !important;
+}
+
+body.high-contrast #us-company-result #us-company-tabs .company-tab-btn {
+  background: #000000 !important;
+  color: #38bdf8 !important;
+  border: 2px solid #facc15 !important;
+}
+
+body.high-contrast #us-company-result #us-company-tabs .company-tab-btn.active,
+body.high-contrast #us-company-result #us-company-tabs .company-tab-btn[aria-selected="true"] {
+  background: #facc15 !important;
+  color: #000000 !important;
+  border: 2px solid #ffffff !important;
+}
+
 body.high-contrast .us-snapshot-link {
   background: #000000 !important;
   color: #38bdf8 !important;
