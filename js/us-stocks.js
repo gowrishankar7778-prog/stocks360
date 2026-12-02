@@ -886,7 +886,7 @@
     `;
   }
 
-  function buildFinancialStatementTable(title, seriesList, periodLabelFn, currencyCode) {
+  function buildFinancialStatementTable(title, seriesList, periodLabelFn, currencyCode, maxCols) {
     const activeSeries = seriesList.filter((s) => Array.isArray(s.items) && s.items.length > 0);
     if (!activeSeries.length) return "";
     const colsMap = new Map();
@@ -896,7 +896,10 @@
         if (key && !colsMap.has(key)) colsMap.set(key, it.end || "");
       });
     });
-    const cols = Array.from(colsMap.keys());
+    const cols = Array.from(colsMap.entries())
+      .sort((a, b) => String(b[1]).localeCompare(String(a[1])))
+      .slice(0, maxCols || 6)
+      .map((entry) => entry[0]);
     if (!cols.length) return "";
     const ccy = currencyCode || "USD";
 

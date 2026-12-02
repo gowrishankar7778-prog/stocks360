@@ -915,16 +915,21 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
 
             for (const item of unitsObj[unitKey]) {
               if (item && item.form === formType && typeof item.val === 'number' && item.end) {
-                if (formType === '10-Q' && item.frame && !/Q\d$/.test(item.frame)) continue;
-                if (formType === '10-K' && item.start) {
+                if (formType === '10-Q') {
+                  if (item.frame && !/Q\d$/.test(item.frame)) continue;
+                  if (item.start) {
+                    const qDays = (new Date(item.end) - new Date(item.start)) / 86400000;
+                    if (qDays < 70 || qDays > 110) continue; // Standalone 3-month quarter only
+                  }
+                }
+                if ((formType === '10-K' || formType === '20-F') && item.start) {
                   const days = (new Date(item.end) - new Date(item.start)) / 86400000;
-                  if (days < 300) continue; // Ensure full-year duration, not a single quarter inside 10-K
+                  if (days < 300) continue; // Ensure full-year duration
                 }
                 const key = item.end;
                 if (!map.has(key)) map.set(key, { end: item.end, val: item.val, fy: item.fy || '', fp: item.fp || '' });
               }
             }
-            if (map.size >= limit) break;
           }
           return Array.from(map.values()).sort((a, b) => b.end.localeCompare(a.end)).slice(0, limit);
         };
