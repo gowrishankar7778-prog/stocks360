@@ -2417,9 +2417,6 @@ document.addEventListener("DOMContentLoaded", function () {
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                 <span id="company-exchange-badge" class="badge badge-success" style="font-size:0.75rem; background:${stock.exchanges === 'BSE' ? '#2563eb' : '#10b981'}; color:#ffffff; padding:3px 8px; border-radius:4px; font-weight:700;">${stock.exchanges === 'BSE' ? `BSE: ${escapeHtml(stock.bseCode || stock.symbol)}` : `NSE: ${escapeHtml(stock.symbol)}`}</span>
                 <span id="company-sector-label" style="font-size:0.85rem; color:#64748b; font-weight:600;">${escapeHtml(sectorHeadingLabel)}</span>
-                <a id="company-official-website-link" href="${stock.website ? escapeHtml(stock.website) : '#'}" target="_blank" rel="noopener noreferrer" style="display:${stock.website ? 'inline-flex' : 'none'}; font-size:0.8rem; color:#2563eb; font-weight:600; text-decoration:none; padding:2px 8px; border-radius:4px; background:#eff6ff; border:1px solid #bfdbfe;">
-                  Company Website
-                </a>
               </div>
               <h2 id="company-view-title" tabindex="-1" style="margin:8px 0 4px 0; font-size:1.75rem; color:#0f172a; font-weight:800;">${escapeHtml(stock.name)}</h2>
               ${!isBseOnly ? `<div style="margin:6px 0 8px 0;">
@@ -2442,15 +2439,8 @@ document.addEventListener("DOMContentLoaded", function () {
                 <button type="button" class="btn-secondary" id="btn-listen-company" aria-pressed="false" style="font-weight:700; padding:10px 16px; font-size:0.92rem; border-radius:8px; cursor:pointer;">
                   Listen to About the Company
                 </button>
+                <a id="company-official-website-link" href="${stock.website ? escapeHtml(stock.website) : '#'}" target="_blank" rel="noopener noreferrer" style="display:${stock.website ? 'inline-flex' : 'none'}; font-size:0.86rem; color:#2563eb; font-weight:700; text-decoration:none; padding:9px 14px; border-radius:8px; background:#eff6ff; border:1px solid #bfdbfe;">Company Website</a>
               </div>
-              ${!isBseOnly ? `<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-                <a id="btn-annual-report-header" href="${stock.latestAnnualReportUrl ? escapeHtml(stock.latestAnnualReportUrl) : `https://www.nseindia.com/get-quotes/equity?symbol=${encodeURIComponent(stock.symbol)}`}" target="_blank" rel="noopener noreferrer" style="font-size:0.82rem; font-weight:700; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; padding:5px 12px; border-radius:6px; text-decoration:none;">
-                  ${stock.latestAnnualReportUrl ? 'Latest Annual Report PDF' : 'Annual Report &amp; NSE Filings'}
-                </a>
-                <a href="https://www.nseindia.com/companies-listing/corporate-filings-annual-reports" target="_blank" rel="noopener noreferrer" style="font-size:0.82rem; font-weight:600; color:#334155; background:#f8fafc; border:1px solid #cbd5e1; padding:5px 12px; border-radius:6px; text-decoration:none;">
-                  NSE Annual Reports Archive
-                </a>
-              </div>` : ''}
             </div>
           </div>
         </div>
@@ -2524,7 +2514,7 @@ document.addEventListener("DOMContentLoaded", function () {
               </div>
             </div>
             <p id="price-delayed-disclaimer" role="note" hidden style="margin:10px 0 0 0; font-size:0.78rem; color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:7px 11px;">
-              <strong>Market Hours Notice:</strong> Prices shown during market hours are delayed by 15 minutes and are provided strictly for informational and educational reference only.
+              <strong>Note:</strong> Prices shown during market hours are delayed by 15 minutes and are provided strictly for informational and educational reference only.
             </p>
           </section>
 
@@ -2544,12 +2534,6 @@ document.addEventListener("DOMContentLoaded", function () {
             <h3 style="font-size:1.25rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">About the Company</h3>
             <div id="company-about-content" style="font-size:0.95rem; color:#334155; line-height:1.7;">
               ${aboutText}
-            </div>
-            <div style="margin-top:12px; display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
-              ${!isBseOnly ? `<a id="btn-annual-report-about" href="${stock.latestAnnualReportUrl ? escapeHtml(stock.latestAnnualReportUrl) : `https://www.nseindia.com/get-quotes/equity?symbol=${encodeURIComponent(stock.symbol)}`}" target="_blank" rel="noopener noreferrer" style="font-size:0.84rem; font-weight:700; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; padding:6px 12px; border-radius:6px; text-decoration:none;">${stock.latestAnnualReportUrl ? `Latest Annual Report PDF (${escapeHtml(stock.symbol)})` : `Annual Report &amp; NSE Filings (${escapeHtml(stock.symbol)})`}</a>` : ''}
-              <a id="about-official-website-link" href="${stock.website ? escapeHtml(stock.website) : '#'}" target="_blank" rel="noopener noreferrer" style="display:${stock.website ? 'inline-flex' : 'none'}; font-size:0.84rem; font-weight:600; color:#334155; background:#f8fafc; border:1px solid #cbd5e1; padding:6px 12px; border-radius:6px; text-decoration:none;">
-                Company Website
-              </a>
             </div>
           </section>
         </div>
