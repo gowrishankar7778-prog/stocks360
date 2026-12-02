@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>US Stocks &amp; Market Snapshot (NASDAQ / NYSE) - Stocks 360</title>
+  <meta name="description" content="Search US-listed NASDAQ and NYSE stocks and track 15-minute delayed US Market Snapshot indices, sectors, gainers, losers, and 52-week highs and lows.">
+  <link rel="icon" type="image/svg+xml" href="assets/stocks360-mark.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="stylesheet" href="css/styles.css?v=103">
+</head>
+<body>
+
+  <a class="skip-link" href="#page-heading">Skip to main content</a>
+
+  <header class="top-bar">
+    <div class="container top-bar-flex">
+      <div class="top-controls">
+        <button id="accessibility-toggle" aria-pressed="false" class="a11y-toggle-btn">
+          Turn On Special Accessibility
+        </button>
+      </div>
+      <div id="nav-auth-container" class="top-auth-box"></div>
+    </div>
+  </header>
+
+  <nav id="main-navigation" aria-label="Main navigation">
+    <div class="container">
+      <ul>
+        <li><a href="index.html">Home</a></li>
+        <li><a href="market-snapshot.html">Market Snapshot</a></li>
+        <li><a href="ipo.html">IPO Tracker</a></li>
+        <li><a href="deals.html">Bulk &amp; Block Deals</a></li>
+        <li><a href="mutual-funds.html">Mutual Funds</a></li>
+        <li><a href="screener.html">Screener</a></li>
+        <li><a href="learn.html">Learn Modules</a></li>
+        <li><a href="news.html">News</a></li>
+        <li><a href="about.html">About Us</a></li>
+        <li><a href="contact.html">Contact Us</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main id="main-content" tabindex="-1">
+    <div class="container">
+      <div class="detail-container">
+
+        <div class="focused-nav-bar" role="navigation" aria-label="US Stocks navigation">
+          <div class="focused-nav-group">
+            <a href="index.html" class="nav-back-btn" id="us-back-home" aria-label="Go back to Stocks 360 homepage">
+              <span aria-hidden="true">&#8592;</span> Go Back to Home
+            </a>
+          </div>
+          <span class="focused-nav-hint" id="us-market-hint">US Markets (NASDAQ &amp; NYSE)</span>
+        </div>
+
+        <header style="margin-bottom: 18px;">
+          <h1 id="page-heading" tabindex="-1" style="font-size: clamp(1.6rem, 2.4vw, 2.1rem); color: #0f172a; margin-bottom: 4px; font-weight: 800; letter-spacing: -0.02em;">
+            US Stocks &amp; Market Snapshot
+          </h1>
+        </header>
+
+        <!-- US STOCK SEARCH -->
+        <section id="us-search-section" aria-label="Search US Stocks" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:18px; margin-bottom:22px; box-shadow:0 1px 4px rgba(15,23,42,0.04);">
+          <label for="us-stock-search" style="display:block; font-size:0.96rem; font-weight:700; color:#0f172a; margin-bottom:8px;">
+            Search US Companies (NASDAQ &amp; NYSE)
+          </label>
+          <div style="position:relative;">
+            <input
+              type="search"
+              id="us-stock-search"
+              placeholder="Search US company or ticker (e.g. AAPL, NVDA, MSFT, GOOGL, AMZN, TSLA)..."
+              aria-label="Search US stocks"
+              aria-autocomplete="list"
+              aria-controls="us-stock-suggestions"
+              aria-expanded="false"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
+              style="width:100%; padding:12px 14px; font-size:0.96rem; border:1px solid #cbd5e1; border-radius:8px; color:#0f172a; background:#ffffff;"
+            >
+            <ul
+              id="us-stock-suggestions"
+              role="listbox"
+              aria-label="US Stock Suggestions"
+              hidden
+              style="position:absolute; top:calc(100% + 4px); left:0; right:0; z-index:1000; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 10px 24px rgba(15,23,42,0.12); max-height:340px; overflow-y:auto; list-style:none; margin:0; padding:0;"
+            ></ul>
+          </div>
+          <div id="us-ticker-status" style="margin-top:8px; font-size:0.78rem; color:#64748b; font-weight:600;">
+            Loading US listed companies directory...
+          </div>
+        </section>
+
+        <!-- US COMPANY ANALYSIS CONTAINER (Populated when a stock is selected; Phase 3 expands full tabs) -->
+        <section id="us-company-result" aria-live="polite" hidden style="margin-bottom:22px;"></section>
+
+        <!-- US BENCHMARK INDICES SUMMARY -->
+        <section id="us-benchmarks-section" aria-label="US Benchmark Indices" style="margin-bottom:22px;"></section>
+
+        <!-- US MARKET SNAPSHOT CATEGORIES -->
+        <section id="us-snapshot-links-section" aria-label="US Market Overview" style="margin-bottom:22px;">
+          <h2 style="margin:0 0 10px 0; font-size:1.1rem; color:#0f172a; font-weight:800;">
+            US Market Overview
+          </h2>
+          <div id="us-snapshot-links" style="display:flex; flex-wrap:wrap; gap:10px;"></div>
+        </section>
+
+        <!-- US SINGLE-ACTIVE SNAPSHOT TABLE -->
+        <section id="us-snapshot-panel" aria-live="polite" hidden></section>
+
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p class="footer-disclaimer" role="note">
+        <strong>Disclaimer:</strong> US stock prices and financial data are provided strictly for informational and educational purposes only and do not constitute investment advice. Stocks 360 is not a SEBI or SEC registered investment adviser.
+      </p>
+    </div>
+  </footer>
+
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="js/firebase-config.js?v=102"></script>
+  <script src="js/auth.js?v=102"></script>
+  <script src="js/us-stocks.js?v=100"></script>
+  <script src="js/accessibility.js?v=102"></script>
+  <script src="js/smart-assist.js?v=102"></script>
+</body>
+</html>
