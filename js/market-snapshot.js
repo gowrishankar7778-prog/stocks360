@@ -296,9 +296,35 @@
     if (updatedCount > 0 && subtitleEl && activeSegment === segId) {
       const displayTs = targetSlot || latestQuoteTs || Date.now();
       const timeStr = new Date(displayTs).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
-      subtitleEl.textContent = `15-min delayed live quotes active • Updated ${timeStr} IST`;
+      subtitleEl.textContent = `Updated ${timeStr} IST (15-min delayed)`;
+      updateSnapshotHeaderClock(displayTs);
     }
     scheduleSnapshotSegmentRefresh(segId);
+  }
+
+  function updateSnapshotHeaderClock(customTs, sessionLabel) {
+    const headingEl = document.getElementById("page-heading");
+    const hintEl = document.getElementById("snapshot-session-hint");
+    const metaEl = document.getElementById("snapshot-active-meta");
+    const liveSlot = getSnapshotIndexSlotMs();
+
+    if (isIndianMarketHours() && liveSlot) {
+      const ts = customTs || liveSlot;
+      const timeStr = new Date(ts).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
+      if (headingEl) headingEl.textContent = `Market Snapshot at ${timeStr} IST`;
+      if (hintEl) hintEl.textContent = `15-Minute Delayed Quotes • Updated ${timeStr} IST`;
+      if (metaEl) metaEl.textContent = `${activeExchange} • Updated ${timeStr} IST (15-min delayed)`;
+      if (typeof document !== "undefined") {
+        document.title = `Market Snapshot at ${timeStr} IST (${activeExchange}) - Stocks 360`;
+      }
+    } else {
+      if (headingEl) headingEl.textContent = "Closing Market Snapshot";
+      if (hintEl) hintEl.textContent = sessionLabel ? `Closing Session: ${sessionLabel}` : "Closing Session";
+      if (metaEl && sessionLabel) metaEl.textContent = `${activeExchange} • ${sessionLabel}`;
+      if (typeof document !== "undefined") {
+        document.title = "Closing Market Snapshot (NSE & BSE) - Stocks 360";
+      }
+    }
   }
 
   function getExchangeStocks(exchange) {
@@ -507,7 +533,7 @@
 
       html = wrapPanel(
         `${activeExchange} Sector Performance`,
-        "Equal-weighted closing breadth across sectors",
+        "Sectoral Overview",
         `
           <div style="overflow-x:auto;">
             <table style="width:100%; border-collapse:collapse; font-size:0.88rem;">
@@ -556,7 +582,7 @@
       const adRatio = dec > 0 ? (adv / dec).toFixed(2) : String(adv);
       html = wrapPanel(
         `${activeExchange} Advance / Decline Ratio`,
-        `Closing breadth across ${stocks.length.toLocaleString("en-IN")} listed equities`,
+        "Market Breadth",
         `
           <div style="overflow-x:auto;">
             <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
@@ -583,18 +609,18 @@
         .filter((s) => typeof s.dayChangePct === "number" && s.dayChangePct > 0)
         .sort((a, b) => b.dayChangePct - a.dayChangePct)
         .slice(0, 20);
-      html = buildStockRowsTable(`${activeExchange} Top Gainers`, "Top 20 closing percentage gainers", rows, "Volume", (s) => fmtVol(s.volume));
+      html = buildStockRowsTable(`${activeExchange} Top Gainers`, "Top 20 Gainers", rows, "Volume", (s) => fmtVol(s.volume));
     } else if (segId === "top-losers") {
       const rows = pool
         .filter((s) => typeof s.dayChangePct === "number" && s.dayChangePct < 0)
         .sort((a, b) => a.dayChangePct - b.dayChangePct)
         .slice(0, 20);
-      html = buildStockRowsTable(`${activeExchange} Top Losers`, "Top 20 closing percentage decliners", rows, "Volume", (s) => fmtVol(s.volume));
+      html = buildStockRowsTable(`${activeExchange} Top Losers`, "Top 20 Losers", rows, "Volume", (s) => fmtVol(s.volume));
     } else if (segId === "high-52") {
       if (activeExchange === "BSE") {
         html = wrapPanel(
           "BSE 52-Week High Stocks",
-          "Official BSE 52-Week High Summary",
+          "BSE 52-Week High",
           `<div style="padding:18px; color:#475569; font-size:0.9rem;">52-Week High data is currently unavailable for BSE in this view. Switch to NSE to view 52-Week High stocks.</div>`
         );
       } else {
@@ -602,13 +628,13 @@
           .filter((s) => hasValid52WeekRange(s) && ((typeof s.dayHigh === "number" && s.dayHigh >= s.high52) || s.cmp >= s.high52 * 0.99))
           .sort((a, b) => (b.volume || 0) - (a.volume || 0))
           .slice(0, 20);
-        html = buildStockRowsTable("NSE 52-Week High Stocks", "Closing at or within 1% of 52-week high", rows, "52W High", (s) => fmtPrice(s.high52));
+        html = buildStockRowsTable("NSE 52-Week High Stocks", "Near 52-Week High", rows, "52W High", (s) => fmtPrice(s.high52));
       }
     } else if (segId === "low-52") {
       if (activeExchange === "BSE") {
         html = wrapPanel(
           "BSE 52-Week Low Stocks",
-          "Official BSE 52-Week Low Summary",
+          "BSE 52-Week Low",
           `<div style="padding:18px; color:#475569; font-size:0.9rem;">52-Week Low data is currently unavailable for BSE in this view. Switch to NSE to view 52-Week Low stocks.</div>`
         );
       } else {
@@ -616,7 +642,7 @@
           .filter((s) => hasValid52WeekRange(s) && ((typeof s.dayLow === "number" && s.dayLow <= s.low52) || s.cmp <= s.low52 * 1.01))
           .sort((a, b) => (b.volume || 0) - (a.volume || 0))
           .slice(0, 20);
-        html = buildStockRowsTable("NSE 52-Week Low Stocks", "Closing at or within 1% of 52-week low", rows, "52W Low", (s) => fmtPrice(s.low52));
+        html = buildStockRowsTable("NSE 52-Week Low Stocks", "Near 52-Week Low", rows, "52W Low", (s) => fmtPrice(s.low52));
       }
     } else if (segId === "indices") {
       const pulse = window.STOCKS_MARKET_PULSE || null;
@@ -627,14 +653,14 @@
       if (indices.length === 0) {
         html = wrapPanel(
           `${activeExchange} Indices`,
-          "Official Exchange Indices",
+          "Exchange Indices",
           `<div style="padding:18px; color:#475569; font-size:0.9rem;">${activeExchange} Indices data is currently unavailable.</div>`
         );
       } else {
         const extraHdr = activeExchange === "BSE" ? "52W High / Low" : "P/E";
         html = wrapPanel(
+          `${activeExchange} Indices`,
           `${activeExchange} Market & Sector Indices`,
-          `Official ${activeExchange} Indices (${indices.length} indices)`,
           `
             <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="${esc(activeExchange)} Indices Table" style="overflow-x:auto;">
               <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.88rem; min-width:540px;">
@@ -689,7 +715,7 @@
       } else {
         html = buildStockRowsTable(
           `NSE ${isUpper ? "Upper Circuit" : "Lower Circuit"} Stocks`,
-          `Matched against official NSE daily price bands`,
+          "Daily Price Band Hits",
           rows,
           "Price Band",
           (s) => `${s.bandPct}% • ${fmtVol(s.volume)}`
@@ -748,7 +774,7 @@
 
         html = wrapPanel(
           `${activeExchange} Put-Call Ratio (PCR) & Open Interest`,
-          `Official ${activeExchange} Derivatives Summary • Session: ${fo.tradeDate}`,
+          `Session: ${fo.tradeDate}`,
           `
             <div style="padding:14px 16px 6px 16px; font-size:0.86rem; font-weight:800; color:#0f172a;">Index Derivatives PCR &amp; Open Interest</div>
             <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="${esc(activeExchange)} Index PCR Table" style="overflow-x:auto;">
@@ -824,10 +850,7 @@
       }
     }
 
-    const metaEl = document.getElementById("snapshot-active-meta");
-    const hintEl = document.getElementById("snapshot-session-hint");
-    if (metaEl) metaEl.textContent = `Showing ${activeExchange}: ${stocks.length.toLocaleString("en-IN")} Listed Equities • ${sessionLabel}`;
-    if (hintEl) hintEl.textContent = "Closing Session: " + sessionLabel;
+    updateSnapshotHeaderClock(null, sessionLabel);
 
     const nseRadio = document.getElementById("chk-snapshot-nse");
     const bseRadio = document.getElementById("chk-snapshot-bse");
