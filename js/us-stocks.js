@@ -58,7 +58,6 @@
   let lastOpenedSegId = null;
   let activeSuggestIdx = -1;
   let currentMatches = [];
-  let usdInrRate = null;
 
   function esc(str) {
     return String(str == null ? "" : str)
@@ -778,21 +777,11 @@
     resEl.innerHTML = `<div style="padding:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; color:#64748b;">Loading ${esc(sym)}...</div>`;
 
     try {
-      const [stockRes, fxRes] = await Promise.all([
-        fetch(`${WORKER_BASE}/api/us-stock?symbol=${encodeURIComponent(sym)}`),
-        usdInrRate ? Promise.resolve(null) : fetch(`${WORKER_BASE}/quote?symbol=INR%3DX&exchange=FX`).catch(() => null)
-      ]);
-      if (fxRes && fxRes.ok) {
-        const fxJ = await fxRes.json();
-        if (fxJ && typeof fxJ.cmp === "number") usdInrRate = fxJ.cmp;
-      }
+      const stockRes = await fetch(`${WORKER_BASE}/api/us-stock?symbol=${encodeURIComponent(sym)}`);
       if (!stockRes.ok) throw new Error("Not found");
       const d = await stockRes.json();
       const q = d.quote || {};
       const up = (q.dayChangePct || 0) >= 0;
-      const inrApprox = (usdInrRate && typeof q.cmp === "number")
-        ? ` (≈ ₹${(q.cmp * usdInrRate).toLocaleString("en-IN", { maximumFractionDigits: 0 })})`
-        : "";
       const chgDollar = typeof q.dayChange === "number"
         ? `${q.dayChange >= 0 ? "+" : "-"}$${Math.abs(q.dayChange).toFixed(2)} `
         : "";
@@ -813,7 +802,6 @@
               <h2 id="us-company-heading" tabindex="-1" style="margin:8px 0 4px 0; font-size:1.65rem; color:#0f172a; font-weight:800;">${esc(d.name)}</h2>
               <div style="display:flex; align-items:baseline; gap:12px; margin-top:6px; flex-wrap:wrap;">
                 <span style="font-size:2rem; font-weight:800; color:#0f172a;">${fmtUsd(q.cmp)}</span>
-                <span style="font-size:0.9rem; color:#475569; font-weight:600;">${esc(inrApprox)}</span>
                 <span style="font-size:0.98rem; font-weight:700; padding:4px 10px; border-radius:6px; background:${up ? "#f0fdf4" : "#fef2f2"}; color:${up ? "#16a34a" : "#dc2626"}; border:1px solid ${up ? "#bbf7d0" : "#fecaca"};">
                   ${esc(chgDollar)}(${fmtPct(q.dayChangePct)})
                 </span>
