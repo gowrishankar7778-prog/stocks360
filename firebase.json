@@ -9,6 +9,7 @@
       "firebase.json",
       "firestore.rules",
       "**/.*",
+      "!.well-known/**",
       "**/node_modules/**",
       "scripts/**",
       "**/*.log",
@@ -17,6 +18,15 @@
       "wrangler.toml"
     ],
     "headers": [
+      {
+        "source": "/.well-known/assetlinks.json",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
       {
         "source": "**/*",
         "headers": [
