@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-02T12:22:09.361Z",
+  "updatedAt": "2026-12-02T12:48:27.449Z",
   "source": "Official NSE & BSE Market Data, FII/DII, Indices, Price Bands, and Derivatives Records",
   "fiiDiiLatest": {
     "date": "2026-11-30",
@@ -116,9 +116,9 @@
     "adRatio": 0.72,
     "nearHigh52": 707,
     "nearLow52": 902,
-    "goldenCrossCount": 1494,
+    "goldenCrossCount": 1502,
     "aboveDma200": 2229,
-    "sessionLabel": "Today (2 Dec), 5:51 pm IST",
+    "sessionLabel": "Today (2 Dec), 6:18 pm IST",
     "topSectors": [
       {
         "sector": "Pharmaceuticals & Healthcare",
@@ -4199,6 +4199,14 @@
       "volume": 1104692
     },
     {
+      "symbol": "SUVIDHAA",
+      "name": "Suvidhaa Infoserve Limited",
+      "cmp": 1.29,
+      "dayChangePct": -7.19,
+      "bandPct": 10,
+      "volume": 986778
+    },
+    {
       "symbol": "UTLSOLAR",
       "name": "Fujiyama Power Systems Limited",
       "cmp": 296.1,
@@ -4365,14 +4373,6 @@
       "dayChangePct": -4.99,
       "bandPct": 5,
       "volume": 229
-    },
-    {
-      "symbol": "PKTEA",
-      "name": "The Peria Karamalai Tea & Produce Company Limited",
-      "cmp": 776.2,
-      "dayChangePct": -1.99,
-      "bandPct": 2,
-      "volume": 5
     }
   ],
   "nseFoSnapshot": {

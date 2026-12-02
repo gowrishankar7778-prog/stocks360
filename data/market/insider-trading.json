@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-02T12:22:04.300Z",
+  "updatedAt": "2026-12-02T12:48:23.427Z",
   "source": "Official NSE SEBI PIT V2.0 Insider Trading Disclosures (XBRL)",
   "latestTradeDate": "02-DEC-2026",
   "availableDates": [
@@ -932,8 +932,22 @@
     "22-FEB-2016",
     "22-DEC-2015"
   ],
-  "totalDeals": 3550,
+  "totalDeals": 3556,
   "deals": [
+    {
+      "date": "02-DEC-2026",
+      "symbol": "IDEAFORGE",
+      "companyName": "ideaForge Technology Limited",
+      "clientName": "Vishal Saxena",
+      "category": "Designated Person",
+      "mode": "ESOP",
+      "dealType": "Designated Person • ESOP",
+      "side": "BUY",
+      "quantity": 374286,
+      "price": 707.15,
+      "valueCr": 26.47,
+      "postPct": 1.06
+    },
     {
       "date": "02-DEC-2026",
       "symbol": "TITAN",
@@ -1132,6 +1146,20 @@
     },
     {
       "date": "02-DEC-2026",
+      "symbol": "STUDDS",
+      "companyName": "Studds Accessories Limited",
+      "clientName": "Sidhartha Bhushan Khurana",
+      "category": "Promoter and Director",
+      "mode": "Market Purchase",
+      "dealType": "Promoter and Director • Market Purchase",
+      "side": "BUY",
+      "quantity": 12350,
+      "price": 409.98,
+      "valueCr": 0.51,
+      "postPct": 29.97
+    },
+    {
+      "date": "02-DEC-2026",
       "symbol": "DMART",
       "companyName": "AVENUE SUPERMARTS LIMITED",
       "clientName": "Jaideep Suresh Soman",
@@ -1143,6 +1171,20 @@
       "price": 3610,
       "valueCr": 0.36,
       "postPct": 0.02
+    },
+    {
+      "date": "02-DEC-2026",
+      "symbol": "PDSL",
+      "companyName": "PDS Limited",
+      "clientName": "PDS Multinational Fashions ESOP Trust",
+      "category": "Trust",
+      "mode": "Market Purchase",
+      "dealType": "Trust • Market Purchase",
+      "side": "BUY",
+      "quantity": 5364,
+      "price": 466.06,
+      "valueCr": 0.25,
+      "postPct": 0.21
     },
     {
       "date": "02-DEC-2026",
@@ -1202,6 +1244,20 @@
     },
     {
       "date": "02-DEC-2026",
+      "symbol": "SKYWAYS",
+      "companyName": "SKYWAYS AIR SERVICES LIMITED",
+      "clientName": "Himanshu Chhabra",
+      "category": "Director",
+      "mode": "Market Purchase",
+      "dealType": "Director • Market Purchase",
+      "side": "BUY",
+      "quantity": 10061,
+      "price": 114.59,
+      "valueCr": 0.12,
+      "postPct": 1.52
+    },
+    {
+      "date": "02-DEC-2026",
       "symbol": "TAINWALCHM",
       "companyName": "TAINWALA CHEMICALS AND PLASTICS (INDIA) LIMITED",
       "clientName": "PERIWINKLE FASHIONS PRIVATE LIMITED",
@@ -1241,6 +1297,34 @@
       "price": 5.92,
       "valueCr": 0.04,
       "postPct": 4.25
+    },
+    {
+      "date": "02-DEC-2026",
+      "symbol": "AFFLE",
+      "companyName": "Affle 3i Limited",
+      "clientName": "Affle (India) Limited Employees Welfare Trust",
+      "category": "Trust",
+      "mode": "ESOP",
+      "dealType": "Trust • ESOP",
+      "side": "SELL",
+      "quantity": 231,
+      "price": 1629.34,
+      "valueCr": 0.04,
+      "postPct": 0.1
+    },
+    {
+      "date": "02-DEC-2026",
+      "symbol": "TREEHOUSE",
+      "companyName": "Tree House Education & Accessories Limited",
+      "clientName": "Abhishek Bhatia",
+      "category": "Promoter Group",
+      "mode": "Market Purchase",
+      "dealType": "Promoter Group • Market Purchase",
+      "side": "BUY",
+      "quantity": 40000,
+      "price": 6.46,
+      "valueCr": 0.03,
+      "postPct": 4.35
     },
     {
       "date": "02-DEC-2026",
