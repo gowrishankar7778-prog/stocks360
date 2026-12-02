@@ -124,7 +124,7 @@ const StocksAuth = (function () {
           </div>
           <h2 id="auth-modal-title" style="margin-top: 8px; font-size: 1.45rem;">Sign In to Stocks 360</h2>
           <p id="auth-modal-sub" class="modal-subtitle" style="color: #64748b; font-size: 0.92rem; margin-top: 4px;">
-            Access AI Stock Screeners, save your personalized strategies, and explore community screens.
+            Access AI Stock Screeners, save your strategies, and browse community screens.
           </p>
         </div>
 

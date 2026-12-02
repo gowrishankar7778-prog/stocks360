@@ -768,7 +768,7 @@ const StocksGeminiAI = (function () {
     // Default natural conversational response
     return {
       answer:
-        "That's a great topic to explore. In the stock market, day-to-day movements usually come down to company earnings, sector rotation across Banking and IT, and institutional money flows—like we're seeing right now in \"" +
+        "In the stock market, day-to-day movements usually come down to company earnings, sector rotation across Banking and IT, and institutional money flows—like we're seeing right now in \"" +
         topHeadline +
         "\". Would you like to look at how the indices are moving this week, or unpack a specific market concept?",
       followUps: [
