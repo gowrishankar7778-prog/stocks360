@@ -131,6 +131,12 @@
     return Math.floor(now / SLOT_MS) * SLOT_MS;
   }
 
+  function isUsMarketHours() {
+    const ny = getNyClock(Date.now());
+    if (!ny || ny.isWeekend) return false;
+    return ny.totalMins >= 570 && ny.totalMins <= 960; // 09:30 to 16:00 ET
+  }
+
   function getLastUsClosingDateStr(marketTimeSec) {
     if (typeof marketTimeSec === "number" && Number.isFinite(marketTimeSec) && marketTimeSec > 0) {
       const ms = marketTimeSec < 1e12 ? marketTimeSec * 1000 : marketTimeSec;
@@ -207,11 +213,15 @@
         `;
       }).join("");
 
+      const benchBadge = isUsMarketHours()
+        ? "Market Hours • 15-min delayed"
+        : `Closing Snapshot • ${getLastUsClosingDateStr(spQuote && spQuote.marketTime)}`;
+
       sec.innerHTML = `
         <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:14px 16px; box-shadow:0 2px 8px rgba(15,23,42,0.04);">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
             <h2 style="margin:0; font-size:1.1rem; color:#0f172a; font-weight:800;">US Benchmark Indices</h2>
-            <span style="font-size:0.78rem; color:#64748b; font-weight:600;">15-min delayed</span>
+            <span style="font-size:0.78rem; color:#64748b; font-weight:600;">${esc(benchBadge)}</span>
           </div>
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px;">
             ${cards}
@@ -834,7 +844,9 @@
     resEl.innerHTML = `<div style="padding:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; color:#64748b;">Loading ${esc(sym)}...</div>`;
 
     try {
-      const stockRes = await fetch(`${WORKER_BASE}/api/us-stock?symbol=${encodeURIComponent(sym)}`);
+      const slot = getUsSlotMs();
+      const slotParam = slot ? `&slot=${slot}` : "";
+      const stockRes = await fetch(`${WORKER_BASE}/api/us-stock?symbol=${encodeURIComponent(sym)}${slotParam}`, { cache: "no-store" });
       if (!stockRes.ok) throw new Error("Not found");
       const d = await stockRes.json();
       const q = d.quote || {};
@@ -842,6 +854,10 @@
       const chgDollar = typeof q.dayChange === "number"
         ? `${q.dayChange >= 0 ? "+" : "-"}$${Math.abs(q.dayChange).toFixed(2)} `
         : "";
+      const chgLabel = up ? "Day Gain" : "Day Loss";
+      const sessionText = isUsMarketHours()
+        ? "(Session: Market Hours • 15-min delayed)"
+        : `(Session: Closing Price as on ${getLastUsClosingDateStr(q.marketTime)})`;
 
       resEl.innerHTML = `
         <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:22px; box-shadow:0 2px 10px rgba(15,23,42,0.05);">
@@ -860,8 +876,9 @@
               <div style="display:flex; align-items:baseline; gap:12px; margin-top:6px; flex-wrap:wrap;">
                 <span style="font-size:2rem; font-weight:800; color:#0f172a;">${fmtUsd(q.cmp)}</span>
                 <span style="font-size:0.98rem; font-weight:700; padding:4px 10px; border-radius:6px; background:${up ? "#f0fdf4" : "#fef2f2"}; color:${up ? "#16a34a" : "#dc2626"}; border:1px solid ${up ? "#bbf7d0" : "#fecaca"};">
-                  ${esc(chgDollar)}(${fmtPct(q.dayChangePct)})
+                  ${esc(chgDollar)}(${fmtPct(q.dayChangePct)}) ${esc(chgLabel)}
                 </span>
+                <span style="font-size:0.82rem; color:#64748b; font-weight:600;">${esc(sessionText)}</span>
               </div>
             </div>
             ${d.website ? `<a href="${esc(d.website)}" target="_blank" rel="noopener noreferrer" style="font-size:0.86rem; color:#2563eb; font-weight:700; text-decoration:none; padding:9px 14px; border-radius:8px; background:#eff6ff; border:1px solid #bfdbfe;">Company Website</a>` : ""}

@@ -901,24 +901,52 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
     } catch (_) {}
 
-    if (isWeekend || totalMins < 540 || totalMins > 1435) {
-      return; // Skip weekends and 23:56-08:59 IST
+    const slot = Math.floor(now / (EDGE_CACHE_SECONDS * 1000)) * (EDGE_CACHE_SECONDS * 1000);
+    const warmList = [];
+
+    if (!isWeekend && totalMins >= 540 && totalMins <= 1435) {
+      warmList.push(
+        { symbol: 'GC=F', exchange: 'COMMODITY' },
+        { symbol: 'SI=F', exchange: 'COMMODITY' },
+        { symbol: 'INR=X', exchange: 'FX' }
+      );
     }
 
-    const slot = Math.floor(now / (EDGE_CACHE_SECONDS * 1000)) * (EDGE_CACHE_SECONDS * 1000);
-    const warmList = [
-      { symbol: 'GC=F', exchange: 'COMMODITY' },
-      { symbol: 'SI=F', exchange: 'COMMODITY' },
-      { symbol: 'INR=X', exchange: 'FX' }
-    ];
-
-    if (totalMins >= 555 && totalMins <= 945) {
+    if (!isWeekend && totalMins >= 555 && totalMins <= 945) {
       warmList.push(
         { symbol: '^NSEI', exchange: 'INDEX' },
         { symbol: '^BSESN', exchange: 'INDEX' },
         { symbol: '^NSEBANK', exchange: 'INDEX' }
       );
     }
+
+    // Also warm US Benchmark Indices during US Market Hours (09:30 - 16:15 ET, Mon-Fri, DST-aware)
+    try {
+      const nyParts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/New_York',
+        weekday: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+        hourCycle: 'h23'
+      }).formatToParts(new Date(now));
+      const getNy = (t) => (nyParts.find((p) => p.type === t) || {}).value || '';
+      const nyWd = getNy('weekday');
+      const nyHrRaw = parseInt(getNy('hour'), 10);
+      const nyHr = nyHrRaw === 24 ? 0 : nyHrRaw;
+      const nyMin = parseInt(getNy('minute'), 10);
+      const nyTotalMins = nyHr * 60 + nyMin;
+      if (nyWd !== 'Sat' && nyWd !== 'Sun' && nyTotalMins >= 570 && nyTotalMins <= 975) {
+        warmList.push(
+          { symbol: '^GSPC', exchange: 'INDEX' },
+          { symbol: '^IXIC', exchange: 'INDEX' },
+          { symbol: '^DJI', exchange: 'INDEX' },
+          { symbol: '^VIX', exchange: 'INDEX' }
+        );
+      }
+    } catch (_) {}
+
+    if (warmList.length === 0) return;
 
     ctx.waitUntil(
       Promise.all(
