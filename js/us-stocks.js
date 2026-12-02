@@ -137,6 +137,17 @@
     return ny.totalMins >= 570 && ny.totalMins <= 960; // 09:30 to 16:00 ET
   }
 
+  function formatUsEtTimestamp(marketTimeSec, fallbackTs) {
+    const raw = (typeof marketTimeSec === "number" && Number.isFinite(marketTimeSec) && marketTimeSec > 0)
+      ? (marketTimeSec < 1e12 ? marketTimeSec * 1000 : marketTimeSec)
+      : (fallbackTs || getUsSlotMs() || Date.now());
+    return new Date(raw).toLocaleTimeString("en-US", {
+      timeZone: "America/New_York",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+  }
+
   function getLastUsClosingDateStr(marketTimeSec) {
     if (typeof marketTimeSec === "number" && Number.isFinite(marketTimeSec) && marketTimeSec > 0) {
       const ms = marketTimeSec < 1e12 ? marketTimeSec * 1000 : marketTimeSec;
@@ -145,7 +156,7 @@
         day: "2-digit",
         month: "2-digit",
         year: "numeric"
-      }).format(new Date(ms)).replace(/\//g, "-");
+      }).format(new Date(ms)).replace(/\//g, "");
     }
     const ny = getNyClock(Date.now());
     if (!ny) return "";
@@ -159,7 +170,7 @@
     const dd = String(d.getUTCDate()).padStart(2, "0");
     const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
     const yyyy = d.getUTCFullYear();
-    return `${dd}-${mm}-${yyyy}`;
+    return `${dd}${mm}${yyyy}`;
   }
 
   function updateHeaderClock(customTs, marketTimeSec) {
@@ -167,8 +178,7 @@
     const hintEl = document.getElementById("us-market-hint");
     const slot = getUsSlotMs();
     if (slot) {
-      const ts = customTs || slot;
-      const etStr = new Date(ts).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit" });
+      const etStr = formatUsEtTimestamp(marketTimeSec, customTs || slot);
       if (headingEl) headingEl.textContent = `US Market Snapshot as of ${etStr} ET`;
       if (hintEl) hintEl.textContent = `15-Minute Delayed Quotes • ${etStr} ET`;
     } else {
@@ -214,7 +224,7 @@
       }).join("");
 
       const benchBadge = isUsMarketHours()
-        ? "Market Hours • 15-min delayed"
+        ? `Market Hours • ${formatUsEtTimestamp(spQuote && spQuote.marketTime)} ET • 15-min delayed`
         : `Closing Snapshot • ${getLastUsClosingDateStr(spQuote && spQuote.marketTime)}`;
 
       sec.innerHTML = `
@@ -1154,7 +1164,7 @@
         : "";
       const chgLabel = up ? "Day Gain" : "Day Loss";
       const sessionText = isUsMarketHours()
-        ? "(Session: Market Hours • 15-min delayed)"
+        ? `(Session: Market Hours • ${formatUsEtTimestamp(q.marketTime)} ET • 15-min delayed)`
         : `(Session: Closing Price as on ${getLastUsClosingDateStr(q.marketTime)})`;
 
       resEl.innerHTML = `
