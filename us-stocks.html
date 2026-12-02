@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0f172a">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
-  <link rel="stylesheet" href="css/styles.css?v=105">
+  <link rel="stylesheet" href="css/styles.css?v=106">
 </head>
 <body>
 
@@ -56,14 +56,14 @@
           <span class="focused-nav-hint" id="us-market-hint">US Markets (NASDAQ &amp; NYSE)</span>
         </div>
 
-        <header style="margin-bottom: 18px;">
-          <h1 id="page-heading" tabindex="-1" style="font-size: clamp(1.6rem, 2.4vw, 2.1rem); color: #0f172a; margin-bottom: 4px; font-weight: 800; letter-spacing: -0.02em;">
-            US Stocks &amp; Market Snapshot
+        <header style="margin-bottom: 14px;">
+          <h1 id="page-heading" tabindex="-1" style="font-size: clamp(1.55rem, 2.3vw, 2rem); color: #0f172a; margin-bottom: 4px; font-weight: 800; letter-spacing: -0.02em;">
+            US Stocks
           </h1>
         </header>
 
-        <!-- US STOCK SEARCH -->
-        <section id="us-search-section" aria-label="Search US Stocks" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:18px; margin-bottom:22px; box-shadow:0 1px 4px rgba(15,23,42,0.04);">
+        <!-- US STOCK SEARCH (APPEARS FIRST) -->
+        <section id="us-search-section" aria-label="Search US Stocks" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:18px; margin-bottom:24px; box-shadow:0 1px 4px rgba(15,23,42,0.04);">
           <label for="us-stock-search" style="display:block; font-size:0.96rem; font-weight:700; color:#0f172a; margin-bottom:8px;">
             Search US Companies (NASDAQ &amp; NYSE)
           </label>
@@ -95,17 +95,21 @@
           </div>
         </section>
 
-        <!-- US COMPANY ANALYSIS CONTAINER (Populated when a stock is selected; Phase 3 expands full tabs) -->
+        <!-- US COMPANY ANALYSIS CONTAINER (Populated when a stock is selected) -->
         <section id="us-company-result" aria-live="polite" hidden style="margin-bottom:22px;"></section>
+
+        <!-- US MARKET SNAPSHOT HEADING (APPEARS AFTER SEARCH BOX) -->
+        <section id="us-snapshot-header-section" aria-label="US Market Snapshot" style="margin-bottom: 14px;">
+          <h2 id="us-snapshot-main-heading" style="margin:0; font-size: clamp(1.3rem, 2vw, 1.65rem); color:#0f172a; font-weight:800; letter-spacing:-0.015em;">
+            US Market Snapshot
+          </h2>
+        </section>
 
         <!-- US BENCHMARK INDICES SUMMARY -->
         <section id="us-benchmarks-section" aria-label="US Benchmark Indices" style="margin-bottom:22px;"></section>
 
         <!-- US MARKET SNAPSHOT CATEGORIES -->
-        <section id="us-snapshot-links-section" aria-label="US Market Overview" style="margin-bottom:22px;">
-          <h2 style="margin:0 0 10px 0; font-size:1.1rem; color:#0f172a; font-weight:800;">
-            US Market Overview
-          </h2>
+        <section id="us-snapshot-links-section" aria-label="US Market Snapshot Categories" style="margin-bottom:22px;">
           <div id="us-snapshot-links" style="display:flex; flex-wrap:wrap; gap:10px;"></div>
         </section>
 
@@ -129,7 +133,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="js/firebase-config.js?v=102"></script>
   <script src="js/auth.js?v=102"></script>
-  <script src="js/us-stocks.js?v=102"></script>
+  <script src="js/us-stocks.js?v=103"></script>
   <script src="js/accessibility.js?v=102"></script>
   <script src="js/smart-assist.js?v=102"></script>
 </body>

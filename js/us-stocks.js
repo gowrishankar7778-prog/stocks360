@@ -125,7 +125,7 @@
   }
 
   function updateHeaderClock(customTs) {
-    const headingEl = document.getElementById("page-heading");
+    const headingEl = document.getElementById("us-snapshot-main-heading") || document.getElementById("page-heading");
     const hintEl = document.getElementById("us-market-hint");
     const slot = getUsSlotMs();
     if (slot) {
@@ -763,6 +763,7 @@
     } catch (_) {}
 
     const searchSec = document.getElementById("us-search-section");
+    const snapHeadSec = document.getElementById("us-snapshot-header-section");
     const benchSec = document.getElementById("us-benchmarks-section");
     const linksSec = document.getElementById("us-snapshot-links-section");
     const snapPanel = document.getElementById("us-snapshot-panel");
@@ -770,6 +771,7 @@
     if (!resEl) return;
 
     if (searchSec) searchSec.hidden = true;
+    if (snapHeadSec) snapHeadSec.hidden = true;
     if (benchSec) benchSec.hidden = true;
     if (linksSec) linksSec.hidden = true;
     if (snapPanel) snapPanel.hidden = true;
@@ -857,6 +859,7 @@
     } catch (_) {}
 
     const searchSec = document.getElementById("us-search-section");
+    const snapHeadSec = document.getElementById("us-snapshot-header-section");
     const benchSec = document.getElementById("us-benchmarks-section");
     const linksSec = document.getElementById("us-snapshot-links-section");
     const resEl = document.getElementById("us-company-result");
@@ -866,6 +869,7 @@
       resEl.innerHTML = "";
     }
     if (searchSec) searchSec.hidden = false;
+    if (snapHeadSec) snapHeadSec.hidden = false;
     if (benchSec) benchSec.hidden = false;
     if (linksSec) linksSec.hidden = false;
     if (inputEl) {

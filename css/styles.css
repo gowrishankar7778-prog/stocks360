@@ -2780,6 +2780,7 @@ body.high-contrast .stocks360-modal-dialog {
 
 /* US Stocks Page High-Contrast Overrides */
 body.high-contrast #page-heading,
+body.high-contrast #us-snapshot-main-heading,
 body.high-contrast #us-snapshot-links-section h2,
 body.high-contrast #us-benchmarks-section h2,
 body.high-contrast #us-snapshot-heading,
