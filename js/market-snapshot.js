@@ -302,6 +302,23 @@
     scheduleSnapshotSegmentRefresh(segId);
   }
 
+  function formatDateDdMmYyyy(val) {
+    if (!val) return "";
+    const s = String(val).trim();
+    const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (isoMatch) return `${isoMatch[3]}-${isoMatch[2]}-${isoMatch[1]}`;
+    const d = new Date(s);
+    if (!isNaN(d.getTime())) {
+      return new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Kolkata",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric"
+      }).format(d).replace(/\//g, "-");
+    }
+    return s;
+  }
+
   function formatEodDateDdMmYyyy() {
     try {
       const pulse = typeof window !== "undefined" ? window.STOCKS_MARKET_PULSE : null;
@@ -348,8 +365,8 @@
         ? `Closing Market Snapshot as on ${eodDate}`
         : "Closing Market Snapshot";
       if (headingEl) headingEl.textContent = closingHeading;
-      if (hintEl) hintEl.textContent = sessionLabel ? `Closing Session: ${sessionLabel}` : "Closing Session";
-      if (metaEl && sessionLabel) metaEl.textContent = `${activeExchange} • ${sessionLabel}`;
+      if (hintEl) hintEl.textContent = eodDate ? `As on ${eodDate}` : "Closing Data";
+      if (metaEl && eodDate) metaEl.textContent = `${activeExchange} • As on ${eodDate}`;
       if (typeof document !== "undefined") {
         document.title = `${closingHeading} (NSE & BSE) - Stocks 360`;
       }
@@ -391,7 +408,7 @@
         <div style="padding:14px 16px; border-bottom:1px solid #e2e8f0; background:#f8fafc; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div>
             <h2 style="margin:0; font-size:1.12rem; color:#0f172a; font-weight:800;">FII &amp; DII Data</h2>
-            <p style="margin:3px 0 0 0; font-size:0.8rem; color:#64748b;">Official NSE Provisional Cash Activity • Session: <strong>${esc(fiiLatest.dateDisplay || fiiLatest.date)}</strong></p>
+            <p style="margin:3px 0 0 0; font-size:0.8rem; color:#64748b;">NSE Provisional Cash Activity as on <strong>${esc(formatDateDdMmYyyy(fiiLatest.date || fiiLatest.dateDisplay))}</strong></p>
           </div>
           <span style="font-size:0.82rem; font-weight:800; color:${fiiLatest.combinedNetCr >= 0 ? "#16a34a" : "#dc2626"};">
             Combined Net: ${fmtCr(fiiLatest.combinedNetCr)}
@@ -803,7 +820,7 @@
 
         html = wrapPanel(
           `${activeExchange} Put-Call Ratio (PCR) & Open Interest`,
-          `Session: ${fo.tradeDate}`,
+          `As on ${esc(formatDateDdMmYyyy(fo.tradeDate))}`,
           `
             <div style="padding:14px 16px 6px 16px; font-size:0.86rem; font-weight:800; color:#0f172a;">Index Derivatives PCR &amp; Open Interest</div>
             <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="${esc(activeExchange)} Index PCR Table" style="overflow-x:auto;">
