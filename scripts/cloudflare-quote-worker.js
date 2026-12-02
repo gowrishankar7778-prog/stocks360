@@ -375,7 +375,14 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
   const dayOpen = extractDayOpen(result, meta, cmp);
   const dayHigh = typeof meta.regularMarketDayHigh === 'number' ? Number(meta.regularMarketDayHigh.toFixed(2)) : cmp;
   const dayLow = typeof meta.regularMarketDayLow === 'number' ? Number(meta.regularMarketDayLow.toFixed(2)) : cmp;
-  const prevClose = Number((meta.regularMarketPreviousClose || meta.previousClose || meta.chartPreviousClose || cmp).toFixed(2));
+  const rqCloses = ((result && result.indicators && result.indicators.quote && result.indicators.quote[0] && result.indicators.quote[0].close) || []).filter(v => typeof v === 'number' && Number.isFinite(v));
+  const prevClose = Number((
+    (typeof meta.regularMarketPreviousClose === 'number' && meta.regularMarketPreviousClose > 0 ? meta.regularMarketPreviousClose : null)
+    || (typeof meta.previousClose === 'number' && meta.previousClose > 0 ? meta.previousClose : null)
+    || (rqCloses.length >= 2 ? rqCloses[rqCloses.length - 2] : null)
+    || meta.chartPreviousClose
+    || cmp
+  ).toFixed(2));
   const high52 = typeof meta.fiftyTwoWeekHigh === 'number' && Number.isFinite(meta.fiftyTwoWeekHigh)
     ? Number(meta.fiftyTwoWeekHigh.toFixed(2))
     : null;
@@ -592,7 +599,13 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           ? Number(meta.regularMarketPrice.toFixed(2))
           : (closes.length ? Number(closes[closes.length - 1].toFixed(2)) : null);
         const prevClose = meta
-          ? Number((meta.regularMarketPreviousClose || meta.previousClose || meta.chartPreviousClose || cmp || 0).toFixed(2))
+          ? Number((
+              (typeof meta.regularMarketPreviousClose === 'number' && meta.regularMarketPreviousClose > 0 ? meta.regularMarketPreviousClose : null)
+              || (typeof meta.previousClose === 'number' && meta.previousClose > 0 ? meta.previousClose : null)
+              || (closes.length >= 2 ? closes[closes.length - 2] : null)
+              || cmp
+              || 0
+            ).toFixed(2))
           : (closes.length >= 2 ? Number(closes[closes.length - 2].toFixed(2)) : cmp);
         const dayChange = cmp != null && prevClose != null ? Number((cmp - prevClose).toFixed(2)) : 0;
         const dayChangePct = prevClose > 0 ? Number(((dayChange / prevClose) * 100).toFixed(2)) : 0;
