@@ -20,13 +20,13 @@
   const SEGMENTS = [
     { id: "indices", label: "Indices" },
     { id: "sectors", label: "Sectors" },
-    { id: "ad-ratio", label: "Advance / Decline Ratio" },
     { id: "top-gainers", label: "Top Gainers" },
     { id: "top-losers", label: "Top Losers" },
     { id: "high-52", label: "52-Week High" },
     { id: "low-52", label: "52-Week Low" },
     { id: "upper-circuit", label: "Upper Circuit" },
     { id: "lower-circuit", label: "Lower Circuit" },
+    { id: "ad-ratio", label: "Advance / Decline Ratio" },
     { id: "pcr-oi", label: "Put-Call Ratio & Open Interest" }
   ];
 
