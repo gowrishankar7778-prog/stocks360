@@ -165,17 +165,29 @@ function checkWorkflowDatasetState(workflow, ist) {
       const syncedDeliv = delivMatch ? delivMatch[1] : '';
 
       if (syncedBhav === targetIso) {
-        if (!deliveryWindowReached || syncedDeliv === targetIso) {
+        let fiiDiiSynced = false;
+        try {
+          const mpPath = path.join(ROOT_DIR, 'data', 'market-pulse.json');
+          if (fs.existsSync(mpPath)) {
+            const mp = JSON.parse(fs.readFileSync(mpPath, 'utf8'));
+            fiiDiiSynced = Boolean(mp && mp.fiiDiiLatest && mp.fiiDiiLatest.date === targetIso);
+          }
+        } catch (_) {}
+        const fiiWindowReached = ist.rolledBackFromEarlyMorning || (ist.istHour * 60 + ist.istMinute >= 19 * 60);
+
+        if ((!deliveryWindowReached || syncedDeliv === targetIso) && (!fiiWindowReached || fiiDiiSynced)) {
           return {
             alreadySynced: true,
             onlyDelivery: false,
-            detail: `Stock Bhavcopy (${syncedBhav}) & delivery (${syncedDeliv}) already synced`
+            detail: `Stock Bhavcopy (${syncedBhav}), delivery (${syncedDeliv}) & FII/DII already synced`
           };
         }
         return {
           alreadySynced: false,
           onlyDelivery: true,
-          detail: `Bhavcopy (${syncedBhav}) already synced; running fast evening pass to capture official 6:25 PM NSE Delivery data`
+          detail: fiiDiiSynced
+            ? `Bhavcopy (${syncedBhav}) already synced; running fast evening pass to capture official 6:25 PM NSE Delivery data`
+            : `Bhavcopy (${syncedBhav}) & delivery synced; running fast pass to capture official NSE FII/DII data for ${targetIso}`
         };
       }
     } catch (_) {}

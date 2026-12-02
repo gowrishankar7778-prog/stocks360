@@ -1,22 +1,37 @@
 {
-  "updatedAt": "2026-12-02T13:48:08.933Z",
+  "updatedAt": "2026-12-02T17:25:02.448Z",
   "source": "Official NSE & BSE Market Data, FII/DII, Indices, Price Bands, and Derivatives Records",
   "fiiDiiLatest": {
-    "date": "2026-11-30",
-    "dateDisplay": "30-Nov-2026",
+    "date": "2026-12-02",
+    "dateDisplay": "02-Dec-2026",
     "fii": {
-      "buyCr": 75861.33,
-      "sellCr": 69555.96,
-      "netCr": 6305.37
+      "buyCr": 18495.01,
+      "sellCr": 17206.61,
+      "netCr": 1288.4
     },
     "dii": {
-      "buyCr": 21393.33,
-      "sellCr": 23698.88,
-      "netCr": -2305.55
+      "buyCr": 17077.29,
+      "sellCr": 14809.26,
+      "netCr": 2268.03
     },
-    "combinedNetCr": 3999.82
+    "combinedNetCr": 3556.43
   },
   "fiiDiiHistory": [
+    {
+      "date": "2026-12-02",
+      "dateDisplay": "02-Dec-2026",
+      "fii": {
+        "buyCr": 18495.01,
+        "sellCr": 17206.61,
+        "netCr": 1288.4
+      },
+      "dii": {
+        "buyCr": 17077.29,
+        "sellCr": 14809.26,
+        "netCr": 2268.03
+      },
+      "combinedNetCr": 3556.43
+    },
     {
       "date": "2026-11-30",
       "dateDisplay": "30-Nov-2026",
@@ -455,7 +470,7 @@
     },
     {
       "index": "NIFTY 10 YR BENCHMARK G-SEC",
-      "key": "BROAD MARKET INDICES",
+      "key": "FIXED INCOME INDICES",
       "tradeDate": "2026-12-02",
       "last": 2644.17,
       "variation": -4.14,
@@ -472,7 +487,7 @@
     },
     {
       "index": "NIFTY 10 YR BENCHMARK G-SEC (CLEAN PRICE)",
-      "key": "BROAD MARKET INDICES",
+      "key": "FIXED INCOME INDICES",
       "tradeDate": "2026-12-02",
       "last": 846.97,
       "variation": -1.5,
@@ -505,25 +520,8 @@
       "dy": 1.33
     },
     {
-      "index": "NIFTY 1000",
-      "key": "BROAD MARKET INDICES",
-      "tradeDate": "2026-12-02",
-      "last": 5850.23,
-      "variation": -45.53,
-      "percentChange": -0.77,
-      "open": null,
-      "high": null,
-      "low": null,
-      "previousClose": 5895.76,
-      "yearHigh": null,
-      "yearLow": null,
-      "pe": 22.51,
-      "pb": 3.34,
-      "dy": 1.15
-    },
-    {
       "index": "NIFTY 11-15 YR G-SEC INDEX",
-      "key": "BROAD MARKET INDICES",
+      "key": "FIXED INCOME INDICES",
       "tradeDate": "2026-12-02",
       "last": 3344.45,
       "variation": -3.02,
@@ -540,7 +538,7 @@
     },
     {
       "index": "NIFTY 15 YR AND ABOVE G-SEC INDEX",
-      "key": "BROAD MARKET INDICES",
+      "key": "FIXED INCOME INDICES",
       "tradeDate": "2026-12-02",
       "last": 3514.66,
       "variation": -1.13,
@@ -591,7 +589,7 @@
     },
     {
       "index": "NIFTY 4-8 YR G-SEC INDEX",
-      "key": "BROAD MARKET INDICES",
+      "key": "FIXED INCOME INDICES",
       "tradeDate": "2026-12-02",
       "last": 3317.9,
       "variation": -3.78,
@@ -659,7 +657,7 @@
     },
     {
       "index": "NIFTY 8-13 YR G-SEC",
-      "key": "BROAD MARKET INDICES",
+      "key": "FIXED INCOME INDICES",
       "tradeDate": "2026-12-02",
       "last": 3021.72,
       "variation": -4.44,
@@ -673,23 +671,6 @@
       "pe": null,
       "pb": null,
       "dy": null
-    },
-    {
-      "index": "NIFTY AI CATALYSTS",
-      "key": "BROAD MARKET INDICES",
-      "tradeDate": "2026-12-02",
-      "last": 1038.94,
-      "variation": -6.3,
-      "percentChange": -0.6,
-      "open": null,
-      "high": null,
-      "low": null,
-      "previousClose": 1045.24,
-      "yearHigh": null,
-      "yearLow": null,
-      "pe": 24.89,
-      "pb": 4.27,
-      "dy": 0.98
     },
     {
       "index": "NIFTY ALPHA 50",
@@ -760,21 +741,72 @@
       "dy": 2.08
     },
     {
-      "index": "NIFTY CAPITAL GOODS",
-      "key": "BROAD MARKET INDICES",
+      "index": "NIFTY BHARAT BOND INDEX - APRIL 2030",
+      "key": "FIXED INCOME INDICES",
       "tradeDate": "2026-12-02",
-      "last": 16053.25,
-      "variation": -59.07,
-      "percentChange": -0.37,
-      "open": null,
-      "high": null,
-      "low": null,
-      "previousClose": 16112.32,
+      "last": 1609.21,
+      "variation": 0.45,
+      "percentChange": 0.03,
+      "open": 1609.08,
+      "high": 1609.82,
+      "low": 1609.08,
+      "previousClose": 1608.76,
       "yearHigh": null,
       "yearLow": null,
-      "pe": 41.64,
-      "pb": 8.75,
-      "dy": 0.61
+      "pe": null,
+      "pb": null,
+      "dy": null
+    },
+    {
+      "index": "NIFTY BHARAT BOND INDEX - APRIL 2031",
+      "key": "FIXED INCOME INDICES",
+      "tradeDate": "2026-12-02",
+      "last": 1457.92,
+      "variation": -0.57,
+      "percentChange": -0.04,
+      "open": 1458.76,
+      "high": 1458.79,
+      "low": 1457.92,
+      "previousClose": 1458.49,
+      "yearHigh": null,
+      "yearLow": null,
+      "pe": null,
+      "pb": null,
+      "dy": null
+    },
+    {
+      "index": "NIFTY BHARAT BOND INDEX - APRIL 2032",
+      "key": "FIXED INCOME INDICES",
+      "tradeDate": "2026-12-02",
+      "last": 1319.43,
+      "variation": -1.03,
+      "percentChange": -0.08,
+      "open": 1320.72,
+      "high": 1320.74,
+      "low": 1319.43,
+      "previousClose": 1320.46,
+      "yearHigh": null,
+      "yearLow": null,
+      "pe": null,
+      "pb": null,
+      "dy": null
+    },
+    {
+      "index": "NIFTY BHARAT BOND INDEX - APRIL 2033",
+      "key": "FIXED INCOME INDICES",
+      "tradeDate": "2026-12-02",
+      "last": 1276.76,
+      "variation": -1.6,
+      "percentChange": -0.13,
+      "open": 1278.61,
+      "high": 1278.62,
+      "low": 1276.76,
+      "previousClose": 1278.36,
+      "yearHigh": null,
+      "yearLow": null,
+      "pe": null,
+      "pb": null,
+      "dy": null
     },
     {
       "index": "NIFTY CAPITAL MARKETS",
@@ -828,23 +860,6 @@
       "dy": 0.52
     },
     {
-      "index": "NIFTY COMMERCIAL & TRANSPORT SERVICES",
-      "key": "BROAD MARKET INDICES",
-      "tradeDate": "2026-12-02",
-      "last": 13773.97,
-      "variation": -93.38,
-      "percentChange": -0.67,
-      "open": null,
-      "high": null,
-      "low": null,
-      "previousClose": 13867.35,
-      "yearHigh": null,
-      "yearLow": null,
-      "pe": 36.53,
-      "pb": 4.94,
-      "dy": 0.68
-    },
-    {
       "index": "NIFTY COMMODITIES",
       "key": "THEMATIC INDICES",
       "tradeDate": "2026-12-02",
@@ -863,7 +878,7 @@
     },
     {
       "index": "NIFTY COMPOSITE G-SEC INDEX",
-      "key": "BROAD MARKET INDICES",
+      "key": "FIXED INCOME INDICES",
       "tradeDate": "2026-12-02",
       "last": 3113.45,
       "variation": -3.89,
@@ -896,23 +911,6 @@
       "dy": 1.31
     },
     {
-      "index": "NIFTY CONSTRUCTION",
-      "key": "BROAD MARKET INDICES",
-      "tradeDate": "2026-12-02",
-      "last": 11195.45,
-      "variation": -96.96,
-      "percentChange": -0.86,
-      "open": null,
-      "high": null,
-      "low": null,
-      "previousClose": 11292.41,
-      "yearHigh": null,
-      "yearLow": null,
-      "pe": 17.74,
-      "pb": 2.3,
-      "dy": 0.99
-    },
-    {
       "index": "NIFTY CONSUMER DURABLES",
       "key": "SECTORAL INDICES",
       "tradeDate": "2026-12-02",
@@ -928,23 +926,6 @@
       "pe": 58.48,
       "pb": 9.84,
       "dy": 0.45
-    },
-    {
-      "index": "NIFTY CONSUMER SERVICES",
-      "key": "BROAD MARKET INDICES",
-      "tradeDate": "2026-12-02",
-      "last": 3847.36,
-      "variation": -1.72,
-      "percentChange": -0.04,
-      "open": null,
-      "high": null,
-      "low": null,
-      "previousClose": 3849.08,
-      "yearHigh": null,
-      "yearLow": null,
-      "pe": 112.98,
-      "pb": 7.82,
-      "dy": 0.17
     },
     {
       "index": "NIFTY CORE HOUSING",
@@ -1100,40 +1081,6 @@
       "dy": 1.01
     },
     {
-      "index": "NIFTY HIGH DIVIDEND YIELD 15",
-      "key": "BROAD MARKET INDICES",
-      "tradeDate": "2026-12-02",
-      "last": 22443.06,
-      "variation": -358.79,
-      "percentChange": -1.57,
-      "open": null,
-      "high": null,
-      "low": null,
-      "previousClose": 22801.85,
-      "yearHigh": null,
-      "yearLow": null,
-      "pe": 7.78,
-      "pb": 1.48,
-      "dy": 5.07
-    },
-    {
-      "index": "NIFTY HOSPITALS",
-      "key": "BROAD MARKET INDICES",
-      "tradeDate": "2026-12-02",
-      "last": 4400.53,
-      "variation": -13.9,
-      "percentChange": -0.31,
-      "open": null,
-      "high": null,
-      "low": null,
-      "previousClose": 4414.43,
-      "yearHigh": null,
-      "yearLow": null,
-      "pe": 66.95,
-      "pb": 9.22,
-      "dy": 0.16
-    },
-    {
       "index": "NIFTY HOUSING",
       "key": "THEMATIC INDICES",
       "tradeDate": "2026-12-02",
@@ -1149,23 +1096,6 @@
       "pe": 19.97,
       "pb": 2.73,
       "dy": 1.03
-    },
-    {
-      "index": "NIFTY HOUSING FINANCE",
-      "key": "BROAD MARKET INDICES",
-      "tradeDate": "2026-12-02",
-      "last": 689.93,
-      "variation": -10.16,
-      "percentChange": -1.45,
-      "open": null,
-      "high": null,
-      "low": null,
-      "previousClose": 700.09,
-      "yearHigh": null,
-      "yearLow": null,
-      "pe": 28.81,
-      "pb": 1.39,
-      "dy": 0.91
     },
     {
       "index": "NIFTY INDIA CONSUMPTION",
@@ -1268,23 +1198,6 @@
       "pe": 58.88,
       "pb": 11.28,
       "dy": 0.47
-    },
-    {
-      "index": "NIFTY INDIA DEFENCE EQUAL WEIGHT",
-      "key": "BROAD MARKET INDICES",
-      "tradeDate": "2026-12-02",
-      "last": 9066.43,
-      "variation": 18.1,
-      "percentChange": 0.2,
-      "open": null,
-      "high": null,
-      "low": null,
-      "previousClose": 9048.33,
-      "yearHigh": null,
-      "yearLow": null,
-      "pe": 82.54,
-      "pb": 11.06,
-      "dy": 0.29
     },
     {
       "index": "NIFTY INDIA DIGITAL",
@@ -1455,23 +1368,6 @@
       "pe": 21.82,
       "pb": 2.81,
       "dy": 1.19
-    },
-    {
-      "index": "NIFTY INSURANCE",
-      "key": "BROAD MARKET INDICES",
-      "tradeDate": "2026-12-02",
-      "last": 1864.88,
-      "variation": -28.05,
-      "percentChange": -1.48,
-      "open": null,
-      "high": null,
-      "low": null,
-      "previousClose": 1892.93,
-      "yearHigh": null,
-      "yearLow": null,
-      "pe": 25.74,
-      "pb": 7.91,
-      "dy": 0.81
     },
     {
       "index": "NIFTY IPO",
@@ -1814,40 +1710,6 @@
       "dy": 0.92
     },
     {
-      "index": "NIFTY NBFC",
-      "key": "BROAD MARKET INDICES",
-      "tradeDate": "2026-12-02",
-      "last": 53622.27,
-      "variation": -540.18,
-      "percentChange": -1,
-      "open": null,
-      "high": null,
-      "low": null,
-      "previousClose": 54162.45,
-      "yearHigh": null,
-      "yearLow": null,
-      "pe": 18.83,
-      "pb": 3.22,
-      "dy": 0.74
-    },
-    {
-      "index": "NIFTY NEXT 100",
-      "key": "BROAD MARKET INDICES",
-      "tradeDate": "2026-12-02",
-      "last": 6045.89,
-      "variation": -48.58,
-      "percentChange": -0.8,
-      "open": null,
-      "high": null,
-      "low": null,
-      "previousClose": 6094.47,
-      "yearHigh": null,
-      "yearLow": null,
-      "pe": 22.92,
-      "pb": 3.72,
-      "dy": 1.12
-    },
-    {
       "index": "NIFTY NON-CYCLICAL CONSUMER",
       "key": "THEMATIC INDICES",
       "tradeDate": "2026-12-02",
@@ -1880,23 +1742,6 @@
       "pe": 9.84,
       "pb": 1.39,
       "dy": 2.96
-    },
-    {
-      "index": "NIFTY POWER",
-      "key": "BROAD MARKET INDICES",
-      "tradeDate": "2026-12-02",
-      "last": 8131.25,
-      "variation": -78.93,
-      "percentChange": -0.96,
-      "open": null,
-      "high": null,
-      "low": null,
-      "previousClose": 8210.18,
-      "yearHigh": null,
-      "yearLow": null,
-      "pe": 17.4,
-      "pb": 2.28,
-      "dy": 1.61
     },
     {
       "index": "NIFTY PRIVATE BANK",
@@ -1967,23 +1812,6 @@
       "dy": 7.05
     },
     {
-      "index": "NIFTY REITS & INVITS 90:10",
-      "key": "BROAD MARKET INDICES",
-      "tradeDate": "2026-12-02",
-      "last": 1373.9,
-      "variation": 2.4,
-      "percentChange": 0.18,
-      "open": null,
-      "high": null,
-      "low": null,
-      "previousClose": 1371.5,
-      "yearHigh": null,
-      "yearLow": null,
-      "pe": 70.93,
-      "pb": 2.3,
-      "dy": 6.3
-    },
-    {
       "index": "NIFTY REITS & REALTY",
       "key": "SECTORAL INDICES",
       "tradeDate": "2026-12-02",
@@ -1999,23 +1827,6 @@
       "pe": 54.94,
       "pb": 2.9,
       "dy": 3.55
-    },
-    {
-      "index": "NIFTY RETAIL",
-      "key": "BROAD MARKET INDICES",
-      "tradeDate": "2026-12-02",
-      "last": 3231.13,
-      "variation": 3.35,
-      "percentChange": 0.1,
-      "open": null,
-      "high": null,
-      "low": null,
-      "previousClose": 3227.78,
-      "yearHigh": null,
-      "yearLow": null,
-      "pe": 190.63,
-      "pb": 8.28,
-      "dy": 0.13
     },
     {
       "index": "NIFTY RURAL",
@@ -2067,23 +1878,6 @@
       "pe": 26.06,
       "pb": 4.6,
       "dy": 2.08
-    },
-    {
-      "index": "NIFTY SMALL FINANCE BANKS & MICROFINANCE INSTITUTIONS",
-      "key": "BROAD MARKET INDICES",
-      "tradeDate": "2026-12-02",
-      "last": 1135.84,
-      "variation": -9.15,
-      "percentChange": -0.8,
-      "open": null,
-      "high": null,
-      "low": null,
-      "previousClose": 1144.99,
-      "yearHigh": null,
-      "yearLow": null,
-      "pe": 13.16,
-      "pb": 1.3,
-      "dy": 0.12
     },
     {
       "index": "NIFTY SMALLCAP 100",
@@ -2186,40 +1980,6 @@
       "pe": 21.57,
       "pb": 2.75,
       "dy": 0.06
-    },
-    {
-      "index": "NIFTY SUGAR & ETHANOL",
-      "key": "BROAD MARKET INDICES",
-      "tradeDate": "2026-12-02",
-      "last": 2430.63,
-      "variation": -27.48,
-      "percentChange": -1.12,
-      "open": null,
-      "high": null,
-      "low": null,
-      "previousClose": 2458.11,
-      "yearHigh": null,
-      "yearLow": null,
-      "pe": 20.17,
-      "pb": 1.85,
-      "dy": 0.58
-    },
-    {
-      "index": "NIFTY TELECOMMUNICATIONS",
-      "key": "BROAD MARKET INDICES",
-      "tradeDate": "2026-12-02",
-      "last": 3590.95,
-      "variation": -38.93,
-      "percentChange": -1.07,
-      "open": null,
-      "high": null,
-      "low": null,
-      "previousClose": 3629.88,
-      "yearHigh": null,
-      "yearLow": null,
-      "pe": 13.54,
-      "pb": 7.59,
-      "dy": 1.31
     },
     {
       "index": "NIFTY TOP 10 EQUAL WEIGHT",
@@ -2477,23 +2237,6 @@
       "dy": 2.1
     },
     {
-      "index": "NIFTY1000 EQUAL WEIGHT",
-      "key": "BROAD MARKET INDICES",
-      "tradeDate": "2026-12-02",
-      "last": 8157.82,
-      "variation": -44.66,
-      "percentChange": -0.54,
-      "open": null,
-      "high": null,
-      "low": null,
-      "previousClose": 8202.48,
-      "yearHigh": null,
-      "yearLow": null,
-      "pe": 23.91,
-      "pb": 2.84,
-      "dy": 0.79
-    },
-    {
       "index": "NIFTY200 ALPHA 30",
       "key": "STRATEGY INDICES",
       "tradeDate": "2026-12-02",
@@ -2698,23 +2441,6 @@
       "dy": 2.05
     },
     {
-      "index": "NIFTY500 AHIMSA",
-      "key": "BROAD MARKET INDICES",
-      "tradeDate": "2026-12-02",
-      "last": 3699.84,
-      "variation": -38.92,
-      "percentChange": -1.04,
-      "open": null,
-      "high": null,
-      "low": null,
-      "previousClose": 3738.76,
-      "yearHigh": null,
-      "yearLow": null,
-      "pe": 22.34,
-      "pb": 3.77,
-      "dy": 1.54
-    },
-    {
       "index": "NIFTY500 EQUAL WEIGHT",
       "key": "STRATEGY INDICES",
       "tradeDate": "2026-12-02",
@@ -2747,23 +2473,6 @@
       "pe": 32.42,
       "pb": 6.73,
       "dy": 1.53
-    },
-    {
-      "index": "NIFTY500 GROWTH 50",
-      "key": "BROAD MARKET INDICES",
-      "tradeDate": "2026-12-02",
-      "last": 34563.27,
-      "variation": -166.98,
-      "percentChange": -0.48,
-      "open": null,
-      "high": null,
-      "low": null,
-      "previousClose": 34730.25,
-      "yearHigh": null,
-      "yearLow": null,
-      "pe": 41.13,
-      "pb": 7.94,
-      "dy": 0.24
     },
     {
       "index": "NIFTY500 HEALTHCARE",
