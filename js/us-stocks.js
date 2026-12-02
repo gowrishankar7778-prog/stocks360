@@ -842,7 +842,7 @@
             <div class="company-tabs-track" role="tablist" aria-label="US Company Analysis Sections">
               <button type="button" role="tab" class="company-tab-btn active" id="us-tab-overview" aria-selected="true" aria-controls="us-panel-overview" tabindex="0">Overview</button>
               <button type="button" role="tab" class="company-tab-btn" id="us-tab-financials" aria-selected="false" aria-controls="us-panel-financials" tabindex="-1">Financials</button>
-              <button type="button" role="tab" class="company-tab-btn" id="us-tab-technicals" aria-selected="false" aria-controls="us-panel-technicals" tabindex="-1">Technicals &amp; RSI</button>
+              <button type="button" role="tab" class="company-tab-btn" id="us-tab-technicals" aria-selected="false" aria-controls="us-panel-technicals" tabindex="-1">Technicals</button>
               <button type="button" role="tab" class="company-tab-btn" id="us-tab-news" aria-selected="false" aria-controls="us-panel-news" tabindex="-1">Latest News</button>
             </div>
           </div>
