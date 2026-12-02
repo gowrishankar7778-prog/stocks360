@@ -302,6 +302,31 @@
     scheduleSnapshotSegmentRefresh(segId);
   }
 
+  function formatEodDateDdMmYyyy() {
+    try {
+      const pulse = typeof window !== "undefined" ? window.STOCKS_MARKET_PULSE : null;
+      if (pulse && pulse.updatedAt) {
+        const dt = new Date(pulse.updatedAt);
+        if (!isNaN(dt.getTime())) {
+          return new Intl.DateTimeFormat("en-GB", {
+            timeZone: "Asia/Kolkata",
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric"
+          }).format(dt).replace(/\//g, "-");
+        }
+      }
+      return new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Kolkata",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric"
+      }).format(new Date()).replace(/\//g, "-");
+    } catch (_) {
+      return "";
+    }
+  }
+
   function updateSnapshotHeaderClock(customTs, sessionLabel) {
     const headingEl = document.getElementById("page-heading");
     const hintEl = document.getElementById("snapshot-session-hint");
@@ -311,18 +336,22 @@
     if (isIndianMarketHours() && liveSlot) {
       const ts = customTs || liveSlot;
       const timeStr = new Date(ts).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
-      if (headingEl) headingEl.textContent = `Market Snapshot at ${timeStr} IST`;
+      if (headingEl) headingEl.textContent = `Market Snapshot as of ${timeStr} IST`;
       if (hintEl) hintEl.textContent = `15-Minute Delayed Quotes • Updated ${timeStr} IST`;
       if (metaEl) metaEl.textContent = `${activeExchange} • Updated ${timeStr} IST (15-min delayed)`;
       if (typeof document !== "undefined") {
-        document.title = `Market Snapshot at ${timeStr} IST (${activeExchange}) - Stocks 360`;
+        document.title = `Market Snapshot as of ${timeStr} IST (${activeExchange}) - Stocks 360`;
       }
     } else {
-      if (headingEl) headingEl.textContent = "Closing Market Snapshot";
+      const eodDate = formatEodDateDdMmYyyy();
+      const closingHeading = eodDate
+        ? `Closing Market Snapshot as on ${eodDate}`
+        : "Closing Market Snapshot";
+      if (headingEl) headingEl.textContent = closingHeading;
       if (hintEl) hintEl.textContent = sessionLabel ? `Closing Session: ${sessionLabel}` : "Closing Session";
       if (metaEl && sessionLabel) metaEl.textContent = `${activeExchange} • ${sessionLabel}`;
       if (typeof document !== "undefined") {
-        document.title = "Closing Market Snapshot (NSE & BSE) - Stocks 360";
+        document.title = `${closingHeading} (NSE & BSE) - Stocks 360`;
       }
     }
   }
