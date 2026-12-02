@@ -703,6 +703,22 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
             atr14 = Number((trs.slice(-14).reduce((a, b) => a + b, 0) / 14).toFixed(2));
           }
         }
+
+        let pivotPoints = null;
+        if (ohlcClean.length >= 2) {
+          const bar = ohlcClean[ohlcClean.length - 2];
+          const p = (bar.h + bar.l + bar.c) / 3;
+          const rng = bar.h - bar.l;
+          pivotPoints = {
+            p: Number(p.toFixed(2)),
+            r1: Number((2 * p - bar.l).toFixed(2)),
+            r2: Number((p + rng).toFixed(2)),
+            r3: Number((bar.h + 2 * (p - bar.l)).toFixed(2)),
+            s1: Number((2 * p - bar.h).toFixed(2)),
+            s2: Number((p - rng).toFixed(2)),
+            s3: Number((bar.l - 2 * (bar.h - p)).toFixed(2))
+          };
+        }
         const validVols = rawVols.filter(v => typeof v === 'number' && Number.isFinite(v));
         const latestVol = validVols.length ? validVols[validVols.length - 1] : null;
         const avgVol10 = validVols.length >= 10 ? Math.round(validVols.slice(-10).reduce((a, b) => a + b, 0) / 10) : null;
@@ -760,6 +776,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
             bbUpper,
             bbLower,
             atr14,
+            pivotPoints,
             goldenCross: (sma50 != null && sma200 != null) ? sma50 > sma200 : null
           },
           news: Array.isArray(newsRes) ? newsRes.slice(0, 10).map(n => ({

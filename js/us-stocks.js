@@ -774,6 +774,47 @@
       `;
     }
 
+    const pv = t.pivotPoints || null;
+    let pivotHtml = "";
+    if (pv && typeof pv.p === "number") {
+      const pvLevels = [
+        { label: "Resistance 3 (R3)", val: pv.r3, col: "#dc2626" },
+        { label: "Resistance 2 (R2)", val: pv.r2, col: "#dc2626" },
+        { label: "Resistance 1 (R1)", val: pv.r1, col: "#dc2626" },
+        { label: "Pivot Point (P)", val: pv.p, col: "#2563eb" },
+        { label: "Support 1 (S1)", val: pv.s1, col: "#16a34a" },
+        { label: "Support 2 (S2)", val: pv.s2, col: "#16a34a" },
+        { label: "Support 3 (S3)", val: pv.s3, col: "#16a34a" }
+      ];
+      const pvRows = pvLevels.map((lv) => {
+        const diff = (cmp != null && lv.val > 0) ? (((cmp - lv.val) / lv.val) * 100) : null;
+        const diffStr = diff != null ? `${diff >= 0 ? "Above" : "Below"} (${fmtPct(diff)})` : "--";
+        return `
+          <tr style="border-bottom:1px solid #f1f5f9;">
+            <td style="padding:10px 14px; font-weight:700; color:${lv.col};">${esc(lv.label)}</td>
+            <td style="padding:10px 14px; text-align:right; font-weight:700;">${fmtUsd(lv.val)}</td>
+            <td style="padding:10px 14px; text-align:right; color:#475569; font-weight:600;">${esc(diffStr)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      pivotHtml = `
+        <h3 style="margin:20px 0 10px 0; font-size:1.05rem; color:#0f172a; font-weight:800;">Classic Pivot Points</h3>
+        <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Classic Pivot Points Table" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px;">
+          <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.88rem; min-width:420px;">
+            <thead>
+              <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.76rem; text-transform:uppercase;">
+                <th scope="col" style="padding:10px 14px; text-align:left;">Level</th>
+                <th scope="col" style="padding:10px 14px; text-align:right;">Price ($)</th>
+                <th scope="col" style="padding:10px 14px; text-align:right;">Price vs Level</th>
+              </tr>
+            </thead>
+            <tbody>${pvRows}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
     return `
       <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:16px;">
         <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px;">
@@ -816,6 +857,7 @@
           <tbody>${maRows}</tbody>
         </table>
       </div>
+      ${pivotHtml}
     `;
   }
 
