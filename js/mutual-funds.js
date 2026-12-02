@@ -230,6 +230,15 @@
     return Object.values(map);
   }
 
+  function setMfSearchSectionVisible(visible) {
+    const sec = document.getElementById("mf-search-section");
+    if (!sec) return;
+    sec.hidden = !visible;
+    if (visible && typeof sec.removeAttribute === "function") {
+      sec.removeAttribute("hidden");
+    }
+  }
+
   function renderQuickPills() {
     const topPillsContainer = document.getElementById("mf-top-quick-pills");
     if (!topPillsContainer) return;
@@ -270,6 +279,7 @@
     const displayAmcTitle = matchingSchemes[0].fundHouse;
     amcSection.hidden = false;
     if (overviewSection) overviewSection.hidden = true;
+    setMfSearchSectionVisible(false);
 
     try {
       history.pushState({ amc: fundHouseName }, "", `mutual-funds.html?amc=${encodeURIComponent(fundHouseName)}`);
@@ -392,6 +402,7 @@
     const overviewSection = document.getElementById("mf-scheme-overview-section");
     if (!overviewSection) return;
     overviewSection.hidden = false;
+    setMfSearchSectionVisible(false);
 
     const plans = Array.isArray(scheme.plans) && scheme.plans.length > 0
       ? scheme.plans
@@ -773,6 +784,7 @@
       const amcHeading = amcSection.querySelector("h2") || amcSection;
       scrollToElementHeading(amcHeading);
     } else {
+      setMfSearchSectionVisible(true);
       window.scrollTo({ top: 0, behavior: "smooth" });
       if (searchInput) {
         searchInput.value = "";
@@ -800,6 +812,7 @@
     activeAmc = null;
     currentSuggestions = [];
     activeSuggestionIndex = -1;
+    setMfSearchSectionVisible(true);
     if (listEl) {
       listEl.hidden = true;
       listEl.innerHTML = "";
