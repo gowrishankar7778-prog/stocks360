@@ -582,6 +582,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         }
 
         const rawTimestamps = (result && Array.isArray(result.timestamp)) ? result.timestamp : [];
+        const rawOpens = (result && result.indicators && result.indicators.quote && result.indicators.quote[0] && result.indicators.quote[0].open) || [];
         const rawCloses = (result && result.indicators && result.indicators.quote && result.indicators.quote[0] && result.indicators.quote[0].close) || [];
         const rawHighs = (result && result.indicators && result.indicators.quote && result.indicators.quote[0] && result.indicators.quote[0].high) || [];
         const rawLows = (result && result.indicators && result.indicators.quote && result.indicators.quote[0] && result.indicators.quote[0].low) || [];
@@ -732,6 +733,12 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
             s3: Number((bar.l - 2 * (bar.h - p)).toFixed(2))
           };
         }
+        const validOpens = rawOpens.filter(v => typeof v === 'number' && Number.isFinite(v));
+        const validHighs = rawHighs.filter(v => typeof v === 'number' && Number.isFinite(v));
+        const validLows = rawLows.filter(v => typeof v === 'number' && Number.isFinite(v));
+        const latestOpen = validOpens.length ? Number(validOpens[validOpens.length - 1].toFixed(2)) : null;
+        const latestHigh = validHighs.length ? Number(validHighs[validHighs.length - 1].toFixed(2)) : null;
+        const latestLow = validLows.length ? Number(validLows[validLows.length - 1].toFixed(2)) : null;
         const validVols = rawVols.filter(v => typeof v === 'number' && Number.isFinite(v));
         const latestVol = validVols.length ? validVols[validVols.length - 1] : null;
         const avgVol10 = validVols.length >= 10 ? Math.round(validVols.slice(-10).reduce((a, b) => a + b, 0) / 10) : null;
@@ -748,9 +755,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           ipo: (profile && profile.ipo) || '',
           quote: {
             cmp,
-            dayOpen: meta && typeof meta.regularMarketDayOpen === 'number' ? Number(meta.regularMarketDayOpen.toFixed(2)) : cmp,
-            dayHigh: meta && typeof meta.regularMarketDayHigh === 'number' ? Number(meta.regularMarketDayHigh.toFixed(2)) : cmp,
-            dayLow: meta && typeof meta.regularMarketDayLow === 'number' ? Number(meta.regularMarketDayLow.toFixed(2)) : cmp,
+            dayOpen: (meta && typeof meta.regularMarketDayOpen === 'number') ? Number(meta.regularMarketDayOpen.toFixed(2)) : (latestOpen != null ? latestOpen : cmp),
+            dayHigh: (meta && typeof meta.regularMarketDayHigh === 'number') ? Number(meta.regularMarketDayHigh.toFixed(2)) : (latestHigh != null ? latestHigh : cmp),
+            dayLow: (meta && typeof meta.regularMarketDayLow === 'number') ? Number(meta.regularMarketDayLow.toFixed(2)) : (latestLow != null ? latestLow : cmp),
             prevClose,
             high52: (meta && typeof meta.fiftyTwoWeekHigh === 'number') ? Number(meta.fiftyTwoWeekHigh.toFixed(2)) : (m['52WeekHigh'] || null),
             low52: (meta && typeof meta.fiftyTwoWeekLow === 'number') ? Number(meta.fiftyTwoWeekLow.toFixed(2)) : (m['52WeekLow'] || null),
@@ -854,9 +861,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           }
         }
         if (!cik) {
-          return new Response(JSON.stringify({ error: 'CIK not found for symbol', symbol: rawSym }), {
-            status: 404,
-            headers: { ...headers, 'Content-Type': 'application/json' }
+          return new Response(JSON.stringify({ symbol: rawSym, cik: '', currency: 'USD', standard: 'N/A', annual: {}, quarterly: {}, timestamp: Date.now() }), {
+            status: 200,
+            headers: { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=86400' }
           });
         }
 
@@ -867,6 +874,14 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
             'Accept': 'application/json'
           }
         });
+        if (factsRes.status === 404) {
+          const emptyRes = new Response(JSON.stringify({ symbol: rawSym, cik: cik10, currency: 'USD', standard: 'N/A', annual: {}, quarterly: {}, timestamp: Date.now() }), {
+            status: 200,
+            headers: { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=86400' }
+          });
+          ctx.waitUntil(cache.put(cacheKey, emptyRes.clone()));
+          return emptyRes;
+        }
         if (!factsRes.ok) {
           return new Response(JSON.stringify({ error: 'SEC XBRL facts unavailable' }), {
             status: 502,
