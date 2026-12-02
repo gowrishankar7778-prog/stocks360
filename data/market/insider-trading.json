@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-02T12:48:23.427Z",
+  "updatedAt": "2026-12-02T13:48:05.584Z",
   "source": "Official NSE SEBI PIT V2.0 Insider Trading Disclosures (XBRL)",
   "latestTradeDate": "02-DEC-2026",
   "availableDates": [
@@ -932,8 +932,22 @@
     "22-FEB-2016",
     "22-DEC-2015"
   ],
-  "totalDeals": 3556,
+  "totalDeals": 3563,
   "deals": [
+    {
+      "date": "02-DEC-2026",
+      "symbol": "STEELXIND",
+      "companyName": "Steel Exchange India Limited",
+      "clientName": "VIZAG PROFILES PRIVATE LIMITED",
+      "category": "Promoter Group",
+      "mode": "Market Purchase",
+      "dealType": "Promoter Group • Market Purchase",
+      "side": "BUY",
+      "quantity": 28046219,
+      "price": 9.55,
+      "valueCr": 26.78,
+      "postPct": 20.13
+    },
     {
       "date": "02-DEC-2026",
       "symbol": "IDEAFORGE",
@@ -1090,6 +1104,20 @@
     },
     {
       "date": "02-DEC-2026",
+      "symbol": "ANANTRAJ",
+      "companyName": "ANANT RAJ LIMITED",
+      "clientName": "Shri Ashok Sarin Anant Raj LLP",
+      "category": "Promoter Group",
+      "mode": "Market Purchase",
+      "dealType": "Promoter Group • Market Purchase",
+      "side": "BUY",
+      "quantity": 20000,
+      "price": 455.07,
+      "valueCr": 0.91,
+      "postPct": 0.46
+    },
+    {
+      "date": "02-DEC-2026",
       "symbol": "LIBERTSHOE",
       "companyName": "LIBERTY SHOES LIMITED",
       "clientName": "Aaryan Bansal",
@@ -1160,6 +1188,20 @@
     },
     {
       "date": "02-DEC-2026",
+      "symbol": "USHAMART",
+      "companyName": "USHA MARTIN LIMITED",
+      "clientName": "UMIL SHARE & STOCK BROKING SERVICES LTD",
+      "category": "Promoter Group",
+      "mode": "Market Purchase",
+      "dealType": "Promoter Group • Market Purchase",
+      "side": "BUY",
+      "quantity": 9000,
+      "price": 459.19,
+      "valueCr": 0.41,
+      "postPct": 13.29
+    },
+    {
+      "date": "02-DEC-2026",
       "symbol": "DMART",
       "companyName": "AVENUE SUPERMARTS LIMITED",
       "clientName": "Jaideep Suresh Soman",
@@ -1171,6 +1213,20 @@
       "price": 3610,
       "valueCr": 0.36,
       "postPct": 0.02
+    },
+    {
+      "date": "02-DEC-2026",
+      "symbol": "JARO",
+      "companyName": "JARO INSTITUTE OF TECHNOLOGY MANAGEMENT AND RESEARCH LIMITED",
+      "clientName": "Jaro Education Welfare Trust",
+      "category": "Trust",
+      "mode": "Market Purchase",
+      "dealType": "Trust • Market Purchase",
+      "side": "BUY",
+      "quantity": 9012,
+      "price": 389.98,
+      "valueCr": 0.35,
+      "postPct": 1.86
     },
     {
       "date": "02-DEC-2026",
@@ -1328,6 +1384,20 @@
     },
     {
       "date": "02-DEC-2026",
+      "symbol": "GRAVITA",
+      "companyName": "GRAVITA INDIA LIMITED",
+      "clientName": "Ravinder Singh",
+      "category": "Designated Person",
+      "mode": "Market Sale",
+      "dealType": "Designated Person • Market Sale",
+      "side": "SELL",
+      "quantity": 100,
+      "price": 1510,
+      "valueCr": 0.02,
+      "postPct": 0.03
+    },
+    {
+      "date": "02-DEC-2026",
       "symbol": "GOYALALUM",
       "companyName": "GOYAL ALUMINIUMS LIMITED",
       "clientName": "Kanchan Goyal",
@@ -1339,6 +1409,34 @@
       "price": 9,
       "valueCr": 0,
       "postPct": 8.07
+    },
+    {
+      "date": "02-DEC-2026",
+      "symbol": "ARMANFIN",
+      "companyName": "ARMAN FINANCIAL SERVICES LIMITED",
+      "clientName": "RITABEN JAYENDRABHAI PATEL",
+      "category": "Promoter",
+      "mode": "Off Market",
+      "dealType": "Promoter • Off Market",
+      "side": "BUY",
+      "quantity": 29759,
+      "price": 0,
+      "valueCr": 0,
+      "postPct": 4.42
+    },
+    {
+      "date": "02-DEC-2026",
+      "symbol": "ARMANFIN",
+      "companyName": "ARMAN FINANCIAL SERVICES LIMITED",
+      "clientName": "RITABEN JAYENDRABHAI PATEL",
+      "category": "Promoter",
+      "mode": "Off Market",
+      "dealType": "Promoter • Off Market",
+      "side": "BUY",
+      "quantity": 398178,
+      "price": 0,
+      "valueCr": 0,
+      "postPct": 8.19
     },
     {
       "date": "01-DEC-2026",

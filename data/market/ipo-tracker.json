@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-02T12:49:15.626Z",
+  "updatedAt": "2026-12-02T13:49:15.144Z",
   "source": "Official NSE Mainboard & SME IPO Disclosures",
   "openIpos": [
     {
@@ -455,10 +455,56 @@
       "issueSizeCr": 1143.27,
       "sharesOffered": 24170599,
       "sharesBid": null,
-      "totalSubscriptionTimes": null,
-      "lotSize": null,
-      "minInvestment": null,
-      "research": null
+      "totalSubscriptionTimes": 0,
+      "lotSize": 31,
+      "minInvestment": 14663,
+      "research": {
+        "issueType": "Book Building",
+        "issueStructure": "Initial Public offer comprising of Fresh issue aggregating up to Rs. 6,000 million and Offer for Sale of up to 1,08,37,266 Equity Shares",
+        "faceValue": "Re. 1 per Equity Share",
+        "tickSize": "Re. 1",
+        "bidLotText": "31 Equity Shares and in multiples thereof",
+        "lotSize": 31,
+        "minInvestment": 14663,
+        "discount": "",
+        "maxRetailAmount": "Rs. 2,00,000",
+        "maxEmployeeAmount": "",
+        "maxShareholderAmount": "",
+        "marketTimings": "10.00 a.m. to 5.00 p.m.",
+        "upiCutoff": "08-Dec-2026 (upto 5:00 PM) The new cut-off time for UPI mandate acceptance is 05:00 PM on last day of IPO bidding",
+        "leadManagers": "ICICI Securities Limited, Axis Capital Limited, Citigroup Global Markets India Private Limited and IIFL Capital Services Limited",
+        "sponsorBank": "ICICI Bank Limited and HDFC Bank Limited",
+        "registrarName": "KFin Technologies Limited",
+        "registrarAddress": "301, The Centrium, 3rd Floor, Lal Bahadur Shastri Road, Nav Pada, Kurla (west), Kurla, Mumbai 400 070 Maharashtra, India",
+        "registrarContact": "Williams R, +91 406716 2222, integris.ipo@kfintech.com",
+        "documents": [
+          {
+            "label": "Red Herring Prospectus (RHP)",
+            "url": "https://nsearchives.nseindia.com/content/ipo/RHP_INTEGRIS.zip"
+          },
+          {
+            "label": "Ratios / Basis of Issue Price",
+            "url": "https://nsearchives.nseindia.com/content/ipo/RATIOS_INTEGRIS.zip"
+          },
+          {
+            "label": "Pre-Anchor Parameters",
+            "url": "https://nsearchives.nseindia.com/content/ipo/PREANCHOR_PARAMETERS_INTEGRIS.zip"
+          },
+          {
+            "label": "Sample Application Forms",
+            "url": "https://nsearchives.nseindia.com/content/ipo/FORMS_INTEGRIS.zip"
+          }
+        ],
+        "subscription": [
+          {
+            "srNo": "",
+            "category": "Total",
+            "offeredShares": 0,
+            "bidShares": 0,
+            "times": 0
+          }
+        ]
+      }
     },
     {
       "symbol": "TMCINDIA",
@@ -474,10 +520,56 @@
       "issueSizeCr": 578.14,
       "sharesOffered": 9005266,
       "sharesBid": null,
-      "totalSubscriptionTimes": null,
-      "lotSize": null,
-      "minInvestment": null,
-      "research": null
+      "totalSubscriptionTimes": 0,
+      "lotSize": 23,
+      "minInvestment": 14766,
+      "research": {
+        "issueType": "Book Building",
+        "issueStructure": "Initial Public offer comprising of Fresh issue aggregating up to Rs. 5,500 million (Including Eligible Employee Reservation portion aggregating up to Rs. 20 million)",
+        "faceValue": "Rs. 10 per Equity Share",
+        "tickSize": "Re. 1",
+        "bidLotText": "23 Equity Shares and in multiples thereof",
+        "lotSize": 23,
+        "minInvestment": 14766,
+        "discount": "Rs. 61 per equity share to Eligible Employees",
+        "maxRetailAmount": "Rs. 2,00,000",
+        "maxEmployeeAmount": "",
+        "maxShareholderAmount": "",
+        "marketTimings": "10.00 a.m. to 5.00 p.m.",
+        "upiCutoff": "08-Dec-2026 (upto 5:00 PM) The new cut-off time for UPI mandate acceptance is 05:00 PM on last day of IPO bidding",
+        "leadManagers": "Anand Rathi Advisors Limited and Intensive Fiscal Services Private Limited",
+        "sponsorBank": "HDFC Bank Limited and ICICI Bank Limited",
+        "registrarName": "MUFG Intime India Private Limited",
+        "registrarAddress": "C 101, Embassy 247, LBS Marg, Vikhroli (West) Mumbai 400 083 Maharashtra, India",
+        "registrarContact": "Shanti Gopalkrishnan, +91 81081 14949, tmctransformers.ipo@in.mpms.mufg.com",
+        "documents": [
+          {
+            "label": "Red Herring Prospectus (RHP)",
+            "url": "https://nsearchives.nseindia.com/content/ipo/RHP_TMCINDIA.zip"
+          },
+          {
+            "label": "Ratios / Basis of Issue Price",
+            "url": "https://nsearchives.nseindia.com/content/ipo/RATIOS_TMCINDIA.zip"
+          },
+          {
+            "label": "Pre-Anchor Parameters",
+            "url": "https://nsearchives.nseindia.com/content/ipo/PREANCHOR_PARAMETERS_TMCINDIA.zip"
+          },
+          {
+            "label": "Sample Application Forms",
+            "url": "https://nsearchives.nseindia.com/content/ipo/FORMS_TMCINDIA.zip"
+          }
+        ],
+        "subscription": [
+          {
+            "srNo": "",
+            "category": "Total",
+            "offeredShares": 0,
+            "bidShares": 0,
+            "times": 0
+          }
+        ]
+      }
     },
     {
       "symbol": "TRAVELPLUS",
