@@ -698,7 +698,7 @@
 
   async function loadUsFinancialsTab(sym, container) {
     if (!container || container.getAttribute("data-loaded") === sym) return;
-    container.innerHTML = `<div style="padding:14px; color:#64748b;">Loading SEC EDGAR financial statements for ${esc(sym)}...</div>`;
+    container.innerHTML = `<div style="padding:14px; color:#64748b;">Loading financial statements for ${esc(sym)}...</div>`;
     try {
       const match = usTickers.find((t) => t.s === sym);
       const cikParam = match && match.c ? `&cik=${encodeURIComponent(match.c)}` : "";
@@ -734,9 +734,9 @@
       container.setAttribute("data-loaded", sym);
       container.innerHTML = (annualHtml || qtrHtml)
         ? `${annualHtml}${qtrHtml}`
-        : `<p style="color:#64748b; margin:0;">No SEC EDGAR XBRL financial statements are available for ${esc(sym)} (common for ETFs or foreign ADRs).</p>`;
+        : `<p style="color:#64748b; margin:0;">No financial statements are available for ${esc(sym)} (common for ETFs or foreign ADRs).</p>`;
     } catch (_) {
-      container.innerHTML = `<p style="color:#dc2626; margin:0;">Unable to load SEC EDGAR financials for ${esc(sym)} right now.</p>`;
+      container.innerHTML = `<p style="color:#dc2626; margin:0;">Unable to load financials for ${esc(sym)} right now.</p>`;
     }
   }
 
