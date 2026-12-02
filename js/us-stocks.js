@@ -795,20 +795,23 @@
     `;
   }
 
-  function buildFinancialStatementTable(title, seriesList, periodLabelFn) {
+  function buildFinancialStatementTable(title, seriesList, periodLabelFn, currencyCode) {
+    const activeSeries = seriesList.filter((s) => Array.isArray(s.items) && s.items.length > 0);
+    if (!activeSeries.length) return "";
     const colsMap = new Map();
-    seriesList.forEach((s) => {
-      (s.items || []).forEach((it) => {
+    activeSeries.forEach((s) => {
+      s.items.forEach((it) => {
         const key = periodLabelFn(it);
         if (key && !colsMap.has(key)) colsMap.set(key, it.end || "");
       });
     });
     const cols = Array.from(colsMap.keys());
     if (!cols.length) return "";
+    const ccy = currencyCode || "USD";
 
-    const rowsHtml = seriesList.map((s) => {
+    const rowsHtml = activeSeries.map((s) => {
       const byPeriod = new Map();
-      (s.items || []).forEach((it) => {
+      s.items.forEach((it) => {
         byPeriod.set(periodLabelFn(it), it.val);
       });
       const cells = cols.map((c) => {
@@ -831,7 +834,7 @@
           <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:520px;">
             <thead>
               <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
-                <th scope="col" style="padding:10px 12px; text-align:left;">Line Item (USD)</th>
+                <th scope="col" style="padding:10px 12px; text-align:left;">Line Item (${esc(ccy)})</th>
                 ${cols.map((c) => `<th scope="col" style="padding:10px 12px; text-align:right;">${esc(c)}</th>`).join("")}
               </tr>
             </thead>
@@ -853,34 +856,65 @@
       const fin = await res.json();
       const ann = fin.annual || {};
       const qtr = fin.quarterly || {};
+      const ccy = fin.currency || "USD";
+      const annLabel = (it) => (it.fy ? `FY${it.fy}` : (it.end || "").slice(0, 4));
+      const qtrLabel = (it) => (it.fy && it.fp ? `${it.fp} ${it.fy}` : (it.end || ""));
 
-      const annualHtml = buildFinancialStatementTable(
-        "Annual Financial Statements",
+      const incomeAnnualHtml = buildFinancialStatementTable(
+        "Annual Income Statement",
         [
           { label: "Revenue", items: ann.revenue },
+          { label: "Gross Profit", items: ann.grossProfit },
+          { label: "Operating Income", items: ann.operatingIncome },
           { label: "Net Income", items: ann.netIncome },
-          { label: "Diluted EPS", items: ann.eps, isEps: true },
-          { label: "Operating Cash Flow", items: ann.operatingCashFlow },
-          { label: "Total Assets", items: ann.assets },
-          { label: "Total Liabilities", items: ann.liabilities }
+          { label: "Diluted EPS", items: ann.eps, isEps: true }
         ],
-        (it) => (it.fy ? `FY${it.fy}` : (it.end || "").slice(0, 4))
+        annLabel,
+        ccy
       );
 
       const qtrHtml = buildFinancialStatementTable(
         "Quarterly Results",
         [
           { label: "Revenue", items: qtr.revenue },
+          { label: "Gross Profit", items: qtr.grossProfit },
+          { label: "Operating Income", items: qtr.operatingIncome },
           { label: "Net Income", items: qtr.netIncome },
           { label: "Diluted EPS", items: qtr.eps, isEps: true }
         ],
-        (it) => (it.fy && it.fp ? `${it.fp} ${it.fy}` : (it.end || ""))
+        qtrLabel,
+        ccy
       );
 
+      const balanceHtml = buildFinancialStatementTable(
+        "Annual Balance Sheet",
+        [
+          { label: "Cash & Equivalents", items: ann.cash },
+          { label: "Total Assets", items: ann.assets },
+          { label: "Total Liabilities", items: ann.liabilities },
+          { label: "Total Debt", items: ann.debt },
+          { label: "Stockholders' Equity", items: ann.equity }
+        ],
+        annLabel,
+        ccy
+      );
+
+      const cashFlowHtml = buildFinancialStatementTable(
+        "Annual Cash Flow Statement",
+        [
+          { label: "Operating Cash Flow", items: ann.operatingCashFlow },
+          { label: "Capital Expenditure", items: ann.capex },
+          { label: "Free Cash Flow", items: ann.freeCashFlow }
+        ],
+        annLabel,
+        ccy
+      );
+
+      const combined = `${incomeAnnualHtml}${qtrHtml}${balanceHtml}${cashFlowHtml}`;
       container.setAttribute("data-loaded", sym);
-      container.innerHTML = (annualHtml || qtrHtml)
-        ? `${annualHtml}${qtrHtml}`
-        : `<p style="color:#64748b; margin:0;">No financial statements are available for ${esc(sym)} (common for ETFs or foreign ADRs).</p>`;
+      container.innerHTML = combined
+        ? combined
+        : `<p style="color:#64748b; margin:0;">No financial statements are available for ${esc(sym)} (common for ETFs or non-reporting funds).</p>`;
     } catch (_) {
       container.innerHTML = `<p style="color:#dc2626; margin:0;">Unable to load financials for ${esc(sym)} right now.</p>`;
     }

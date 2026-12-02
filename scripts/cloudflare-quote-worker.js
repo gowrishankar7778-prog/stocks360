@@ -780,16 +780,37 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           });
         }
         const factsJson = await factsRes.json();
-        const usGaap = (factsJson && factsJson.facts && factsJson.facts['us-gaap']) || {};
+        const factsRoot = (factsJson && factsJson.facts) || {};
+        const usGaap = factsRoot['us-gaap'] || {};
+        const ifrs = factsRoot['ifrs-full'] || {};
+        const useIfrs = Object.keys(usGaap).length === 0 && Object.keys(ifrs).length > 0;
+        const taxonomy = useIfrs ? ifrs : usGaap;
+        const annForm = useIfrs ? '20-F' : '10-K';
+        const qtrForm = useIfrs ? '6-K' : '10-Q';
 
-        const pickSeries = (tags, unit, formType, limit) => {
+        let detectedCurrency = 'USD';
+        const pickSeries = (tags, preferUnit, formType, limit) => {
           const map = new Map();
           for (const tag of tags) {
-            const node = usGaap[tag] && usGaap[tag].units && usGaap[tag].units[unit];
-            if (!Array.isArray(node)) continue;
-            for (const item of node) {
+            const unitsObj = taxonomy[tag] && taxonomy[tag].units;
+            if (!unitsObj) continue;
+            let unitKey = unitsObj[preferUnit] ? preferUnit : null;
+            if (!unitKey) {
+              const keys = Object.keys(unitsObj);
+              unitKey = preferUnit === 'USD/shares'
+                ? keys.find(k => k.endsWith('/shares'))
+                : keys.find(k => k !== 'shares' && !k.includes('/'));
+            }
+            if (!unitKey || !Array.isArray(unitsObj[unitKey])) continue;
+            if (preferUnit === 'USD' && unitKey) detectedCurrency = unitKey;
+
+            for (const item of unitsObj[unitKey]) {
               if (item && item.form === formType && typeof item.val === 'number' && item.end) {
                 if (formType === '10-Q' && item.frame && !/Q\d$/.test(item.frame)) continue;
+                if (formType === '10-K' && item.start) {
+                  const days = (new Date(item.end) - new Date(item.start)) / 86400000;
+                  if (days < 300) continue; // Ensure full-year duration, not a single quarter inside 10-K
+                }
                 const key = item.end;
                 if (!map.has(key)) map.set(key, { end: item.end, val: item.val, fy: item.fy || '', fp: item.fp || '' });
               }
@@ -799,28 +820,52 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           return Array.from(map.values()).sort((a, b) => b.end.localeCompare(a.end)).slice(0, limit);
         };
 
-        const revTags = ['RevenueFromContractWithCustomerExcludingAssessedTax', 'Revenues', 'SalesRevenueNet'];
-        const niTags = ['NetIncomeLoss'];
-        const epsTags = ['EarningsPerShareDiluted', 'EarningsPerShareBasic'];
-        const ocfTags = ['NetCashProvidedByUsedInOperatingActivities'];
+        const revTags = ['RevenueFromContractWithCustomerExcludingAssessedTax', 'Revenues', 'SalesRevenueNet', 'Revenue'];
+        const gpTags = ['GrossProfit'];
+        const opIncTags = ['OperatingIncomeLoss', 'ProfitLossFromOperatingActivities'];
+        const niTags = ['NetIncomeLoss', 'ProfitLoss'];
+        const epsTags = ['EarningsPerShareDiluted', 'EarningsPerShareBasic', 'DilutedEarningsLossPerShare', 'BasicEarningsLossPerShare'];
+        const cashTags = ['CashAndCashEquivalentsAtCarryingValue', 'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents', 'CashAndCashEquivalents'];
         const assetsTags = ['Assets'];
         const liabTags = ['Liabilities'];
+        const debtTags = ['LongTermDebtNoncurrent', 'LongTermDebt', 'DebtCurrent', 'Borrowings'];
+        const eqTags = ['StockholdersEquity', 'Equity'];
+        const ocfTags = ['NetCashProvidedByUsedInOperatingActivities', 'CashFlowsFromUsedInOperatingActivities'];
+        const capexTags = ['PaymentsToAcquirePropertyPlantAndEquipment', 'PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities'];
+
+        const annOcf = pickSeries(ocfTags, 'USD', annForm, 5);
+        const annCapex = pickSeries(capexTags, 'USD', annForm, 5);
+        const capexByEnd = new Map(annCapex.map(it => [it.end, it.val]));
+        const annFcf = annOcf
+          .filter(it => capexByEnd.has(it.end))
+          .map(it => ({ end: it.end, val: it.val - Math.abs(capexByEnd.get(it.end)), fy: it.fy, fp: it.fp }));
 
         const out = {
           symbol: rawSym,
           cik: cik10,
+          currency: detectedCurrency,
+          standard: useIfrs ? 'IFRS (20-F)' : 'US-GAAP',
           annual: {
-            revenue: pickSeries(revTags, 'USD', '10-K', 5),
-            netIncome: pickSeries(niTags, 'USD', '10-K', 5),
-            eps: pickSeries(epsTags, 'USD/shares', '10-K', 5),
-            operatingCashFlow: pickSeries(ocfTags, 'USD', '10-K', 5),
-            assets: pickSeries(assetsTags, 'USD', '10-K', 5),
-            liabilities: pickSeries(liabTags, 'USD', '10-K', 5)
+            revenue: pickSeries(revTags, 'USD', annForm, 5),
+            grossProfit: pickSeries(gpTags, 'USD', annForm, 5),
+            operatingIncome: pickSeries(opIncTags, 'USD', annForm, 5),
+            netIncome: pickSeries(niTags, 'USD', annForm, 5),
+            eps: pickSeries(epsTags, 'USD/shares', annForm, 5),
+            cash: pickSeries(cashTags, 'USD', annForm, 5),
+            assets: pickSeries(assetsTags, 'USD', annForm, 5),
+            liabilities: pickSeries(liabTags, 'USD', annForm, 5),
+            debt: pickSeries(debtTags, 'USD', annForm, 5),
+            equity: pickSeries(eqTags, 'USD', annForm, 5),
+            operatingCashFlow: annOcf,
+            capex: annCapex,
+            freeCashFlow: annFcf
           },
           quarterly: {
-            revenue: pickSeries(revTags, 'USD', '10-Q', 6),
-            netIncome: pickSeries(niTags, 'USD', '10-Q', 6),
-            eps: pickSeries(epsTags, 'USD/shares', '10-Q', 6)
+            revenue: pickSeries(revTags, 'USD', qtrForm, 6),
+            grossProfit: pickSeries(gpTags, 'USD', qtrForm, 6),
+            operatingIncome: pickSeries(opIncTags, 'USD', qtrForm, 6),
+            netIncome: pickSeries(niTags, 'USD', qtrForm, 6),
+            eps: pickSeries(epsTags, 'USD/shares', qtrForm, 6)
           },
           timestamp: Date.now()
         };
