@@ -39,6 +39,11 @@ function buildTickerCandidates(rawSym, exchange, bseCode) {
     return candidates;
   }
 
+  if (exchange === 'US' || exchange === 'NASDAQ' || exchange === 'NYSE') {
+    pushUnique(rawSym.replace(/\./g, '-'));
+    return candidates;
+  }
+
   if (exchange === 'BSE') {
     if (/[A-Z]/.test(rawSym)) {
       pushUnique(`${rawSym}.BO`);
@@ -457,6 +462,350 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         return response;
       } catch (_) {
         return new Response(JSON.stringify({ error: 'Batch quote proxy error' }), {
+          status: 500,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+    }
+
+    // -------------------------------------------------------------
+    // US STOCKS: SEC EDGAR MASTER TICKER DIRECTORY (/api/us-tickers)
+    // -------------------------------------------------------------
+    if (url.pathname === '/api/us-tickers') {
+      const cacheKey = new Request(url.toString(), request);
+      const cache = caches.default;
+      const cached = await cache.match(cacheKey);
+      if (cached) return cached;
+
+      try {
+        const secRes = await fetch('https://www.sec.gov/files/company_tickers.json', {
+          headers: {
+            'User-Agent': 'Stocks360/1.0 (contact@stocks360.app)',
+            'Accept': 'application/json'
+          }
+        });
+        if (!secRes.ok) {
+          return new Response(JSON.stringify({ error: 'SEC ticker directory unavailable' }), {
+            status: 502,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+        const rawObj = await secRes.json();
+        const list = [];
+        for (const k of Object.keys(rawObj)) {
+          const item = rawObj[k];
+          if (item && item.ticker && item.title) {
+            list.push({
+              s: String(item.ticker).toUpperCase(),
+              n: String(item.title),
+              c: String(item.cik_str).padStart(10, '0')
+            });
+          }
+        }
+        const response = new Response(JSON.stringify({ count: list.length, tickers: list }), {
+          status: 200,
+          headers: {
+            ...headers,
+            'Content-Type': 'application/json',
+            'Cache-Control': 'public, max-age=86400'
+          }
+        });
+        ctx.waitUntil(cache.put(cacheKey, response.clone()));
+        return response;
+      } catch (err) {
+        return new Response(JSON.stringify({ error: 'US ticker fetch failed', details: err.message }), {
+          status: 500,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+    }
+
+    // -------------------------------------------------------------
+    // US STOCKS: FULL COMPANY PROFILE, METRICS, TECHNICALS & NEWS (/api/us-stock)
+    // -------------------------------------------------------------
+    if (url.pathname === '/api/us-stock') {
+      const rawSym = (url.searchParams.get('symbol') || '').trim().toUpperCase();
+      if (!rawSym) {
+        return new Response(JSON.stringify({ error: 'Missing symbol parameter' }), {
+          status: 400,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+
+      const cacheKey = new Request(url.toString(), request);
+      const cache = caches.default;
+      const cached = await cache.match(cacheKey);
+      if (cached) return cached;
+
+      const token = env.FINNHUB_API_KEY || '';
+      const yahooSym = rawSym.replace(/\./g, '-');
+      const toDt = new Date();
+      const fromDt = new Date(toDt.getTime() - 14 * 86400000);
+      const toStr = toDt.toISOString().slice(0, 10);
+      const fromStr = fromDt.toISOString().slice(0, 10);
+
+      try {
+        const yahooUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSym)}?interval=1d&range=1y`;
+        const reqs = [
+          fetch(yahooUrl, {
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+              'Accept': 'application/json'
+            }
+          }).then(r => r.ok ? r.json() : null).catch(() => null)
+        ];
+
+        if (token) {
+          reqs.push(
+            fetch(`https://finnhub.io/api/v1/stock/profile2?symbol=${encodeURIComponent(rawSym)}&token=${encodeURIComponent(token)}`).then(r => r.ok ? r.json() : null).catch(() => null),
+            fetch(`https://finnhub.io/api/v1/stock/metric?symbol=${encodeURIComponent(rawSym)}&metric=all&token=${encodeURIComponent(token)}`).then(r => r.ok ? r.json() : null).catch(() => null),
+            fetch(`https://finnhub.io/api/v1/company-news?symbol=${encodeURIComponent(rawSym)}&from=${fromStr}&to=${toStr}&token=${encodeURIComponent(token)}`).then(r => r.ok ? r.json() : null).catch(() => null)
+          );
+        }
+
+        const [yJson, profile, metricRes, newsRes] = await Promise.all(reqs);
+        const result = yJson && yJson.chart && Array.isArray(yJson.chart.result) ? yJson.chart.result[0] : null;
+        const meta = result && result.meta ? result.meta : null;
+
+        if (!meta && (!profile || !profile.name)) {
+          return new Response(JSON.stringify({ error: 'US symbol not found', symbol: rawSym }), {
+            status: 404,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+
+        const rawCloses = (result && result.indicators && result.indicators.quote && result.indicators.quote[0] && result.indicators.quote[0].close) || [];
+        const rawVols = (result && result.indicators && result.indicators.quote && result.indicators.quote[0] && result.indicators.quote[0].volume) || [];
+        const closes = rawCloses.filter(v => typeof v === 'number' && Number.isFinite(v));
+        const cmp = meta && typeof meta.regularMarketPrice === 'number'
+          ? Number(meta.regularMarketPrice.toFixed(2))
+          : (closes.length ? Number(closes[closes.length - 1].toFixed(2)) : null);
+        const prevClose = meta
+          ? Number((meta.regularMarketPreviousClose || meta.previousClose || meta.chartPreviousClose || cmp || 0).toFixed(2))
+          : (closes.length >= 2 ? Number(closes[closes.length - 2].toFixed(2)) : cmp);
+        const dayChange = cmp != null && prevClose != null ? Number((cmp - prevClose).toFixed(2)) : 0;
+        const dayChangePct = prevClose > 0 ? Number(((dayChange / prevClose) * 100).toFixed(2)) : 0;
+
+        const sma = (arr, n) => arr.length >= n ? Number((arr.slice(-n).reduce((a, b) => a + b, 0) / n).toFixed(2)) : null;
+        const ema = (arr, n) => {
+          if (arr.length < n) return null;
+          const k = 2 / (n + 1);
+          let val = arr.slice(0, n).reduce((a, b) => a + b, 0) / n;
+          for (let i = n; i < arr.length; i++) val = arr[i] * k + val * (1 - k);
+          return Number(val.toFixed(2));
+        };
+        const calcRsi = (arr, n = 14) => {
+          if (arr.length <= n) return null;
+          let gains = 0, losses = 0;
+          for (let i = 1; i <= n; i++) {
+            const diff = arr[i] - arr[i - 1];
+            if (diff >= 0) gains += diff; else losses -= diff;
+          }
+          let avgG = gains / n, avgL = losses / n;
+          for (let i = n + 1; i < arr.length; i++) {
+            const diff = arr[i] - arr[i - 1];
+            avgG = (avgG * (n - 1) + (diff > 0 ? diff : 0)) / n;
+            avgL = (avgL * (n - 1) + (diff < 0 ? -diff : 0)) / n;
+          }
+          if (avgL === 0) return 100;
+          return Number((100 - 100 / (1 + avgG / avgL)).toFixed(2));
+        };
+        const ema12 = ema(closes, 12);
+        const ema26 = ema(closes, 26);
+        const sma20 = sma(closes, 20);
+        const sma50 = sma(closes, 50);
+        const sma200 = sma(closes, 200);
+        const ema20 = ema(closes, 20);
+        const ema50 = ema(closes, 50);
+        const ema200 = ema(closes, 200);
+        const rsi14 = calcRsi(closes, 14);
+        const validVols = rawVols.filter(v => typeof v === 'number' && Number.isFinite(v));
+        const latestVol = validVols.length ? validVols[validVols.length - 1] : null;
+        const avgVol10 = validVols.length >= 10 ? Math.round(validVols.slice(-10).reduce((a, b) => a + b, 0) / 10) : null;
+
+        const m = (metricRes && metricRes.metric) || {};
+        const payload = {
+          symbol: rawSym,
+          name: (profile && profile.name) || (meta && (meta.longName || meta.shortName)) || rawSym,
+          exchange: (profile && profile.exchange) || (meta && meta.fullExchangeName) || 'US',
+          currency: 'USD',
+          sector: (profile && profile.finnhubIndustry) || '',
+          website: (profile && profile.weburl) || '',
+          logo: (profile && profile.logo) || '',
+          ipo: (profile && profile.ipo) || '',
+          quote: {
+            cmp,
+            dayOpen: meta && typeof meta.regularMarketDayOpen === 'number' ? Number(meta.regularMarketDayOpen.toFixed(2)) : cmp,
+            dayHigh: meta && typeof meta.regularMarketDayHigh === 'number' ? Number(meta.regularMarketDayHigh.toFixed(2)) : cmp,
+            dayLow: meta && typeof meta.regularMarketDayLow === 'number' ? Number(meta.regularMarketDayLow.toFixed(2)) : cmp,
+            prevClose,
+            high52: (meta && typeof meta.fiftyTwoWeekHigh === 'number') ? Number(meta.fiftyTwoWeekHigh.toFixed(2)) : (m['52WeekHigh'] || null),
+            low52: (meta && typeof meta.fiftyTwoWeekLow === 'number') ? Number(meta.fiftyTwoWeekLow.toFixed(2)) : (m['52WeekLow'] || null),
+            dayChange,
+            dayChangePct,
+            volume: latestVol,
+            avgVol10,
+            marketTime: meta ? meta.regularMarketTime || null : null
+          },
+          fundamentals: {
+            marketCapM: (profile && profile.marketCapitalization) || m.marketCapitalization || null,
+            peTTM: m.peTTM || m.peNormalizedAnnual || null,
+            forwardPE: m.forwardPE || null,
+            pbAnnual: m.pbAnnual || m.pbQuarterly || null,
+            roeTTM: m.roeTTM || null,
+            roaTTM: m.roaTTM || null,
+            debtToEquity: m['totalDebt/totalEquityAnnual'] || m['totalDebt/totalEquityQuarterly'] || null,
+            dividendYieldPct: m.dividendYieldIndicatedAnnual || null,
+            epsTTM: m.epsTTM || null,
+            netMarginTTM: m.netProfitMarginTTM || null,
+            operatingMarginTTM: m.operatingMarginTTM || null
+          },
+          technicals: {
+            sma20, sma50, sma200,
+            ema20, ema50, ema200,
+            rsi14,
+            macdLine: (ema12 != null && ema26 != null) ? Number((ema12 - ema26).toFixed(2)) : null,
+            goldenCross: (sma50 != null && sma200 != null) ? sma50 > sma200 : null
+          },
+          news: Array.isArray(newsRes) ? newsRes.slice(0, 10).map(n => ({
+            headline: n.headline || '',
+            source: n.source || '',
+            url: n.url || '',
+            datetime: n.datetime || 0,
+            summary: n.summary || ''
+          })) : [],
+          timestamp: Date.now()
+        };
+
+        const response = new Response(JSON.stringify(payload), {
+          status: 200,
+          headers: {
+            ...headers,
+            'Content-Type': 'application/json',
+            'Cache-Control': 'public, max-age=900'
+          }
+        });
+        ctx.waitUntil(cache.put(cacheKey, response.clone()));
+        return response;
+      } catch (err) {
+        return new Response(JSON.stringify({ error: 'US stock analysis error', details: err.message }), {
+          status: 500,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+    }
+
+    // -------------------------------------------------------------
+    // US STOCKS: SEC EDGAR 10-K / 10-Q FINANCIALS (/api/us-financials)
+    // -------------------------------------------------------------
+    if (url.pathname === '/api/us-financials') {
+      let cik = (url.searchParams.get('cik') || '').replace(/\D/g, '');
+      const rawSym = (url.searchParams.get('symbol') || '').trim().toUpperCase();
+      if (!cik && !rawSym) {
+        return new Response(JSON.stringify({ error: 'Missing cik or symbol' }), {
+          status: 400,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+
+      const cacheKey = new Request(url.toString(), request);
+      const cache = caches.default;
+      const cached = await cache.match(cacheKey);
+      if (cached) return cached;
+
+      try {
+        if (!cik && rawSym) {
+          const secTickersRes = await fetch('https://www.sec.gov/files/company_tickers.json', {
+            headers: { 'User-Agent': 'Stocks360/1.0 (contact@stocks360.app)' }
+          });
+          if (secTickersRes.ok) {
+            const obj = await secTickersRes.json();
+            for (const k of Object.keys(obj)) {
+              if (obj[k] && String(obj[k].ticker).toUpperCase() === rawSym) {
+                cik = String(obj[k].cik_str);
+                break;
+              }
+            }
+          }
+        }
+        if (!cik) {
+          return new Response(JSON.stringify({ error: 'CIK not found for symbol', symbol: rawSym }), {
+            status: 404,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+
+        const cik10 = cik.padStart(10, '0');
+        const factsRes = await fetch(`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik10}.json`, {
+          headers: {
+            'User-Agent': 'Stocks360/1.0 (contact@stocks360.app)',
+            'Accept': 'application/json'
+          }
+        });
+        if (!factsRes.ok) {
+          return new Response(JSON.stringify({ error: 'SEC XBRL facts unavailable' }), {
+            status: 502,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+        const factsJson = await factsRes.json();
+        const usGaap = (factsJson && factsJson.facts && factsJson.facts['us-gaap']) || {};
+
+        const pickSeries = (tags, unit, formType, limit) => {
+          const map = new Map();
+          for (const tag of tags) {
+            const node = usGaap[tag] && usGaap[tag].units && usGaap[tag].units[unit];
+            if (!Array.isArray(node)) continue;
+            for (const item of node) {
+              if (item && item.form === formType && typeof item.val === 'number' && item.end) {
+                if (formType === '10-Q' && item.frame && !/Q\d$/.test(item.frame)) continue;
+                const key = item.end;
+                if (!map.has(key)) map.set(key, { end: item.end, val: item.val, fy: item.fy || '', fp: item.fp || '' });
+              }
+            }
+            if (map.size >= limit) break;
+          }
+          return Array.from(map.values()).sort((a, b) => b.end.localeCompare(a.end)).slice(0, limit);
+        };
+
+        const revTags = ['RevenueFromContractWithCustomerExcludingAssessedTax', 'Revenues', 'SalesRevenueNet'];
+        const niTags = ['NetIncomeLoss'];
+        const epsTags = ['EarningsPerShareDiluted', 'EarningsPerShareBasic'];
+        const ocfTags = ['NetCashProvidedByUsedInOperatingActivities'];
+        const assetsTags = ['Assets'];
+        const liabTags = ['Liabilities'];
+
+        const out = {
+          symbol: rawSym,
+          cik: cik10,
+          annual: {
+            revenue: pickSeries(revTags, 'USD', '10-K', 5),
+            netIncome: pickSeries(niTags, 'USD', '10-K', 5),
+            eps: pickSeries(epsTags, 'USD/shares', '10-K', 5),
+            operatingCashFlow: pickSeries(ocfTags, 'USD', '10-K', 5),
+            assets: pickSeries(assetsTags, 'USD', '10-K', 5),
+            liabilities: pickSeries(liabTags, 'USD', '10-K', 5)
+          },
+          quarterly: {
+            revenue: pickSeries(revTags, 'USD', '10-Q', 6),
+            netIncome: pickSeries(niTags, 'USD', '10-Q', 6),
+            eps: pickSeries(epsTags, 'USD/shares', '10-Q', 6)
+          },
+          timestamp: Date.now()
+        };
+
+        const response = new Response(JSON.stringify(out), {
+          status: 200,
+          headers: {
+            ...headers,
+            'Content-Type': 'application/json',
+            'Cache-Control': 'public, max-age=86400'
+          }
+        });
+        ctx.waitUntil(cache.put(cacheKey, response.clone()));
+        return response;
+      } catch (err) {
+        return new Response(JSON.stringify({ error: 'SEC financials error', details: err.message }), {
           status: 500,
           headers: { ...headers, 'Content-Type': 'application/json' }
         });
