@@ -1251,44 +1251,101 @@
     }
   }
 
+  let originalTypedQuery = "";
+
+  function selectUsSuggestion(sym) {
+    if (!sym) return;
+    originalTypedQuery = "";
+    const inputEl = document.getElementById("us-stock-search");
+    if (inputEl) {
+      inputEl.value = "";
+      if (typeof inputEl.blur === "function") inputEl.blur();
+    }
+    closeSuggestions();
+    openUsCompanyPreview(sym);
+  }
+
   function init() {
     updateHeaderClock();
     loadBenchmarks();
     renderSnapshotLinks();
     loadUsTickers();
 
+    let hasInitialSym = false;
     try {
       const params = new URLSearchParams(window.location.search);
       const initialSym = params.get("symbol");
       if (initialSym && initialSym.trim()) {
+        hasInitialSym = true;
         openUsCompanyPreview(initialSym.trim());
       }
     } catch (_) {}
 
     const inputEl = document.getElementById("us-stock-search");
+    const listEl = document.getElementById("us-stock-suggestions");
     if (inputEl) {
+      if (!hasInitialSym && typeof inputEl.focus === "function") {
+        inputEl.focus();
+      }
+
       inputEl.addEventListener("input", function () {
+        originalTypedQuery = this.value;
+        const resEl = document.getElementById("us-company-result");
+        if (this.value && this.value.trim().length > 0 && resEl && !resEl.hidden) {
+          resEl.hidden = true;
+          const snapHeadSec = document.getElementById("us-snapshot-header-section");
+          const benchSec = document.getElementById("us-benchmarks-section");
+          const linksSec = document.getElementById("us-snapshot-links-section");
+          if (snapHeadSec) snapHeadSec.hidden = false;
+          if (benchSec) benchSec.hidden = false;
+          if (linksSec) linksSec.hidden = false;
+        }
         renderSuggestions(this.value);
       });
+
+      inputEl.addEventListener("focus", function () {
+        if (this.value && this.value.trim().length > 0) {
+          renderSuggestions(this.value);
+        }
+      });
+
       inputEl.addEventListener("keydown", function (e) {
-        const listEl = document.getElementById("us-stock-suggestions");
-        const items = listEl ? listEl.querySelectorAll(".stock-suggest-item") : [];
-        if (e.key === "ArrowDown" && items.length > 0) {
+        const isOpen = listEl && !listEl.hidden && currentMatches.length > 0;
+        if (e.key === "ArrowDown") {
           e.preventDefault();
-          activeSuggestIdx = (activeSuggestIdx + 1) % items.length;
+          if (!isOpen) {
+            renderSuggestions(this.value);
+            if (currentMatches.length > 0) {
+              activeSuggestIdx = 0;
+              updateSuggestionHighlight();
+              this.value = currentMatches[0].s;
+            }
+            return;
+          }
+          activeSuggestIdx = (activeSuggestIdx + 1) % currentMatches.length;
           updateSuggestionHighlight();
-        } else if (e.key === "ArrowUp" && items.length > 0) {
+          if (currentMatches[activeSuggestIdx]) this.value = currentMatches[activeSuggestIdx].s;
+        } else if (e.key === "ArrowUp") {
+          if (!isOpen) return;
           e.preventDefault();
-          activeSuggestIdx = (activeSuggestIdx - 1 + items.length) % items.length;
+          activeSuggestIdx = (activeSuggestIdx - 1 + currentMatches.length) % currentMatches.length;
           updateSuggestionHighlight();
+          if (currentMatches[activeSuggestIdx]) this.value = currentMatches[activeSuggestIdx].s;
         } else if (e.key === "Enter") {
           e.preventDefault();
-          if (activeSuggestIdx >= 0 && currentMatches[activeSuggestIdx]) {
-            openUsCompanyPreview(currentMatches[activeSuggestIdx].s);
+          if (isOpen && activeSuggestIdx >= 0 && currentMatches[activeSuggestIdx]) {
+            selectUsSuggestion(currentMatches[activeSuggestIdx].s);
           } else if (this.value.trim()) {
-            openUsCompanyPreview(this.value.trim());
+            selectUsSuggestion(this.value.trim());
           }
         } else if (e.key === "Escape") {
+          closeSuggestions();
+          if (originalTypedQuery) this.value = originalTypedQuery;
+        }
+      });
+
+      document.addEventListener("click", (e) => {
+        if (listEl && !inputEl.contains(e.target) && !listEl.contains(e.target)) {
           closeSuggestions();
         }
       });
@@ -1296,6 +1353,11 @@
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
+        const isDropdownOpen = listEl && !listEl.hidden;
+        if (isDropdownOpen) {
+          closeSuggestions();
+          return;
+        }
         const resEl = document.getElementById("us-company-result");
         if (resEl && !resEl.hidden) {
           closeUsCompanyView();
