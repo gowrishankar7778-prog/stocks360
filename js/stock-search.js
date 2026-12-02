@@ -3781,7 +3781,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (sessEl) {
         sessEl.textContent = isIndianMarketHours()
           ? "(Session: Market Hours • 15-min delayed)"
-          : "(Session: Today's Close • 15-min delayed feed)";
+          : "(Session: Last updated at 3:45 PM • 15-min delayed feed)";
       }
       if (openEl && typeof q.dayOpen === "number") openEl.textContent = `₹ ${fmtP(q.dayOpen)}`;
       if (highEl && typeof q.dayHigh === "number") highEl.textContent = `₹ ${fmtP(q.dayHigh)}`;
