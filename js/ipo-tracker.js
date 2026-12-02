@@ -210,7 +210,7 @@
     const docLinks = Array.isArray(r.documents) ? r.documents : [];
     const docHtml = `
       <div style="margin-top:20px;">
-        <h4 style="margin:0 0 10px 0; font-size:0.98rem; color:#0f172a; font-weight:800;">Official NSE Research Documents</h4>
+        <h4 style="margin:0 0 10px 0; font-size:0.98rem; color:#0f172a; font-weight:800;">NSE IPO Documents</h4>
         <div style="display:flex; flex-wrap:wrap; gap:8px;">
           ${docLinks
             .map(
@@ -233,7 +233,7 @@
         <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
           <div>
             <h3 id="ipo-research-heading" style="margin:0; font-size:1.15rem; color:#0f172a; font-weight:800;">
-              ${esc(item.companyName)}${item.symbol ? ` (${esc(item.symbol)})` : ""} — Official NSE IPO Research
+              ${esc(item.companyName)}${item.symbol ? ` (${esc(item.symbol)})` : ""} — IPO Details
             </h3>
             <p style="margin:4px 0 0 0; font-size:0.82rem; color:#475569;">Press Esc or select Close Research Details to return to the IPO list.</p>
           </div>
