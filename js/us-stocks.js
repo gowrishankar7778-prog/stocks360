@@ -417,16 +417,12 @@
   }
 
   async function loadUsTickers() {
-    const statusEl = document.getElementById("us-ticker-status");
     try {
       const res = await fetch(`${WORKER_BASE}/api/us-tickers`);
       if (!res.ok) throw new Error("Failed");
       const j = await res.json();
       usTickers = Array.isArray(j.tickers) ? j.tickers : [];
-      if (statusEl) statusEl.textContent = "Search any NASDAQ or NYSE listed ticker (instant fallback for newly listed symbols).";
-    } catch (_) {
-      if (statusEl) statusEl.textContent = "Type any US ticker symbol (e.g. AAPL, NVDA, MSFT) and press Enter.";
-    }
+    } catch (_) {}
   }
 
   function closeSuggestions() {
