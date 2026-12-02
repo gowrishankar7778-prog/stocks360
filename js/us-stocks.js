@@ -542,24 +542,88 @@
     `;
   }
 
+  function renderReturnTile(label, pctVal) {
+    const hasVal = typeof pctVal === "number" && Number.isFinite(pctVal);
+    const up = hasVal && pctVal >= 0;
+    const col = hasVal ? (up ? "#16a34a" : "#dc2626") : "#64748b";
+    return `
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; text-align:center;">
+        <div style="font-size:0.74rem; color:#64748b; font-weight:700;">${esc(label)}</div>
+        <strong style="display:block; font-size:0.98rem; color:${col}; margin-top:3px;">${hasVal ? fmtPct(pctVal) : "--"}</strong>
+      </div>
+    `;
+  }
+
+  function renderPriceChartSvg(series, daysCount) {
+    if (!Array.isArray(series) || series.length < 2) {
+      return `<div style="padding:18px; color:#64748b; font-size:0.86rem;">Chart history unavailable.</div>`;
+    }
+    const pts = daysCount && series.length > daysCount ? series.slice(-daysCount) : series;
+    const vals = pts.map((p) => p.c);
+    const minV = Math.min(...vals);
+    const maxV = Math.max(...vals);
+    const span = maxV - minV || 1;
+    const w = 680;
+    const h = 180;
+    const padX = 10;
+    const padY = 14;
+    const innerW = w - padX * 2;
+    const innerH = h - padY * 2;
+
+    const coords = pts.map((p, idx) => {
+      const x = padX + (idx / (pts.length - 1)) * innerW;
+      const y = padY + (1 - (p.c - minV) / span) * innerH;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+    const first = pts[0];
+    const last = pts[pts.length - 1];
+    const up = last.c >= first.c;
+    const stroke = up ? "#16a34a" : "#dc2626";
+    const fill = up ? "rgba(22, 163, 74, 0.12)" : "rgba(220, 38, 38, 0.12)";
+    const areaPts = `${padX},${h - padY} ${coords.join(" ")} ${w - padX},${h - padY}`;
+    const startDt = new Date(first.t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "2-digit" });
+    const endDt = new Date(last.t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "2-digit" });
+    const chgPct = first.c > 0 ? ((last.c - first.c) / first.c) * 100 : 0;
+
+    return `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px; font-size:0.8rem; color:#475569; font-weight:600;">
+        <span>${esc(startDt)} (${fmtUsd(first.c)}) → ${esc(endDt)} (${fmtUsd(last.c)})</span>
+        <span style="font-weight:800; color:${stroke};">Period: ${fmtPct(chgPct)} • Low ${fmtUsd(minV)} / High ${fmtUsd(maxV)}</span>
+      </div>
+      <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="US Stock Price History Chart" style="width:100%; height:180px; display:block;">
+        <polygon points="${areaPts}" fill="${fill}" />
+        <polyline points="${coords.join(" ")}" fill="none" stroke="${stroke}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />
+      </svg>
+    `;
+  }
+
+  function setupOverviewChart(series) {
+    const host = document.getElementById("us-price-chart-canvas");
+    const btns = Array.from(document.querySelectorAll(".us-chart-range-btn"));
+    if (!host || !btns.length) return;
+
+    function selectRange(btn) {
+      const days = parseInt(btn.getAttribute("data-days"), 10) || 252;
+      btns.forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-pressed", active ? "true" : "false");
+        b.style.background = active ? "#2563eb" : "#ffffff";
+        b.style.color = active ? "#ffffff" : "#1e293b";
+        b.style.borderColor = active ? "#1d4ed8" : "#cbd5e1";
+      });
+      host.innerHTML = renderPriceChartSvg(series, days);
+    }
+
+    btns.forEach((btn) => btn.addEventListener("click", () => selectRange(btn)));
+  }
+
   function renderOverviewTab(d) {
     const q = d.quote || {};
     const f = d.fundamentals || {};
+    const ret = d.returns || {};
+    const chartSeries = Array.isArray(d.chart) ? d.chart : [];
     const mcapStr = typeof f.marketCapM === "number" ? fmtLargeUsd(f.marketCapM * 1e6) : "--";
-    const tiles = [
-      renderMetricTile("Market Cap", mcapStr),
-      renderMetricTile("P/E (TTM)", f.peTTM != null ? Number(f.peTTM).toFixed(2) : "--"),
-      renderMetricTile("Forward P/E", f.forwardPE != null ? Number(f.forwardPE).toFixed(2) : "--"),
-      renderMetricTile("P/B (Annual)", f.pbAnnual != null ? Number(f.pbAnnual).toFixed(2) : "--"),
-      renderMetricTile("EPS (TTM)", f.epsTTM != null ? fmtUsd(Number(f.epsTTM)) : "--"),
-      renderMetricTile("ROE (TTM)", f.roeTTM != null ? Number(f.roeTTM).toFixed(2) + "%" : "--"),
-      renderMetricTile("ROA (TTM)", f.roaTTM != null ? Number(f.roaTTM).toFixed(2) + "%" : "--"),
-      renderMetricTile("Operating Margin", f.operatingMarginTTM != null ? Number(f.operatingMarginTTM).toFixed(2) + "%" : "--"),
-      renderMetricTile("Net Margin", f.netMarginTTM != null ? Number(f.netMarginTTM).toFixed(2) + "%" : "--"),
-      renderMetricTile("Debt / Equity", f.debtToEquity != null ? Number(f.debtToEquity).toFixed(2) : "--"),
-      renderMetricTile("Dividend Yield", f.dividendYieldPct != null ? Number(f.dividendYieldPct).toFixed(2) + "%" : "--"),
-      renderMetricTile("IPO Date", d.ipo || "--")
-    ].join("");
 
     const rangeTiles = [
       renderMetricTile("Day Open", fmtUsd(q.dayOpen)),
@@ -570,10 +634,53 @@
       renderMetricTile("10D Avg Volume", fmtVol(q.avgVol10))
     ].join("");
 
+    const returnTiles = [
+      renderReturnTile("1 Week", ret.ret1W),
+      renderReturnTile("1 Month", ret.ret1M),
+      renderReturnTile("3 Months", ret.ret3M),
+      renderReturnTile("6 Months", ret.ret6M),
+      renderReturnTile("YTD", ret.retYTD),
+      renderReturnTile("1 Year", ret.ret1Y)
+    ].join("");
+
+    const tiles = [
+      renderMetricTile("Market Cap", mcapStr),
+      renderMetricTile("P/E (TTM)", f.peTTM != null ? Number(f.peTTM).toFixed(2) : "--"),
+      renderMetricTile("Forward P/E", f.forwardPE != null ? Number(f.forwardPE).toFixed(2) : "--"),
+      renderMetricTile("P/B (Annual)", f.pbAnnual != null ? Number(f.pbAnnual).toFixed(2) : "--"),
+      renderMetricTile("P/S (TTM)", f.psTTM != null ? Number(f.psTTM).toFixed(2) : "--"),
+      renderMetricTile("EPS (TTM)", f.epsTTM != null ? fmtUsd(Number(f.epsTTM)) : "--"),
+      renderMetricTile("ROE (TTM)", f.roeTTM != null ? Number(f.roeTTM).toFixed(2) + "%" : "--"),
+      renderMetricTile("ROA (TTM)", f.roaTTM != null ? Number(f.roaTTM).toFixed(2) + "%" : "--"),
+      renderMetricTile("Gross Margin", f.grossMarginTTM != null ? Number(f.grossMarginTTM).toFixed(2) + "%" : "--"),
+      renderMetricTile("Operating Margin", f.operatingMarginTTM != null ? Number(f.operatingMarginTTM).toFixed(2) + "%" : "--"),
+      renderMetricTile("Net Margin", f.netMarginTTM != null ? Number(f.netMarginTTM).toFixed(2) + "%" : "--"),
+      renderMetricTile("Debt / Equity", f.debtToEquity != null ? Number(f.debtToEquity).toFixed(2) : "--"),
+      renderMetricTile("Current Ratio", f.currentRatioQ != null ? Number(f.currentRatioQ).toFixed(2) : "--"),
+      renderMetricTile("Dividend Yield", f.dividendYieldPct != null ? Number(f.dividendYieldPct).toFixed(2) + "%" : "--"),
+      renderMetricTile("Beta", f.beta != null ? Number(f.beta).toFixed(2) : "--"),
+      renderMetricTile("IPO Date", d.ipo || "--")
+    ].join("");
+
     return `
       <h3 style="margin:0 0 12px 0; font-size:1.05rem; color:#0f172a; font-weight:800;">Price Performance</h3>
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; margin-bottom:20px;">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; margin-bottom:14px;">
         ${rangeTiles}
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:8px; margin-bottom:16px;">
+        ${returnTiles}
+      </div>
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:14px; margin-bottom:22px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <strong style="font-size:0.9rem; color:#0f172a;">Price History Chart</strong>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;" role="group" aria-label="Chart timeframe">
+            <button type="button" class="us-chart-range-btn" data-days="22" aria-pressed="false" style="padding:4px 10px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#1e293b; font-size:0.78rem; font-weight:700; cursor:pointer;">1M</button>
+            <button type="button" class="us-chart-range-btn" data-days="64" aria-pressed="false" style="padding:4px 10px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#1e293b; font-size:0.78rem; font-weight:700; cursor:pointer;">3M</button>
+            <button type="button" class="us-chart-range-btn" data-days="127" aria-pressed="false" style="padding:4px 10px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#1e293b; font-size:0.78rem; font-weight:700; cursor:pointer;">6M</button>
+            <button type="button" class="us-chart-range-btn active" data-days="252" aria-pressed="true" style="padding:4px 10px; border-radius:6px; border:1px solid #1d4ed8; background:#2563eb; color:#ffffff; font-size:0.78rem; font-weight:700; cursor:pointer;">1Y</button>
+          </div>
+        </div>
+        <div id="us-price-chart-canvas">${renderPriceChartSvg(chartSeries, 252)}</div>
       </div>
       <h3 style="margin:0 0 12px 0; font-size:1.05rem; color:#0f172a; font-weight:800;">Fundamentals</h3>
       <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
@@ -908,6 +1015,7 @@
       const backBtn = document.getElementById("btn-back-us-search");
       if (backBtn) backBtn.addEventListener("click", closeUsCompanyView);
       setupCompanyTabs(d.symbol || sym);
+      setupOverviewChart(Array.isArray(d.chart) ? d.chart : []);
       const ch = document.getElementById("us-company-heading");
       if (ch && typeof ch.focus === "function") ch.focus();
       announceA11y(`Loaded US company analysis for ${d.name || sym}.`);

@@ -574,9 +574,18 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           });
         }
 
+        const rawTimestamps = (result && Array.isArray(result.timestamp)) ? result.timestamp : [];
         const rawCloses = (result && result.indicators && result.indicators.quote && result.indicators.quote[0] && result.indicators.quote[0].close) || [];
         const rawVols = (result && result.indicators && result.indicators.quote && result.indicators.quote[0] && result.indicators.quote[0].volume) || [];
-        const closes = rawCloses.filter(v => typeof v === 'number' && Number.isFinite(v));
+        const chartSeries = [];
+        for (let i = 0; i < rawCloses.length; i++) {
+          const c = rawCloses[i];
+          const t = rawTimestamps[i];
+          if (typeof c === 'number' && Number.isFinite(c) && typeof t === 'number') {
+            chartSeries.push({ t, c: Number(c.toFixed(2)) });
+          }
+        }
+        const closes = chartSeries.map(pt => pt.c);
         const cmp = meta && typeof meta.regularMarketPrice === 'number'
           ? Number(meta.regularMarketPrice.toFixed(2))
           : (closes.length ? Number(closes[closes.length - 1].toFixed(2)) : null);
@@ -585,6 +594,22 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           : (closes.length >= 2 ? Number(closes[closes.length - 2].toFixed(2)) : cmp);
         const dayChange = cmp != null && prevClose != null ? Number((cmp - prevClose).toFixed(2)) : 0;
         const dayChangePct = prevClose > 0 ? Number(((dayChange / prevClose) * 100).toFixed(2)) : 0;
+
+        const pctBack = (daysBack) => {
+          if (cmp == null || closes.length <= daysBack) return null;
+          const base = closes[closes.length - 1 - daysBack];
+          return base > 0 ? Number((((cmp - base) / base) * 100).toFixed(2)) : null;
+        };
+        const latestYear = chartSeries.length ? new Date(chartSeries[chartSeries.length - 1].t * 1000).getUTCFullYear() : null;
+        const ytdPt = latestYear ? chartSeries.find(pt => new Date(pt.t * 1000).getUTCFullYear() === latestYear) : null;
+        const returns = {
+          ret1W: pctBack(5),
+          ret1M: pctBack(21),
+          ret3M: pctBack(63),
+          ret6M: pctBack(126),
+          retYTD: (cmp != null && ytdPt && ytdPt.c > 0) ? Number((((cmp - ytdPt.c) / ytdPt.c) * 100).toFixed(2)) : null,
+          ret1Y: (cmp != null && closes.length >= 200 && closes[0] > 0) ? Number((((cmp - closes[0]) / closes[0]) * 100).toFixed(2)) : null
+        };
 
         const sma = (arr, n) => arr.length >= n ? Number((arr.slice(-n).reduce((a, b) => a + b, 0) / n).toFixed(2)) : null;
         const ema = (arr, n) => {
@@ -652,14 +677,20 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
             peTTM: m.peTTM || m.peNormalizedAnnual || null,
             forwardPE: m.forwardPE || null,
             pbAnnual: m.pbAnnual || m.pbQuarterly || null,
+            psTTM: m.psTTM || null,
             roeTTM: m.roeTTM || null,
             roaTTM: m.roaTTM || null,
             debtToEquity: m['totalDebt/totalEquityAnnual'] || m['totalDebt/totalEquityQuarterly'] || null,
+            currentRatioQ: m.currentRatioQuarterly || m.currentRatioAnnual || null,
             dividendYieldPct: m.dividendYieldIndicatedAnnual || null,
             epsTTM: m.epsTTM || null,
+            grossMarginTTM: m.grossMarginTTM || null,
             netMarginTTM: m.netProfitMarginTTM || null,
-            operatingMarginTTM: m.operatingMarginTTM || null
+            operatingMarginTTM: m.operatingMarginTTM || null,
+            beta: m.beta || null
           },
+          returns,
+          chart: chartSeries,
           technicals: {
             sma20, sma50, sma200,
             ema20, ema50, ema200,
