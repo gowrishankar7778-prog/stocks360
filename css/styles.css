@@ -2778,6 +2778,81 @@ body.high-contrast .stocks360-modal-dialog {
   border: 2px solid #facc15 !important;
 }
 
+/* US Stocks Page High-Contrast Overrides */
+body.high-contrast #page-heading,
+body.high-contrast #us-snapshot-links-section h2,
+body.high-contrast #us-benchmarks-section h2,
+body.high-contrast #us-snapshot-heading,
+body.high-contrast #us-company-heading {
+  color: #ffffff !important;
+}
+
+body.high-contrast #us-search-section,
+body.high-contrast #us-search-section label,
+body.high-contrast #us-benchmarks-section > div,
+body.high-contrast #us-benchmarks-section > div > div > div,
+body.high-contrast #us-snapshot-panel > div,
+body.high-contrast #us-snapshot-panel > div > div,
+body.high-contrast #us-company-result > div,
+body.high-contrast #us-company-result article,
+body.high-contrast #us-company-result .company-tab-panel > div > div,
+body.high-contrast #us-stock-suggestions,
+body.high-contrast #us-stock-suggestions li {
+  background: #000000 !important;
+  background-color: #000000 !important;
+  color: #ffffff !important;
+}
+
+body.high-contrast #us-search-section *,
+body.high-contrast #us-benchmarks-section *,
+body.high-contrast #us-snapshot-panel *,
+body.high-contrast #us-company-result * {
+  color: #ffffff !important;
+}
+
+body.high-contrast #us-company-result a,
+body.high-contrast #us-snapshot-panel a.us-row-pick {
+  color: #38bdf8 !important;
+  background: #000000 !important;
+}
+
+body.high-contrast .us-snapshot-link {
+  background: #000000 !important;
+  color: #38bdf8 !important;
+  border: 2px solid #facc15 !important;
+}
+
+body.high-contrast .us-snapshot-link[aria-expanded="true"],
+body.high-contrast #btn-close-us-seg,
+body.high-contrast #btn-back-us-search,
+body.high-contrast #us-back-home {
+  background: #facc15 !important;
+  color: #000000 !important;
+  border: 2px solid #ffffff !important;
+}
+
+body.high-contrast .us-snapshot-link[aria-expanded="true"] *,
+body.high-contrast #btn-close-us-seg *,
+body.high-contrast #btn-back-us-search *,
+body.high-contrast #us-back-home * {
+  color: #000000 !important;
+}
+
+body.high-contrast #us-snapshot-panel table,
+body.high-contrast #us-snapshot-panel thead tr,
+body.high-contrast #us-snapshot-panel tbody tr,
+body.high-contrast #us-snapshot-panel th,
+body.high-contrast #us-snapshot-panel td,
+body.high-contrast #us-company-result table,
+body.high-contrast #us-company-result thead tr,
+body.high-contrast #us-company-result tbody tr,
+body.high-contrast #us-company-result th,
+body.high-contrast #us-company-result td {
+  background: #000000 !important;
+  background-color: #000000 !important;
+  color: #ffffff !important;
+}
+
 
 
 
