@@ -97,6 +97,9 @@
       const parts = new Intl.DateTimeFormat("en-US", {
         timeZone: "America/New_York",
         weekday: "short",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
         hour: "2-digit",
         minute: "2-digit",
         hour12: false,
@@ -108,6 +111,10 @@
       const hr = hrRaw === 24 ? 0 : hrRaw;
       const min = parseInt(getVal("minute"), 10);
       return {
+        weekday: wd,
+        year: parseInt(getVal("year"), 10),
+        month: parseInt(getVal("month"), 10),
+        day: parseInt(getVal("day"), 10),
         isWeekend: wd === "Sat" || wd === "Sun",
         totalMins: hr * 60 + min
       };
@@ -124,7 +131,32 @@
     return Math.floor(now / SLOT_MS) * SLOT_MS;
   }
 
-  function updateHeaderClock(customTs) {
+  function getLastUsClosingDateStr(marketTimeSec) {
+    if (typeof marketTimeSec === "number" && Number.isFinite(marketTimeSec) && marketTimeSec > 0) {
+      const ms = marketTimeSec < 1e12 ? marketTimeSec * 1000 : marketTimeSec;
+      return new Intl.DateTimeFormat("en-GB", {
+        timeZone: "America/New_York",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric"
+      }).format(new Date(ms)).replace(/\//g, "-");
+    }
+    const ny = getNyClock(Date.now());
+    if (!ny) return "";
+    // Construct UTC noon for NY's current calendar date, then roll back if pre-market or weekend
+    const d = new Date(Date.UTC(ny.year, ny.month - 1, ny.day, 12, 0, 0));
+    let rollbackDays = 0;
+    if (ny.weekday === "Sat") rollbackDays = 1;
+    else if (ny.weekday === "Sun") rollbackDays = 2;
+    else if (ny.totalMins < 570) rollbackDays = ny.weekday === "Mon" ? 3 : 1; // Before 09:30 ET: show prior session
+    if (rollbackDays > 0) d.setUTCDate(d.getUTCDate() - rollbackDays);
+    const dd = String(d.getUTCDate()).padStart(2, "0");
+    const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+    const yyyy = d.getUTCFullYear();
+    return `${dd}-${mm}-${yyyy}`;
+  }
+
+  function updateHeaderClock(customTs, marketTimeSec) {
     const headingEl = document.getElementById("us-snapshot-main-heading") || document.getElementById("page-heading");
     const hintEl = document.getElementById("us-market-hint");
     const slot = getUsSlotMs();
@@ -134,12 +166,7 @@
       if (headingEl) headingEl.textContent = `US Market Snapshot as of ${etStr} ET`;
       if (hintEl) hintEl.textContent = `15-Minute Delayed Quotes • ${etStr} ET`;
     } else {
-      const dStr = new Intl.DateTimeFormat("en-GB", {
-        timeZone: "America/New_York",
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric"
-      }).format(new Date()).replace(/\//g, "-");
+      const dStr = getLastUsClosingDateStr(marketTimeSec);
       if (headingEl) headingEl.textContent = `US Closing Market Snapshot as on ${dStr}`;
       if (hintEl) hintEl.textContent = `NASDAQ & NYSE • As on ${dStr}`;
     }
@@ -161,6 +188,8 @@
     sec.innerHTML = `<div style="padding:16px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; color:#64748b;">Loading US Benchmark Indices...</div>`;
     try {
       const quotes = await fetchBatchQuotes(US_BENCHMARKS.map((b) => b.symbol), "INDEX");
+      const spQuote = quotes["^GSPC"];
+      if (spQuote && spQuote.marketTime) updateHeaderClock(null, spQuote.marketTime);
       const cards = US_BENCHMARKS.map((b) => {
         const q = quotes[b.symbol];
         const val = q ? fmtNum(q.cmp) : "--";
