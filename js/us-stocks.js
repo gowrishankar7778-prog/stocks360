@@ -532,13 +532,13 @@
     ].join("");
 
     return `
-      <h3 style="margin:0 0 12px 0; font-size:1.05rem; color:#0f172a; font-weight:800;">Valuation &amp; Key Ratios</h3>
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:20px;">
-        ${tiles}
-      </div>
-      <h3 style="margin:0 0 12px 0; font-size:1.05rem; color:#0f172a; font-weight:800;">Trading &amp; Liquidity Summary</h3>
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
+      <h3 style="margin:0 0 12px 0; font-size:1.05rem; color:#0f172a; font-weight:800;">Price Performance</h3>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; margin-bottom:20px;">
         ${rangeTiles}
+      </div>
+      <h3 style="margin:0 0 12px 0; font-size:1.05rem; color:#0f172a; font-weight:800;">Fundamentals</h3>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;">
+        ${tiles}
       </div>
     `;
   }
@@ -709,7 +709,7 @@
       const qtr = fin.quarterly || {};
 
       const annualHtml = buildFinancialStatementTable(
-        "Annual Financial Statements (SEC EDGAR)",
+        "Annual Financial Statements",
         [
           { label: "Revenue", items: ann.revenue },
           { label: "Net Income", items: ann.netIncome },
@@ -722,7 +722,7 @@
       );
 
       const qtrHtml = buildFinancialStatementTable(
-        "Quarterly Results (SEC EDGAR)",
+        "Quarterly Results",
         [
           { label: "Revenue", items: qtr.revenue },
           { label: "Net Income", items: qtr.netIncome },
@@ -840,8 +840,8 @@
 
           <div class="company-tabs-bar" id="us-company-tabs">
             <div class="company-tabs-track" role="tablist" aria-label="US Company Analysis Sections">
-              <button type="button" role="tab" class="company-tab-btn active" id="us-tab-overview" aria-selected="true" aria-controls="us-panel-overview" tabindex="0">Overview &amp; Ratios</button>
-              <button type="button" role="tab" class="company-tab-btn" id="us-tab-financials" aria-selected="false" aria-controls="us-panel-financials" tabindex="-1">Financials (SEC EDGAR)</button>
+              <button type="button" role="tab" class="company-tab-btn active" id="us-tab-overview" aria-selected="true" aria-controls="us-panel-overview" tabindex="0">Overview</button>
+              <button type="button" role="tab" class="company-tab-btn" id="us-tab-financials" aria-selected="false" aria-controls="us-panel-financials" tabindex="-1">Financials</button>
               <button type="button" role="tab" class="company-tab-btn" id="us-tab-technicals" aria-selected="false" aria-controls="us-panel-technicals" tabindex="-1">Technicals &amp; RSI</button>
               <button type="button" role="tab" class="company-tab-btn" id="us-tab-news" aria-selected="false" aria-controls="us-panel-news" tabindex="-1">Latest News</button>
             </div>
