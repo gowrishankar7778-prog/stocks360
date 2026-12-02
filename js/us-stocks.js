@@ -448,11 +448,320 @@
     });
   }
 
-  // Phase 2 lightweight preview (Phase 3 expands into full Tabbed Company Analysis UI)
+  function fmtLargeUsd(v) {
+    if (typeof v !== "number" || !Number.isFinite(v)) return "--";
+    const abs = Math.abs(v);
+    const sign = v < 0 ? "-" : "";
+    if (abs >= 1e12) return sign + "$" + (abs / 1e12).toFixed(2) + "T";
+    if (abs >= 1e9) return sign + "$" + (abs / 1e9).toFixed(2) + "B";
+    if (abs >= 1e6) return sign + "$" + (abs / 1e6).toFixed(2) + "M";
+    return sign + "$" + abs.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  }
+
+  function fmtVol(v) {
+    if (typeof v !== "number" || !Number.isFinite(v)) return "--";
+    if (v >= 1e9) return (v / 1e9).toFixed(2) + "B";
+    if (v >= 1e6) return (v / 1e6).toFixed(2) + "M";
+    if (v >= 1e3) return (v / 1e3).toFixed(1) + "K";
+    return v.toLocaleString("en-US");
+  }
+
+  function renderMetricTile(label, value, sub) {
+    return `
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:11px 12px;">
+        <div style="font-size:0.74rem; color:#64748b; font-weight:600;">${esc(label)}</div>
+        <strong style="display:block; font-size:0.98rem; color:#0f172a; margin-top:3px;">${esc(value)}</strong>
+        ${sub ? `<span style="display:block; font-size:0.72rem; color:#475569; margin-top:2px;">${esc(sub)}</span>` : ""}
+      </div>
+    `;
+  }
+
+  function renderOverviewTab(d) {
+    const q = d.quote || {};
+    const f = d.fundamentals || {};
+    const mcapStr = typeof f.marketCapM === "number" ? fmtLargeUsd(f.marketCapM * 1e6) : "--";
+    const tiles = [
+      renderMetricTile("Market Cap", mcapStr),
+      renderMetricTile("P/E (TTM)", f.peTTM != null ? Number(f.peTTM).toFixed(2) : "--"),
+      renderMetricTile("Forward P/E", f.forwardPE != null ? Number(f.forwardPE).toFixed(2) : "--"),
+      renderMetricTile("P/B (Annual)", f.pbAnnual != null ? Number(f.pbAnnual).toFixed(2) : "--"),
+      renderMetricTile("EPS (TTM)", f.epsTTM != null ? fmtUsd(Number(f.epsTTM)) : "--"),
+      renderMetricTile("ROE (TTM)", f.roeTTM != null ? Number(f.roeTTM).toFixed(2) + "%" : "--"),
+      renderMetricTile("ROA (TTM)", f.roaTTM != null ? Number(f.roaTTM).toFixed(2) + "%" : "--"),
+      renderMetricTile("Operating Margin", f.operatingMarginTTM != null ? Number(f.operatingMarginTTM).toFixed(2) + "%" : "--"),
+      renderMetricTile("Net Margin", f.netMarginTTM != null ? Number(f.netMarginTTM).toFixed(2) + "%" : "--"),
+      renderMetricTile("Debt / Equity", f.debtToEquity != null ? Number(f.debtToEquity).toFixed(2) : "--"),
+      renderMetricTile("Dividend Yield", f.dividendYieldPct != null ? Number(f.dividendYieldPct).toFixed(2) + "%" : "--"),
+      renderMetricTile("IPO Date", d.ipo || "--")
+    ].join("");
+
+    const rangeTiles = [
+      renderMetricTile("Day Open", fmtUsd(q.dayOpen)),
+      renderMetricTile("Previous Close", fmtUsd(q.prevClose)),
+      renderMetricTile("Day Range", q.dayHigh != null ? `${fmtUsd(q.dayLow)} - ${fmtUsd(q.dayHigh)}` : "--"),
+      renderMetricTile("52-Week Range", q.high52 != null ? `${fmtUsd(q.low52)} - ${fmtUsd(q.high52)}` : "--"),
+      renderMetricTile("Volume", fmtVol(q.volume)),
+      renderMetricTile("10D Avg Volume", fmtVol(q.avgVol10))
+    ].join("");
+
+    return `
+      <h3 style="margin:0 0 12px 0; font-size:1.05rem; color:#0f172a; font-weight:800;">Valuation &amp; Key Ratios</h3>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:20px;">
+        ${tiles}
+      </div>
+      <h3 style="margin:0 0 12px 0; font-size:1.05rem; color:#0f172a; font-weight:800;">Trading &amp; Liquidity Summary</h3>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px;">
+        ${rangeTiles}
+      </div>
+    `;
+  }
+
+  function renderTechnicalsTab(d) {
+    const t = d.technicals || {};
+    const cmp = d.quote && typeof d.quote.cmp === "number" ? d.quote.cmp : null;
+    const rsi = typeof t.rsi14 === "number" ? t.rsi14 : null;
+    let rsiLabel = "Neutral";
+    let rsiBg = "#f1f5f9";
+    let rsiCol = "#334155";
+    if (rsi != null && rsi >= 70) {
+      rsiLabel = "Overbought (>= 70)";
+      rsiBg = "#fef2f2";
+      rsiCol = "#dc2626";
+    } else if (rsi != null && rsi <= 30) {
+      rsiLabel = "Oversold (<= 30)";
+      rsiBg = "#f0fdf4";
+      rsiCol = "#16a34a";
+    }
+
+    const maList = [
+      { label: "SMA 20", val: t.sma20 },
+      { label: "SMA 50", val: t.sma50 },
+      { label: "SMA 200", val: t.sma200 },
+      { label: "EMA 20", val: t.ema20 },
+      { label: "EMA 50", val: t.ema50 },
+      { label: "EMA 200", val: t.ema200 }
+    ];
+
+    const maRows = maList.map((m) => {
+      const hasVal = typeof m.val === "number" && Number.isFinite(m.val);
+      let signal = "--";
+      let sigCol = "#64748b";
+      if (hasVal && cmp != null && m.val > 0) {
+        const diffPct = ((cmp - m.val) / m.val) * 100;
+        const above = diffPct >= 0;
+        signal = `${above ? "Above" : "Below"} (${fmtPct(diffPct)})`;
+        sigCol = above ? "#16a34a" : "#dc2626";
+      }
+      return `
+        <tr style="border-bottom:1px solid #f1f5f9;">
+          <td style="padding:10px 14px; font-weight:700; color:#0f172a;">${esc(m.label)}</td>
+          <td style="padding:10px 14px; text-align:right; font-weight:700;">${hasVal ? fmtUsd(m.val) : "--"}</td>
+          <td style="padding:10px 14px; text-align:right; font-weight:700; color:${sigCol};">${esc(signal)}</td>
+        </tr>
+      `;
+    }).join("");
+
+    const crossText = t.goldenCross === true ? "Golden Cross (SMA 50 > SMA 200)" : (t.goldenCross === false ? "Bearish (SMA 50 < SMA 200)" : "--");
+    const crossCol = t.goldenCross === true ? "#16a34a" : (t.goldenCross === false ? "#dc2626" : "#64748b");
+
+    return `
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:18px;">
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px;">
+          <div style="font-size:0.75rem; color:#64748b; font-weight:600;">RSI (14-Day)</div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:4px;">
+            <strong style="font-size:1.25rem; color:#0f172a;">${rsi != null ? rsi.toFixed(2) : "--"}</strong>
+            <span style="font-size:0.75rem; font-weight:700; padding:3px 8px; border-radius:9999px; background:${rsiBg}; color:${rsiCol};">${esc(rsiLabel)}</span>
+          </div>
+        </div>
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px;">
+          <div style="font-size:0.75rem; color:#64748b; font-weight:600;">MACD Line (12, 26)</div>
+          <strong style="display:block; font-size:1.25rem; color:#0f172a; margin-top:4px;">${typeof t.macdLine === "number" ? t.macdLine.toFixed(2) : "--"}</strong>
+        </div>
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px;">
+          <div style="font-size:0.75rem; color:#64748b; font-weight:600;">Long-Term Trend</div>
+          <strong style="display:block; font-size:0.95rem; color:${crossCol}; margin-top:6px;">${esc(crossText)}</strong>
+        </div>
+      </div>
+      <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Moving Averages Table" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px;">
+        <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.88rem; min-width:420px;">
+          <thead>
+            <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.76rem; text-transform:uppercase;">
+              <th scope="col" style="padding:10px 14px; text-align:left;">Moving Average</th>
+              <th scope="col" style="padding:10px 14px; text-align:right;">Value ($)</th>
+              <th scope="col" style="padding:10px 14px; text-align:right;">Price vs MA</th>
+            </tr>
+          </thead>
+          <tbody>${maRows}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderNewsTab(d) {
+    const items = Array.isArray(d.news) ? d.news : [];
+    if (!items.length) {
+      return `<p style="color:#64748b; margin:0;">No recent company news found for ${esc(d.symbol)}.</p>`;
+    }
+    return `
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        ${items.map((n) => {
+          const dtStr = n.datetime ? new Date(n.datetime * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+          return `
+            <article style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:14px 16px;">
+              <div style="font-size:0.75rem; color:#64748b; font-weight:700; margin-bottom:4px;">
+                ${esc(n.source || "News")}${dtStr ? " • " + esc(dtStr) : ""}
+              </div>
+              <h3 style="margin:0 0 6px 0; font-size:0.98rem; line-height:1.35;">
+                ${n.url ? `<a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer" style="color:#1d4ed8; text-decoration:none; font-weight:700;">${esc(n.headline)}</a>` : esc(n.headline)}
+              </h3>
+              ${n.summary ? `<p style="margin:0; font-size:0.85rem; color:#475569; line-height:1.45;">${esc(n.summary)}</p>` : ""}
+            </article>
+          `;
+        }).join("")}
+      </div>
+    `;
+  }
+
+  function buildFinancialStatementTable(title, seriesList, periodLabelFn) {
+    const colsMap = new Map();
+    seriesList.forEach((s) => {
+      (s.items || []).forEach((it) => {
+        const key = periodLabelFn(it);
+        if (key && !colsMap.has(key)) colsMap.set(key, it.end || "");
+      });
+    });
+    const cols = Array.from(colsMap.keys());
+    if (!cols.length) return "";
+
+    const rowsHtml = seriesList.map((s) => {
+      const byPeriod = new Map();
+      (s.items || []).forEach((it) => {
+        byPeriod.set(periodLabelFn(it), it.val);
+      });
+      const cells = cols.map((c) => {
+        const val = byPeriod.get(c);
+        const formatted = s.isEps ? fmtUsd(val) : fmtLargeUsd(val);
+        return `<td style="padding:10px 12px; text-align:right; font-weight:600;">${esc(formatted)}</td>`;
+      }).join("");
+      return `
+        <tr style="border-bottom:1px solid #f1f5f9;">
+          <td style="padding:10px 12px; font-weight:700; color:#0f172a; white-space:nowrap;">${esc(s.label)}</td>
+          ${cells}
+        </tr>
+      `;
+    }).join("");
+
+    return `
+      <div style="margin-bottom:20px;">
+        <h3 style="margin:0 0 10px 0; font-size:1.05rem; color:#0f172a; font-weight:800;">${esc(title)}</h3>
+        <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="${esc(title)}" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px;">
+          <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:520px;">
+            <thead>
+              <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
+                <th scope="col" style="padding:10px 12px; text-align:left;">Line Item (USD)</th>
+                ${cols.map((c) => `<th scope="col" style="padding:10px 12px; text-align:right;">${esc(c)}</th>`).join("")}
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  async function loadUsFinancialsTab(sym, container) {
+    if (!container || container.getAttribute("data-loaded") === sym) return;
+    container.innerHTML = `<div style="padding:14px; color:#64748b;">Loading SEC EDGAR financial statements for ${esc(sym)}...</div>`;
+    try {
+      const match = usTickers.find((t) => t.s === sym);
+      const cikParam = match && match.c ? `&cik=${encodeURIComponent(match.c)}` : "";
+      const res = await fetch(`${WORKER_BASE}/api/us-financials?symbol=${encodeURIComponent(sym)}${cikParam}`);
+      if (!res.ok) throw new Error("Unavailable");
+      const fin = await res.json();
+      const ann = fin.annual || {};
+      const qtr = fin.quarterly || {};
+
+      const annualHtml = buildFinancialStatementTable(
+        "Annual Financial Statements (SEC EDGAR)",
+        [
+          { label: "Revenue", items: ann.revenue },
+          { label: "Net Income", items: ann.netIncome },
+          { label: "Diluted EPS", items: ann.eps, isEps: true },
+          { label: "Operating Cash Flow", items: ann.operatingCashFlow },
+          { label: "Total Assets", items: ann.assets },
+          { label: "Total Liabilities", items: ann.liabilities }
+        ],
+        (it) => (it.fy ? `FY${it.fy}` : (it.end || "").slice(0, 4))
+      );
+
+      const qtrHtml = buildFinancialStatementTable(
+        "Quarterly Results (SEC EDGAR)",
+        [
+          { label: "Revenue", items: qtr.revenue },
+          { label: "Net Income", items: qtr.netIncome },
+          { label: "Diluted EPS", items: qtr.eps, isEps: true }
+        ],
+        (it) => (it.fy && it.fp ? `${it.fp} ${it.fy}` : (it.end || ""))
+      );
+
+      container.setAttribute("data-loaded", sym);
+      container.innerHTML = (annualHtml || qtrHtml)
+        ? `${annualHtml}${qtrHtml}`
+        : `<p style="color:#64748b; margin:0;">No SEC EDGAR XBRL financial statements are available for ${esc(sym)} (common for ETFs or foreign ADRs).</p>`;
+    } catch (_) {
+      container.innerHTML = `<p style="color:#dc2626; margin:0;">Unable to load SEC EDGAR financials for ${esc(sym)} right now.</p>`;
+    }
+  }
+
+  function setupCompanyTabs(sym) {
+    const tabBtns = Array.from(document.querySelectorAll("#us-company-tabs .company-tab-btn"));
+    const tabPanels = Array.from(document.querySelectorAll("#us-company-result .company-tab-panel"));
+    if (!tabBtns.length) return;
+
+    function activateTab(btn, shouldFocus) {
+      const targetId = btn.getAttribute("aria-controls");
+      tabBtns.forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-selected", active ? "true" : "false");
+        b.setAttribute("tabindex", active ? "0" : "-1");
+      });
+      tabPanels.forEach((p) => {
+        p.hidden = p.id !== targetId;
+      });
+      if (targetId === "us-panel-financials") {
+        loadUsFinancialsTab(sym, document.getElementById("us-panel-financials"));
+      }
+      if (shouldFocus && typeof btn.focus === "function") btn.focus();
+    }
+
+    tabBtns.forEach((btn, idx) => {
+      btn.addEventListener("click", () => activateTab(btn, false));
+      btn.addEventListener("keydown", (e) => {
+        let nextIdx = -1;
+        if (e.key === "ArrowRight") nextIdx = (idx + 1) % tabBtns.length;
+        else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + tabBtns.length) % tabBtns.length;
+        else if (e.key === "Home") nextIdx = 0;
+        else if (e.key === "End") nextIdx = tabBtns.length - 1;
+        if (nextIdx >= 0) {
+          e.preventDefault();
+          activateTab(tabBtns[nextIdx], true);
+        }
+      });
+    });
+  }
+
+  // Phase 3: Full Tabbed US Company Analysis UI
   async function openUsCompanyPreview(rawSym) {
     const sym = String(rawSym || "").trim().toUpperCase();
     if (!sym) return;
     closeSuggestions();
+
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("symbol", sym);
+      window.history.replaceState({}, "", url.toString());
+    } catch (_) {}
 
     const searchSec = document.getElementById("us-search-section");
     const benchSec = document.getElementById("us-benchmarks-section");
@@ -480,10 +789,12 @@
       if (!stockRes.ok) throw new Error("Not found");
       const d = await stockRes.json();
       const q = d.quote || {};
-      const f = d.fundamentals || {};
       const up = (q.dayChangePct || 0) >= 0;
       const inrApprox = (usdInrRate && typeof q.cmp === "number")
         ? ` (≈ ₹${(q.cmp * usdInrRate).toLocaleString("en-IN", { maximumFractionDigits: 0 })})`
+        : "";
+      const chgDollar = typeof q.dayChange === "number"
+        ? `${q.dayChange >= 0 ? "+" : "-"}$${Math.abs(q.dayChange).toFixed(2)} `
         : "";
 
       resEl.innerHTML = `
@@ -493,7 +804,7 @@
               <span aria-hidden="true">&#8592;</span> Go Back to US Stocks
             </button>
           </div>
-          <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px; margin-bottom:18px;">
             <div>
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                 <span class="badge badge-success" style="font-size:0.75rem; background:#1d4ed8; color:#ffffff; padding:3px 8px; border-radius:4px; font-weight:700;">${esc(d.exchange || "US")}: ${esc(d.symbol)}</span>
@@ -504,24 +815,40 @@
                 <span style="font-size:2rem; font-weight:800; color:#0f172a;">${fmtUsd(q.cmp)}</span>
                 <span style="font-size:0.9rem; color:#475569; font-weight:600;">${esc(inrApprox)}</span>
                 <span style="font-size:0.98rem; font-weight:700; padding:4px 10px; border-radius:6px; background:${up ? "#f0fdf4" : "#fef2f2"}; color:${up ? "#16a34a" : "#dc2626"}; border:1px solid ${up ? "#bbf7d0" : "#fecaca"};">
-                  ${fmtPct(q.dayChangePct)}
+                  ${esc(chgDollar)}(${fmtPct(q.dayChangePct)})
                 </span>
               </div>
             </div>
             ${d.website ? `<a href="${esc(d.website)}" target="_blank" rel="noopener noreferrer" style="font-size:0.86rem; color:#2563eb; font-weight:700; text-decoration:none; padding:9px 14px; border-radius:8px; background:#eff6ff; border:1px solid #bfdbfe;">Company Website</a>` : ""}
           </div>
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-top:16px;">
-            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px;"><div style="font-size:0.75rem; color:#64748b;">Market Cap</div><strong style="font-size:0.95rem;">${f.marketCapM ? "$" + (f.marketCapM / 1000).toFixed(2) + "B" : "--"}</strong></div>
-            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px;"><div style="font-size:0.75rem; color:#64748b;">P/E (TTM)</div><strong style="font-size:0.95rem;">${f.peTTM ? Number(f.peTTM).toFixed(2) : "--"}</strong></div>
-            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px;"><div style="font-size:0.75rem; color:#64748b;">ROE (TTM)</div><strong style="font-size:0.95rem;">${f.roeTTM != null ? Number(f.roeTTM).toFixed(2) + "%" : "--"}</strong></div>
-            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px;"><div style="font-size:0.75rem; color:#64748b;">RSI (14)</div><strong style="font-size:0.95rem;">${d.technicals && d.technicals.rsi14 != null ? d.technicals.rsi14 : "--"}</strong></div>
+
+          <div class="company-tabs-bar" id="us-company-tabs">
+            <div class="company-tabs-track" role="tablist" aria-label="US Company Analysis Sections">
+              <button type="button" role="tab" class="company-tab-btn active" id="us-tab-overview" aria-selected="true" aria-controls="us-panel-overview" tabindex="0">Overview &amp; Ratios</button>
+              <button type="button" role="tab" class="company-tab-btn" id="us-tab-financials" aria-selected="false" aria-controls="us-panel-financials" tabindex="-1">Financials (SEC EDGAR)</button>
+              <button type="button" role="tab" class="company-tab-btn" id="us-tab-technicals" aria-selected="false" aria-controls="us-panel-technicals" tabindex="-1">Technicals &amp; RSI</button>
+              <button type="button" role="tab" class="company-tab-btn" id="us-tab-news" aria-selected="false" aria-controls="us-panel-news" tabindex="-1">Latest News</button>
+            </div>
           </div>
+
+          <section role="tabpanel" id="us-panel-overview" class="company-tab-panel" aria-labelledby="us-tab-overview" tabindex="0">
+            ${renderOverviewTab(d)}
+          </section>
+          <section role="tabpanel" id="us-panel-financials" class="company-tab-panel" aria-labelledby="us-tab-financials" tabindex="0" hidden></section>
+          <section role="tabpanel" id="us-panel-technicals" class="company-tab-panel" aria-labelledby="us-tab-technicals" tabindex="0" hidden>
+            ${renderTechnicalsTab(d)}
+          </section>
+          <section role="tabpanel" id="us-panel-news" class="company-tab-panel" aria-labelledby="us-tab-news" tabindex="0" hidden>
+            ${renderNewsTab(d)}
+          </section>
         </div>
       `;
       const backBtn = document.getElementById("btn-back-us-search");
       if (backBtn) backBtn.addEventListener("click", closeUsCompanyView);
+      setupCompanyTabs(d.symbol || sym);
       const ch = document.getElementById("us-company-heading");
       if (ch && typeof ch.focus === "function") ch.focus();
+      announceA11y(`Loaded US company analysis for ${d.name || sym}.`);
     } catch (_) {
       resEl.innerHTML = `
         <div style="padding:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px;">
@@ -535,6 +862,12 @@
   }
 
   function closeUsCompanyView() {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("symbol");
+      window.history.replaceState({}, "", url.toString());
+    } catch (_) {}
+
     const searchSec = document.getElementById("us-search-section");
     const benchSec = document.getElementById("us-benchmarks-section");
     const linksSec = document.getElementById("us-snapshot-links-section");
@@ -558,6 +891,14 @@
     loadBenchmarks();
     renderSnapshotLinks();
     loadUsTickers();
+
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const initialSym = params.get("symbol");
+      if (initialSym && initialSym.trim()) {
+        openUsCompanyPreview(initialSym.trim());
+      }
+    } catch (_) {}
 
     const inputEl = document.getElementById("us-stock-search");
     if (inputEl) {
