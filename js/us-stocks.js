@@ -1011,6 +1011,71 @@
     }
   }
 
+  async function loadUsPeersTab(sym, container) {
+    if (!container || container.getAttribute("data-loaded") === sym) return;
+    container.innerHTML = `<div style="padding:14px; color:#64748b;">Loading peer comparison for ${esc(sym)}...</div>`;
+    try {
+      const slot = getUsSlotMs();
+      const slotParam = slot ? `&slot=${slot}` : "";
+      const res = await fetch(`${WORKER_BASE}/api/us-peers?symbol=${encodeURIComponent(sym)}${slotParam}`);
+      if (!res.ok) throw new Error("Unavailable");
+      const data = await res.json();
+      const peers = Array.isArray(data.peers) ? data.peers : [];
+      container.setAttribute("data-loaded", sym);
+
+      if (!peers.length) {
+        container.innerHTML = `<p style="color:#64748b; margin:0;">No peer companies are available for ${esc(sym)}.</p>`;
+        return;
+      }
+
+      const nameMap = new Map(usTickers.map((t) => [t.s, t.n]));
+      const rowsHtml = peers.map((p) => {
+        const up = (p.dayChangePct || 0) >= 0;
+        const chgCol = up ? "#16a34a" : "#dc2626";
+        const cname = nameMap.get(p.symbol) || p.symbol;
+        const range52 = (typeof p.high52 === "number" && typeof p.low52 === "number")
+          ? `${fmtUsd(p.low52)} - ${fmtUsd(p.high52)}`
+          : "--";
+        return `
+          <tr style="border-bottom:1px solid #f1f5f9;">
+            <td style="padding:10px 14px;"><a href="#us-company-result" class="us-peer-pick" data-sym="${esc(p.symbol)}" style="font-weight:800; color:#1d4ed8; text-decoration:none;">${esc(p.symbol)}</a></td>
+            <td style="padding:10px 14px; font-weight:600; color:#0f172a;">${esc(cname)}</td>
+            <td style="padding:10px 14px; text-align:right; font-weight:700;">${fmtUsd(p.cmp)}</td>
+            <td style="padding:10px 14px; text-align:right; font-weight:800; color:${chgCol};">${fmtPct(p.dayChangePct)}</td>
+            <td style="padding:10px 14px; text-align:right; color:#475569;">${esc(range52)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      container.innerHTML = `
+        <h3 style="margin:0 0 10px 0; font-size:1.05rem; color:#0f172a; font-weight:800;">Industry Peer Comparison</h3>
+        <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="US Peer Comparison Table" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px;">
+          <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.88rem; min-width:540px;">
+            <thead>
+              <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.76rem; text-transform:uppercase;">
+                <th scope="col" style="padding:10px 14px; text-align:left;">Ticker</th>
+                <th scope="col" style="padding:10px 14px; text-align:left;">Company</th>
+                <th scope="col" style="padding:10px 14px; text-align:right;">Price ($)</th>
+                <th scope="col" style="padding:10px 14px; text-align:right;">Change %</th>
+                <th scope="col" style="padding:10px 14px; text-align:right;">52W Range</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      `;
+
+      container.querySelectorAll(".us-peer-pick").forEach((a) => {
+        a.addEventListener("click", function (e) {
+          e.preventDefault();
+          openUsCompanyPreview(this.getAttribute("data-sym"));
+        });
+      });
+    } catch (_) {
+      container.innerHTML = `<p style="color:#dc2626; margin:0;">Unable to load peers for ${esc(sym)} right now.</p>`;
+    }
+  }
+
   function setupCompanyTabs(sym) {
     const tabBtns = Array.from(document.querySelectorAll("#us-company-tabs .company-tab-btn"));
     const tabPanels = Array.from(document.querySelectorAll("#us-company-result .company-tab-panel"));
@@ -1029,6 +1094,8 @@
       });
       if (targetId === "us-panel-financials") {
         loadUsFinancialsTab(sym, document.getElementById("us-panel-financials"));
+      } else if (targetId === "us-panel-peers") {
+        loadUsPeersTab(sym, document.getElementById("us-panel-peers"));
       }
       if (shouldFocus && typeof btn.focus === "function") btn.focus();
     }
@@ -1121,6 +1188,7 @@
               <button type="button" role="tab" class="company-tab-btn active" id="us-tab-overview" aria-selected="true" aria-controls="us-panel-overview" tabindex="0">Overview</button>
               <button type="button" role="tab" class="company-tab-btn" id="us-tab-financials" aria-selected="false" aria-controls="us-panel-financials" tabindex="-1">Financials</button>
               <button type="button" role="tab" class="company-tab-btn" id="us-tab-technicals" aria-selected="false" aria-controls="us-panel-technicals" tabindex="-1">Technicals</button>
+              <button type="button" role="tab" class="company-tab-btn" id="us-tab-peers" aria-selected="false" aria-controls="us-panel-peers" tabindex="-1">Peers</button>
               <button type="button" role="tab" class="company-tab-btn" id="us-tab-news" aria-selected="false" aria-controls="us-panel-news" tabindex="-1">News</button>
             </div>
           </div>
@@ -1132,6 +1200,7 @@
           <section role="tabpanel" id="us-panel-technicals" class="company-tab-panel" aria-labelledby="us-tab-technicals" tabindex="0" hidden>
             ${renderTechnicalsTab(d)}
           </section>
+          <section role="tabpanel" id="us-panel-peers" class="company-tab-panel" aria-labelledby="us-tab-peers" tabindex="0" hidden></section>
           <section role="tabpanel" id="us-panel-news" class="company-tab-panel" aria-labelledby="us-tab-news" tabindex="0" hidden>
             ${renderNewsTab(d)}
           </section>

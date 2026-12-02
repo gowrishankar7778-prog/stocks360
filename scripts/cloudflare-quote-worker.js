@@ -970,6 +970,78 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
     }
 
     // -------------------------------------------------------------
+    // US STOCKS: PEERS COMPARISON (/api/us-peers)
+    // -------------------------------------------------------------
+    if (url.pathname === '/api/us-peers') {
+      const rawSym = (url.searchParams.get('symbol') || '').trim().toUpperCase();
+      if (!rawSym) {
+        return new Response(JSON.stringify({ error: 'Missing symbol parameter' }), {
+          status: 400,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+
+      const cacheKey = new Request(url.toString(), request);
+      const cache = caches.default;
+      const cached = await cache.match(cacheKey);
+      if (cached) return cached;
+
+      const token = env.FINNHUB_API_KEY || '';
+      if (!token) {
+        return new Response(JSON.stringify({ symbol: rawSym, peers: [] }), {
+          status: 200,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+
+      try {
+        const pRes = await fetch(`https://finnhub.io/api/v1/stock/peers?symbol=${encodeURIComponent(rawSym)}&token=${encodeURIComponent(token)}`);
+        const pArr = pRes.ok ? await pRes.json() : [];
+        const peerSyms = Array.isArray(pArr)
+          ? pArr
+              .map(s => String(s || '').trim().toUpperCase())
+              .filter(s => s && s !== rawSym && /^[A-Z0-9-]{1,6}$/.test(s))
+              .slice(0, 8)
+          : [];
+
+        const quotes = await Promise.all(
+          peerSyms.map(async (sym) => {
+            const q = await resolveQuotePayload(sym, 'US', '');
+            if (!q || typeof q.cmp !== 'number') return null;
+            return {
+              symbol: sym,
+              cmp: q.cmp,
+              dayChangePct: q.dayChangePct,
+              high52: q.high52,
+              low52: q.low52
+            };
+          })
+        );
+
+        const out = {
+          symbol: rawSym,
+          peers: quotes.filter(Boolean),
+          timestamp: Date.now()
+        };
+        const response = new Response(JSON.stringify(out), {
+          status: 200,
+          headers: {
+            ...headers,
+            'Content-Type': 'application/json',
+            'Cache-Control': 'public, max-age=900'
+          }
+        });
+        ctx.waitUntil(cache.put(cacheKey, response.clone()));
+        return response;
+      } catch (err) {
+        return new Response(JSON.stringify({ error: 'US peers error', details: err.message }), {
+          status: 500,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+    }
+
+    // -------------------------------------------------------------
     // 15-MINUTE DELAYED QUOTE PROXY (/quote)
     // -------------------------------------------------------------
     if (url.pathname !== '/quote' && url.pathname !== '/') {
