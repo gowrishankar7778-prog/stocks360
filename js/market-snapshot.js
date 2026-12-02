@@ -540,7 +540,7 @@
             <p id="snapshot-segment-subtitle" style="margin:3px 0 0 0; font-size:0.8rem; color:#64748b;">${esc(subtitle)}</p>
           </div>
           <button type="button" id="btn-close-snapshot-segment" class="btn-secondary" style="padding:6px 12px; font-size:0.82rem; font-weight:700; border-radius:6px; cursor:pointer;">
-            Close Table &#10005;
+            Close Table
           </button>
         </div>
         ${bodyHtml}

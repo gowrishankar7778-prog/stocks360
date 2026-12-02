@@ -799,7 +799,7 @@ document.addEventListener("DOMContentLoaded", function () {
               ${sourceNote}
             </div>
           </div>
-          <button type="button" id="home-metals-close-btn" aria-label="Close rate details" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:3px 9px; font-size:0.78rem; font-weight:700; color:#475569; cursor:pointer;">Close &times;</button>
+          <button type="button" id="home-metals-close-btn" aria-label="Close rate details" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:3px 9px; font-size:0.78rem; font-weight:700; color:#475569; cursor:pointer;">Close</button>
         </div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px;">
           ${cards.map(function (c) {
