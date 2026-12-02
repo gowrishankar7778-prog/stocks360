@@ -737,8 +737,45 @@
     const crossText = t.goldenCross === true ? "Golden Cross (SMA 50 > SMA 200)" : (t.goldenCross === false ? "Bearish (SMA 50 < SMA 200)" : "--");
     const crossCol = t.goldenCross === true ? "#16a34a" : (t.goldenCross === false ? "#dc2626" : "#64748b");
 
+    const macdBull = typeof t.macdHist === "number" ? t.macdHist >= 0 : null;
+    const macdSub = (typeof t.macdSignal === "number" && typeof t.macdHist === "number")
+      ? `Signal: ${t.macdSignal.toFixed(2)} • Hist: ${t.macdHist >= 0 ? "+" : ""}${t.macdHist.toFixed(2)}`
+      : "";
+
+    let bbPosText = "--";
+    if (typeof t.bbUpper === "number" && typeof t.bbLower === "number") {
+      bbPosText = `${fmtUsd(t.bbLower)} – ${fmtUsd(t.bbUpper)}`;
+    }
+    let bbBadge = "";
+    if (cmp != null && typeof t.bbUpper === "number" && typeof t.bbLower === "number") {
+      bbBadge = cmp > t.bbUpper ? "Above Upper Band" : (cmp < t.bbLower ? "Below Lower Band" : "Inside Bands");
+    }
+
+    const atrPct = (cmp != null && cmp > 0 && typeof t.atr14 === "number")
+      ? ` (${((t.atr14 / cmp) * 100).toFixed(2)}% daily range)`
+      : "";
+
+    const h52 = d.quote && typeof d.quote.high52 === "number" ? d.quote.high52 : null;
+    const l52 = d.quote && typeof d.quote.low52 === "number" ? d.quote.low52 : null;
+    let pos52Html = "";
+    if (cmp != null && h52 != null && l52 != null && h52 > l52) {
+      const pctPos = Math.max(0, Math.min(100, ((cmp - l52) / (h52 - l52)) * 100));
+      pos52Html = `
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px; margin-bottom:18px;">
+          <div style="display:flex; justify-content:space-between; font-size:0.78rem; color:#475569; font-weight:700; margin-bottom:6px;">
+            <span>52W Low: ${fmtUsd(l52)}</span>
+            <span>52-Week Position: ${pctPos.toFixed(0)}%</span>
+            <span>52W High: ${fmtUsd(h52)}</span>
+          </div>
+          <div style="height:8px; background:#e2e8f0; border-radius:999px; overflow:hidden;">
+            <div style="width:${pctPos.toFixed(1)}%; height:100%; background:#2563eb; border-radius:999px;"></div>
+          </div>
+        </div>
+      `;
+    }
+
     return `
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:18px;">
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:16px;">
         <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px;">
           <div style="font-size:0.75rem; color:#64748b; font-weight:600;">RSI (14-Day)</div>
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:4px;">
@@ -747,14 +784,26 @@
           </div>
         </div>
         <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px;">
-          <div style="font-size:0.75rem; color:#64748b; font-weight:600;">MACD Line (12, 26)</div>
-          <strong style="display:block; font-size:1.25rem; color:#0f172a; margin-top:4px;">${typeof t.macdLine === "number" ? t.macdLine.toFixed(2) : "--"}</strong>
+          <div style="font-size:0.75rem; color:#64748b; font-weight:600;">MACD (12, 26, 9)</div>
+          <strong style="display:block; font-size:1.25rem; color:${macdBull === true ? "#16a34a" : (macdBull === false ? "#dc2626" : "#0f172a")}; margin-top:4px;">${typeof t.macdLine === "number" ? t.macdLine.toFixed(2) : "--"}</strong>
+          ${macdSub ? `<span style="display:block; font-size:0.72rem; color:#475569; margin-top:2px;">${esc(macdSub)}</span>` : ""}
+        </div>
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px;">
+          <div style="font-size:0.75rem; color:#64748b; font-weight:600;">Bollinger Bands (20, 2)</div>
+          <strong style="display:block; font-size:0.98rem; color:#0f172a; margin-top:5px;">${esc(bbPosText)}</strong>
+          ${bbBadge ? `<span style="display:block; font-size:0.72rem; color:#475569; margin-top:2px;">${esc(bbBadge)}</span>` : ""}
+        </div>
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px;">
+          <div style="font-size:0.75rem; color:#64748b; font-weight:600;">ATR (14-Day Volatility)</div>
+          <strong style="display:block; font-size:1.1rem; color:#0f172a; margin-top:5px;">${typeof t.atr14 === "number" ? fmtUsd(t.atr14) : "--"}</strong>
+          ${atrPct ? `<span style="display:block; font-size:0.72rem; color:#475569; margin-top:2px;">${esc(atrPct)}</span>` : ""}
         </div>
         <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px;">
           <div style="font-size:0.75rem; color:#64748b; font-weight:600;">Long-Term Trend</div>
           <strong style="display:block; font-size:0.95rem; color:${crossCol}; margin-top:6px;">${esc(crossText)}</strong>
         </div>
       </div>
+      ${pos52Html}
       <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Moving Averages Table" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.88rem; min-width:420px;">
           <thead>

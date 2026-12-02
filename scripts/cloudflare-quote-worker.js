@@ -576,6 +576,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
 
         const rawTimestamps = (result && Array.isArray(result.timestamp)) ? result.timestamp : [];
         const rawCloses = (result && result.indicators && result.indicators.quote && result.indicators.quote[0] && result.indicators.quote[0].close) || [];
+        const rawHighs = (result && result.indicators && result.indicators.quote && result.indicators.quote[0] && result.indicators.quote[0].high) || [];
+        const rawLows = (result && result.indicators && result.indicators.quote && result.indicators.quote[0] && result.indicators.quote[0].low) || [];
         const rawVols = (result && result.indicators && result.indicators.quote && result.indicators.quote[0] && result.indicators.quote[0].volume) || [];
         const chartSeries = [];
         for (let i = 0; i < rawCloses.length; i++) {
@@ -635,6 +637,35 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           if (avgL === 0) return 100;
           return Number((100 - 100 / (1 + avgG / avgL)).toFixed(2));
         };
+        const emaSeries = (arr, n) => {
+          if (arr.length < n) return [];
+          const k = 2 / (n + 1);
+          const out = new Array(arr.length).fill(null);
+          let val = arr.slice(0, n).reduce((a, b) => a + b, 0) / n;
+          out[n - 1] = val;
+          for (let i = n; i < arr.length; i++) {
+            val = arr[i] * k + val * (1 - k);
+            out[i] = val;
+          }
+          return out;
+        };
+        const ema12Arr = emaSeries(closes, 12);
+        const ema26Arr = emaSeries(closes, 26);
+        let macdLine = null, macdSignal = null, macdHist = null;
+        const macdRaw = [];
+        for (let i = 0; i < closes.length; i++) {
+          if (ema12Arr[i] != null && ema26Arr[i] != null) macdRaw.push(ema12Arr[i] - ema26Arr[i]);
+        }
+        if (macdRaw.length >= 9) {
+          const sigArr = emaSeries(macdRaw, 9);
+          const lastM = macdRaw[macdRaw.length - 1];
+          const lastS = sigArr[sigArr.length - 1];
+          macdLine = Number(lastM.toFixed(2));
+          macdSignal = lastS != null ? Number(lastS.toFixed(2)) : null;
+          macdHist = lastS != null ? Number((lastM - lastS).toFixed(2)) : null;
+        } else if (macdRaw.length) {
+          macdLine = Number(macdRaw[macdRaw.length - 1].toFixed(2));
+        }
         const ema12 = ema(closes, 12);
         const ema26 = ema(closes, 26);
         const sma20 = sma(closes, 20);
@@ -644,6 +675,34 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         const ema50 = ema(closes, 50);
         const ema200 = ema(closes, 200);
         const rsi14 = calcRsi(closes, 14);
+
+        let bbUpper = null, bbLower = null;
+        if (sma20 != null && closes.length >= 20) {
+          const last20 = closes.slice(-20);
+          const variance = last20.reduce((s, v) => s + Math.pow(v - sma20, 2), 0) / 20;
+          const std20 = Math.sqrt(variance);
+          bbUpper = Number((sma20 + 2 * std20).toFixed(2));
+          bbLower = Number((sma20 - 2 * std20).toFixed(2));
+        }
+
+        let atr14 = null;
+        const ohlcClean = [];
+        for (let i = 0; i < rawCloses.length; i++) {
+          if (typeof rawCloses[i] === 'number' && typeof rawHighs[i] === 'number' && typeof rawLows[i] === 'number') {
+            ohlcClean.push({ c: rawCloses[i], h: rawHighs[i], l: rawLows[i] });
+          }
+        }
+        if (ohlcClean.length >= 15) {
+          const trs = [];
+          for (let i = 1; i < ohlcClean.length; i++) {
+            const cur = ohlcClean[i];
+            const prevC = ohlcClean[i - 1].c;
+            trs.push(Math.max(cur.h - cur.l, Math.abs(cur.h - prevC), Math.abs(cur.l - prevC)));
+          }
+          if (trs.length >= 14) {
+            atr14 = Number((trs.slice(-14).reduce((a, b) => a + b, 0) / 14).toFixed(2));
+          }
+        }
         const validVols = rawVols.filter(v => typeof v === 'number' && Number.isFinite(v));
         const latestVol = validVols.length ? validVols[validVols.length - 1] : null;
         const avgVol10 = validVols.length >= 10 ? Math.round(validVols.slice(-10).reduce((a, b) => a + b, 0) / 10) : null;
@@ -695,7 +754,12 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
             sma20, sma50, sma200,
             ema20, ema50, ema200,
             rsi14,
-            macdLine: (ema12 != null && ema26 != null) ? Number((ema12 - ema26).toFixed(2)) : null,
+            macdLine,
+            macdSignal,
+            macdHist,
+            bbUpper,
+            bbLower,
+            atr14,
             goldenCross: (sma50 != null && sma200 != null) ? sma50 > sma200 : null
           },
           news: Array.isArray(newsRes) ? newsRes.slice(0, 10).map(n => ({
