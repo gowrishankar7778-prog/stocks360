@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-02T11:48:39.177Z",
+  "updatedAt": "2026-12-02T12:22:09.361Z",
   "source": "Official NSE & BSE Market Data, FII/DII, Indices, Price Bands, and Derivatives Records",
   "fiiDiiLatest": {
     "date": "2026-11-30",
@@ -116,9 +116,9 @@
     "adRatio": 0.72,
     "nearHigh52": 707,
     "nearLow52": 902,
-    "goldenCrossCount": 1483,
+    "goldenCrossCount": 1494,
     "aboveDma200": 2229,
-    "sessionLabel": "Today (2 Dec), 5:18 pm IST",
+    "sessionLabel": "Today (2 Dec), 5:51 pm IST",
     "topSectors": [
       {
         "sector": "Pharmaceuticals & Healthcare",
@@ -4877,62 +4877,62 @@
     ]
   },
   "bseFoSnapshot": {
-    "tradeDate": "2026-12-01",
+    "tradeDate": "2026-12-02",
     "indexPcr": [
       {
         "symbol": "SENSEX",
         "isIndex": true,
-        "underlyingPrice": 84483.08,
-        "ceOi": 24303645,
-        "peOi": 20655340,
-        "futOi": 39975,
-        "totalOi": 44998960,
-        "totalChgOi": 14308595,
-        "chgOiPct": 46.62,
-        "pcrOi": 0.85
+        "underlyingPrice": 83630.69,
+        "ceOi": 49891465,
+        "peOi": 33270540,
+        "futOi": 41415,
+        "totalOi": 83203420,
+        "totalChgOi": 38204460,
+        "chgOiPct": 84.9,
+        "pcrOi": 0.67
       },
       {
         "symbol": "BANKEX",
         "isIndex": true,
-        "underlyingPrice": 72310.54,
-        "ceOi": 3090,
-        "peOi": 3660,
-        "futOi": 60,
-        "totalOi": 6810,
-        "totalChgOi": 540,
-        "chgOiPct": 8.61,
-        "pcrOi": 1.18
+        "underlyingPrice": 71760.97,
+        "ceOi": 5010,
+        "peOi": 4080,
+        "futOi": 120,
+        "totalOi": 9210,
+        "totalChgOi": 2400,
+        "chgOiPct": 35.24,
+        "pcrOi": 0.81
       },
       {
         "symbol": "FOCIT",
         "isIndex": true,
-        "underlyingPrice": 39683.31,
-        "ceOi": 2115,
-        "peOi": 1440,
-        "futOi": 1125,
-        "totalOi": 4680,
-        "totalChgOi": 1035,
-        "chgOiPct": 28.4,
-        "pcrOi": 0.68
+        "underlyingPrice": 38863.38,
+        "ceOi": 2205,
+        "peOi": 1485,
+        "futOi": 1395,
+        "totalOi": 5085,
+        "totalChgOi": 405,
+        "chgOiPct": 8.65,
+        "pcrOi": 0.67
       }
     ],
     "topStockOi": [
       {
         "symbol": "NBCC",
         "isIndex": false,
-        "underlyingPrice": 76.27,
+        "underlyingPrice": 74.7,
         "ceOi": 0,
         "peOi": 0,
         "futOi": 6500,
         "totalOi": 6500,
-        "totalChgOi": 6500,
+        "totalChgOi": 0,
         "chgOiPct": 0,
         "pcrOi": null
       },
       {
         "symbol": "IRFC",
         "isIndex": false,
-        "underlyingPrice": 82.2,
+        "underlyingPrice": 80.24,
         "ceOi": 5425,
         "peOi": 0,
         "futOi": 0,
@@ -4944,7 +4944,7 @@
       {
         "symbol": "ADANIPOWER",
         "isIndex": false,
-        "underlyingPrice": 200.55,
+        "underlyingPrice": 198.47,
         "ceOi": 0,
         "peOi": 0,
         "futOi": 3550,
@@ -4956,7 +4956,7 @@
       {
         "symbol": "BANKBARODA",
         "isIndex": false,
-        "underlyingPrice": 277.5,
+        "underlyingPrice": 277.95,
         "ceOi": 0,
         "peOi": 0,
         "futOi": 2925,
@@ -4966,21 +4966,9 @@
         "pcrOi": null
       },
       {
-        "symbol": "AXISBANK",
-        "isIndex": false,
-        "underlyingPrice": 1410.4,
-        "ceOi": 0,
-        "peOi": 625,
-        "futOi": 1875,
-        "totalOi": 2500,
-        "totalChgOi": 1875,
-        "chgOiPct": 300,
-        "pcrOi": null
-      },
-      {
         "symbol": "BHEL",
         "isIndex": false,
-        "underlyingPrice": 446.35,
+        "underlyingPrice": 446.5,
         "ceOi": 0,
         "peOi": 2500,
         "futOi": 0,
@@ -4990,9 +4978,21 @@
         "pcrOi": null
       },
       {
+        "symbol": "AXISBANK",
+        "isIndex": false,
+        "underlyingPrice": 1408.8,
+        "ceOi": 0,
+        "peOi": 0,
+        "futOi": 1875,
+        "totalOi": 1875,
+        "totalChgOi": -625,
+        "chgOiPct": -25,
+        "pcrOi": null
+      },
+      {
         "symbol": "JSWSTEEL",
         "isIndex": false,
-        "underlyingPrice": 1333.4,
+        "underlyingPrice": 1322.5,
         "ceOi": 0,
         "peOi": 0,
         "futOi": 675,
@@ -5002,45 +5002,45 @@
         "pcrOi": null
       },
       {
-        "symbol": "JINDALSTEL",
+        "symbol": "DRREDDY",
         "isIndex": false,
-        "underlyingPrice": 1143.8,
+        "underlyingPrice": 1365.8,
         "ceOi": 625,
         "peOi": 0,
         "futOi": 0,
         "totalOi": 625,
-        "totalChgOi": 625,
+        "totalChgOi": 0,
         "chgOiPct": 0,
         "pcrOi": 0
       },
       {
-        "symbol": "DRREDDY",
+        "symbol": "JINDALSTEL",
         "isIndex": false,
-        "underlyingPrice": 1378.3,
+        "underlyingPrice": 1134.3,
         "ceOi": 625,
         "peOi": 0,
         "futOi": 0,
         "totalOi": 625,
-        "totalChgOi": 625,
+        "totalChgOi": 0,
         "chgOiPct": 0,
         "pcrOi": 0
       },
       {
         "symbol": "CIPLA",
         "isIndex": false,
-        "underlyingPrice": 1455.6,
+        "underlyingPrice": 1433.2,
         "ceOi": 425,
         "peOi": 0,
         "futOi": 0,
         "totalOi": 425,
-        "totalChgOi": 425,
+        "totalChgOi": 0,
         "chgOiPct": 0,
         "pcrOi": 0
       },
       {
         "symbol": "MCX",
         "isIndex": false,
-        "underlyingPrice": 3990,
+        "underlyingPrice": 3930,
         "ceOi": 0,
         "peOi": 225,
         "futOi": 0,
@@ -5050,9 +5050,33 @@
         "pcrOi": null
       },
       {
+        "symbol": "TCS",
+        "isIndex": false,
+        "underlyingPrice": 2522.3,
+        "ceOi": 0,
+        "peOi": 0,
+        "futOi": 225,
+        "totalOi": 225,
+        "totalChgOi": 225,
+        "chgOiPct": 0,
+        "pcrOi": null
+      },
+      {
+        "symbol": "TITAN",
+        "isIndex": false,
+        "underlyingPrice": 4600.7,
+        "ceOi": 175,
+        "peOi": 0,
+        "futOi": 0,
+        "totalOi": 175,
+        "totalChgOi": 175,
+        "chgOiPct": 0,
+        "pcrOi": 0
+      },
+      {
         "symbol": "LT",
         "isIndex": false,
-        "underlyingPrice": 4132.4,
+        "underlyingPrice": 4110,
         "ceOi": 175,
         "peOi": 0,
         "futOi": 0,
@@ -5064,12 +5088,12 @@
       {
         "symbol": "DIXON",
         "isIndex": false,
-        "underlyingPrice": 13300,
+        "underlyingPrice": 13187,
         "ceOi": 100,
         "peOi": 0,
         "futOi": 0,
         "totalOi": 100,
-        "totalChgOi": 100,
+        "totalChgOi": 0,
         "chgOiPct": 0,
         "pcrOi": 0
       }

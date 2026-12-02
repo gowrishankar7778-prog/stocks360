@@ -1,118 +1,7 @@
 {
-  "updatedAt": "2026-12-02T11:49:27.088Z",
+  "updatedAt": "2026-12-02T12:22:43.160Z",
   "source": "Official NSE Mainboard & SME IPO Disclosures",
   "openIpos": [
-    {
-      "symbol": "AIRPRO",
-      "companyName": "Airpro Technology India Limited",
-      "series": "SME",
-      "issueStartDate": "27-Nov-2026",
-      "issueEndDate": "01-Dec-2026",
-      "issuePrice": "Rs.99",
-      "issueSizeText": "36.00 L Shares",
-      "status": "Active",
-      "issueShares": 3600000,
-      "upperPrice": 99,
-      "issueSizeCr": 35.64,
-      "sharesOffered": 3600000,
-      "sharesBid": 6351600,
-      "totalSubscriptionTimes": 1.76,
-      "lotSize": null,
-      "minInvestment": null,
-      "research": {
-        "issueType": "",
-        "issueStructure": "",
-        "faceValue": "",
-        "tickSize": "",
-        "bidLotText": "",
-        "lotSize": null,
-        "minInvestment": null,
-        "discount": "",
-        "maxRetailAmount": "",
-        "maxEmployeeAmount": "",
-        "maxShareholderAmount": "",
-        "marketTimings": "",
-        "upiCutoff": "",
-        "leadManagers": "",
-        "sponsorBank": "",
-        "registrarName": "",
-        "registrarAddress": "",
-        "registrarContact": "",
-        "documents": [],
-        "subscription": [
-          {
-            "srNo": "1",
-            "category": "Qualified Institutional Buyers(QIBs)",
-            "offeredShares": 0,
-            "bidShares": 0,
-            "times": 0
-          },
-          {
-            "srNo": "1(a)",
-            "category": "Foreign Institutional Investors(FIIs)",
-            "offeredShares": null,
-            "bidShares": 0,
-            "times": null
-          },
-          {
-            "srNo": "1(b)",
-            "category": "Domestic Financial Institutions(Banks/ Financial Institutions(FIs)/ Insurance Companies)",
-            "offeredShares": null,
-            "bidShares": 0,
-            "times": null
-          },
-          {
-            "srNo": "1(c)",
-            "category": "Mutual funds",
-            "offeredShares": null,
-            "bidShares": 0,
-            "times": null
-          },
-          {
-            "srNo": "1(d)",
-            "category": "Others",
-            "offeredShares": null,
-            "bidShares": 0,
-            "times": null
-          },
-          {
-            "srNo": "2",
-            "category": "Non Institutional Investors",
-            "offeredShares": 0,
-            "bidShares": 2216400,
-            "times": 0
-          },
-          {
-            "srNo": "2(a)",
-            "category": "Corporates",
-            "offeredShares": null,
-            "bidShares": 208800,
-            "times": null
-          },
-          {
-            "srNo": "2(b)",
-            "category": "Individuals(Other than RIIs)",
-            "offeredShares": null,
-            "bidShares": 1924800,
-            "times": null
-          },
-          {
-            "srNo": "2(c)",
-            "category": "others",
-            "offeredShares": null,
-            "bidShares": 82800,
-            "times": null
-          },
-          {
-            "srNo": "",
-            "category": "Total",
-            "offeredShares": 0,
-            "bidShares": 2216400,
-            "times": 0
-          }
-        ]
-      }
-    },
     {
       "symbol": "MATANGI",
       "companyName": "Matangi Rubber Limited",
@@ -126,8 +15,8 @@
       "upperPrice": 172,
       "issueSizeCr": 87.61,
       "sharesOffered": 5093891,
-      "sharesBid": 25193808,
-      "totalSubscriptionTimes": 4.95,
+      "sharesBid": 91512081,
+      "totalSubscriptionTimes": 17.97,
       "lotSize": 87,
       "minInvestment": 14964,
       "research": {
@@ -314,8 +203,8 @@
       "upperPrice": 180,
       "issueSizeCr": 38.88,
       "sharesOffered": 2160000,
-      "sharesBid": 10043200,
-      "totalSubscriptionTimes": 4.65,
+      "sharesBid": 16819200,
+      "totalSubscriptionTimes": 7.79,
       "lotSize": null,
       "minInvestment": null,
       "research": {
@@ -446,6 +335,44 @@
           }
         ]
       }
+    },
+    {
+      "symbol": "MONOMARK",
+      "companyName": "Monomark Engineering (India) Limited",
+      "series": "EQ",
+      "issueStartDate": "02-Dec-2026",
+      "issueEndDate": "04-Dec-2026",
+      "issuePrice": "Rs.60 to Rs.65",
+      "issueSizeText": "1.89 Cr Shares",
+      "status": "Active",
+      "issueShares": 18909900,
+      "upperPrice": 65,
+      "issueSizeCr": 122.91,
+      "sharesOffered": 18909900,
+      "sharesBid": 86714100,
+      "totalSubscriptionTimes": 4.59,
+      "lotSize": null,
+      "minInvestment": null,
+      "research": null
+    },
+    {
+      "symbol": "SWARA",
+      "companyName": "Swara Baby Products Limited",
+      "series": "EQ",
+      "issueStartDate": "02-Dec-2026",
+      "issueEndDate": "04-Dec-2026",
+      "issuePrice": "Rs.105 to Rs.111",
+      "issueSizeText": "5.34 Cr Shares",
+      "status": "Active",
+      "issueShares": 53381578,
+      "upperPrice": 111,
+      "issueSizeCr": 592.54,
+      "sharesOffered": 53381578,
+      "sharesBid": 8030070,
+      "totalSubscriptionTimes": 0.15,
+      "lotSize": null,
+      "minInvestment": null,
+      "research": null
     }
   ],
   "upcomingIpos": [

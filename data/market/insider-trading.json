@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-02T11:48:35.565Z",
+  "updatedAt": "2026-12-02T12:22:04.300Z",
   "source": "Official NSE SEBI PIT V2.0 Insider Trading Disclosures (XBRL)",
   "latestTradeDate": "02-DEC-2026",
   "availableDates": [
@@ -932,7 +932,7 @@
     "22-FEB-2016",
     "22-DEC-2015"
   ],
-  "totalDeals": 3545,
+  "totalDeals": 3550,
   "deals": [
     {
       "date": "02-DEC-2026",
@@ -1006,6 +1006,20 @@
     },
     {
       "date": "02-DEC-2026",
+      "symbol": "DMART",
+      "companyName": "AVENUE SUPERMARTS LIMITED",
+      "clientName": "Elvin Elias Machado",
+      "category": "Director",
+      "mode": "Market Sale",
+      "dealType": "Director • Market Sale",
+      "side": "SELL",
+      "quantity": 6000,
+      "price": 3586.53,
+      "valueCr": 2.15,
+      "postPct": 0.05
+    },
+    {
+      "date": "02-DEC-2026",
       "symbol": "HEROMOTORS",
       "companyName": "HERO MOTORS LIMITED",
       "clientName": "Keshav Misra",
@@ -1045,6 +1059,20 @@
       "price": 1543.91,
       "valueCr": 1.89,
       "postPct": 2.69
+    },
+    {
+      "date": "02-DEC-2026",
+      "symbol": "DMART",
+      "companyName": "AVENUE SUPERMARTS LIMITED",
+      "clientName": "Mahesh Sitaram Pawar",
+      "category": "Designated Person",
+      "mode": "Market Sale",
+      "dealType": "Designated Person • Market Sale",
+      "side": "SELL",
+      "quantity": 2950,
+      "price": 3603,
+      "valueCr": 1.06,
+      "postPct": 0.04
     },
     {
       "date": "02-DEC-2026",
@@ -1101,6 +1129,34 @@
       "price": 146.89,
       "valueCr": 0.75,
       "postPct": 0.05
+    },
+    {
+      "date": "02-DEC-2026",
+      "symbol": "DMART",
+      "companyName": "AVENUE SUPERMARTS LIMITED",
+      "clientName": "Jaideep Suresh Soman",
+      "category": "Designated Person",
+      "mode": "Market Sale",
+      "dealType": "Designated Person • Market Sale",
+      "side": "SELL",
+      "quantity": 1000,
+      "price": 3610,
+      "valueCr": 0.36,
+      "postPct": 0.02
+    },
+    {
+      "date": "02-DEC-2026",
+      "symbol": "DMART",
+      "companyName": "AVENUE SUPERMARTS LIMITED",
+      "clientName": "Parag B Lokhande",
+      "category": "Designated Person",
+      "mode": "Market Sale",
+      "dealType": "Designated Person • Market Sale",
+      "side": "SELL",
+      "quantity": 600,
+      "price": 3601.25,
+      "valueCr": 0.22,
+      "postPct": 0.02
     },
     {
       "date": "02-DEC-2026",
@@ -1171,6 +1227,20 @@
       "price": 371.45,
       "valueCr": 0.07,
       "postPct": 0.49
+    },
+    {
+      "date": "02-DEC-2026",
+      "symbol": "TREEHOUSE",
+      "companyName": "Tree House Education & Accessories Limited",
+      "clientName": "Abhishek Bhatia",
+      "category": "Promoter Group",
+      "mode": "Market Purchase",
+      "dealType": "Promoter Group • Market Purchase",
+      "side": "BUY",
+      "quantity": 73700,
+      "price": 5.92,
+      "valueCr": 0.04,
+      "postPct": 4.25
     },
     {
       "date": "02-DEC-2026",
