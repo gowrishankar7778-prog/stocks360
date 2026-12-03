@@ -63,6 +63,7 @@ jobs:
         if: steps.market_check.outputs.is_open == 'true' && steps.market_check.outputs.only_delivery != 'true'
         run: |
           node scripts/update-company-fundamentals.js --all
+          node scripts/build-super-investors.js
 
       - name: Synchronize Official NSE FII/DII Flows & Market Breadth
         if: steps.market_check.outputs.is_open == 'true'
