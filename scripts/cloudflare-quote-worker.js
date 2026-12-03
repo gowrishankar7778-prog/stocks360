@@ -176,8 +176,33 @@ export default {
         if (cached) {
           const hitHeaders = new Headers(cached.headers);
           Object.entries(headers).forEach(([k, v]) => hitHeaders.set(k, v));
-          hitHeaders.set('X-TTS-Cache', 'HIT');
+          hitHeaders.set('X-TTS-Cache', 'EDGE-HIT');
           return new Response(cached.body, { status: 200, headers: hitHeaders });
+        }
+      }
+
+      const hashBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${voiceName}|${speakingRate}|${text}`));
+      const hashHex = Array.from(new Uint8Array(hashBuf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      const kvKey = `tts:${voiceName}:${speakingRate}:${hashHex}`;
+
+      if (env && env.TTS_AUDIO_KV) {
+        try {
+          const storedMp3 = await env.TTS_AUDIO_KV.get(kvKey, { type: 'arrayBuffer' });
+          if (storedMp3 && storedMp3.byteLength > 0) {
+            const kvHeaders = {
+              ...headers,
+              'Content-Type': 'audio/mpeg',
+              'Cache-Control': 'public, max-age=31536000, immutable',
+              'X-TTS-Cache': 'KV-HIT'
+            };
+            const kvRes = new Response(storedMp3, { status: 200, headers: kvHeaders });
+            if (cache && ctx && typeof ctx.waitUntil === 'function') {
+              ctx.waitUntil(cache.put(cacheKey, kvRes.clone()));
+            }
+            return kvRes;
+          }
+        } catch (_) {
+          // Fall through to Google TTS on transient KV read error
         }
       }
 
@@ -218,13 +243,18 @@ export default {
         const audioHeaders = {
           ...headers,
           'Content-Type': 'audio/mpeg',
-          'Cache-Control': 'public, max-age=86400',
+          'Cache-Control': 'public, max-age=31536000, immutable',
           'X-TTS-Cache': 'MISS'
         };
 
         const audioRes = new Response(bytes, { status: 200, headers: audioHeaders });
-        if (cache && ctx && typeof ctx.waitUntil === 'function') {
-          ctx.waitUntil(cache.put(cacheKey, audioRes.clone()));
+        if (ctx && typeof ctx.waitUntil === 'function') {
+          if (env && env.TTS_AUDIO_KV) {
+            ctx.waitUntil(env.TTS_AUDIO_KV.put(kvKey, bytes.buffer));
+          }
+          if (cache) {
+            ctx.waitUntil(cache.put(cacheKey, audioRes.clone()));
+          }
         }
         return audioRes;
       } catch (err) {

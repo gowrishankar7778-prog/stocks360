@@ -5,3 +5,7 @@ workers_dev = true
 
 [triggers]
 crons = ["*/15 * * * *"]
+
+[[kv_namespaces]]
+binding = "TTS_AUDIO_KV"
+id = "cbaad99799644ae08974f14639e7790b"
