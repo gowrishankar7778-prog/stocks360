@@ -114,6 +114,128 @@ export default {
     }
 
     // -------------------------------------------------------------
+    // SECURE CLOUD TEXT-TO-SPEECH PROXY (en-IN-Neural2 MP3)
+    // -------------------------------------------------------------
+    if (url.pathname === '/api/tts') {
+      const apiKey = env && env.GOOGLE_TTS_API_KEY ? env.GOOGLE_TTS_API_KEY.trim() : null;
+      if (!apiKey) {
+        return new Response(JSON.stringify({ error: 'GOOGLE_TTS_API_KEY secret is not configured' }), {
+          status: 500,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+
+      let rawText = '';
+      let voiceName = 'en-IN-Neural2-A';
+      let speakingRate = 0.96;
+
+      if (request.method === 'GET') {
+        rawText = (url.searchParams.get('text') || '').trim();
+        const qVoice = (url.searchParams.get('voice') || '').trim();
+        if (/^en-IN-Neural2-[A-D]$/.test(qVoice)) voiceName = qVoice;
+        const qRate = parseFloat(url.searchParams.get('rate') || '0.96');
+        if (Number.isFinite(qRate) && qRate >= 0.7 && qRate <= 1.3) speakingRate = qRate;
+      } else if (request.method === 'POST') {
+        try {
+          const body = await request.json();
+          rawText = String((body && body.text) || '').trim();
+          const bVoice = String((body && body.voice) || '').trim();
+          if (/^en-IN-Neural2-[A-D]$/.test(bVoice)) voiceName = bVoice;
+          const bRate = parseFloat((body && body.speakingRate) || '0.96');
+          if (Number.isFinite(bRate) && bRate >= 0.7 && bRate <= 1.3) speakingRate = bRate;
+        } catch (_) {
+          return new Response(JSON.stringify({ error: 'Invalid JSON body' }), {
+            status: 400,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+      } else {
+        return new Response(JSON.stringify({ error: 'GET or POST required' }), {
+          status: 405,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+
+      if (!rawText) {
+        return new Response(JSON.stringify({ error: 'Missing text parameter' }), {
+          status: 400,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+
+      const text = rawText.slice(0, 4500);
+      const cache = caches && caches.default ? caches.default : null;
+      const cacheKeyUrl = new URL(url.origin + '/api/tts');
+      cacheKeyUrl.searchParams.set('v', voiceName);
+      cacheKeyUrl.searchParams.set('r', String(speakingRate));
+      cacheKeyUrl.searchParams.set('t', text);
+      const cacheKey = new Request(cacheKeyUrl.toString(), { method: 'GET' });
+
+      if (cache) {
+        const cached = await cache.match(cacheKey);
+        if (cached) {
+          const hitHeaders = new Headers(cached.headers);
+          Object.entries(headers).forEach(([k, v]) => hitHeaders.set(k, v));
+          hitHeaders.set('X-TTS-Cache', 'HIT');
+          return new Response(cached.body, { status: 200, headers: hitHeaders });
+        }
+      }
+
+      try {
+        const ttsRes = await fetch(`https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            input: { text },
+            voice: { languageCode: 'en-IN', name: voiceName },
+            audioConfig: { audioEncoding: 'MP3', speakingRate }
+          })
+        });
+
+        if (!ttsRes.ok) {
+          const errText = await ttsRes.text();
+          return new Response(JSON.stringify({ error: 'Google TTS upstream error', status: ttsRes.status, detail: errText.slice(0, 300) }), {
+            status: 502,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+
+        const ttsJson = await ttsRes.json();
+        const b64 = ttsJson && ttsJson.audioContent ? ttsJson.audioContent : '';
+        if (!b64) {
+          return new Response(JSON.stringify({ error: 'Empty audioContent from Google TTS' }), {
+            status: 502,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+
+        const binStr = atob(b64);
+        const bytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) {
+          bytes[i] = binStr.charCodeAt(i);
+        }
+
+        const audioHeaders = {
+          ...headers,
+          'Content-Type': 'audio/mpeg',
+          'Cache-Control': 'public, max-age=86400',
+          'X-TTS-Cache': 'MISS'
+        };
+
+        const audioRes = new Response(bytes, { status: 200, headers: audioHeaders });
+        if (cache && ctx && typeof ctx.waitUntil === 'function') {
+          ctx.waitUntil(cache.put(cacheKey, audioRes.clone()));
+        }
+        return audioRes;
+      } catch (err) {
+        return new Response(JSON.stringify({ error: 'TTS proxy error', message: String(err && err.message ? err.message : err) }), {
+          status: 502,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+    }
+
+    // -------------------------------------------------------------
     // SECURE AI SCREENER QUERY PARSER (ZERO CLIENT-SIDE EXPOSURE)
     // -------------------------------------------------------------
     if (url.pathname === '/api/parse-screen') {

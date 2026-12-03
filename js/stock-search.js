@@ -3620,6 +3620,91 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
+  function playCloudNeuralVoice(narration, sessionId) {
+    const listenBtn = document.getElementById("btn-listen-company");
+    if (listenBtn) {
+      listenBtn.textContent = "Loading Voice...";
+      listenBtn.setAttribute("aria-busy", "true");
+    }
+
+    const ttsEndpoint = "https://stocks360-quotes.stocks360-app.workers.dev/api/tts";
+    const trimmed = String(narration || "").trim().slice(0, 4500);
+    if (!trimmed) {
+      resetListenButtonUI();
+      return;
+    }
+
+    let fallbackTriggered = false;
+    function triggerFallback() {
+      if (fallbackTriggered) return;
+      if (!window._stocks360IsSpeakingCompany || window._stocks360SpeechSessionId !== sessionId) return;
+      fallbackTriggered = true;
+      if (window._stocks360CompanyAudioEl) {
+        try {
+          window._stocks360CompanyAudioEl.pause();
+          window._stocks360CompanyAudioEl.removeAttribute("src");
+        } catch (_) {}
+        window._stocks360CompanyAudioEl = null;
+      }
+      playBrowserSpeechFallback(narration, sessionId);
+    }
+
+    try {
+      const audio = new Audio();
+      audio.preload = "auto";
+      window._stocks360CompanyAudioEl = audio;
+
+      audio.addEventListener("playing", () => {
+        if (!window._stocks360IsSpeakingCompany || window._stocks360SpeechSessionId !== sessionId) {
+          try { audio.pause(); } catch (_) {}
+          return;
+        }
+        setListenButtonPlayingUI();
+      });
+
+      audio.addEventListener("ended", () => {
+        if (window._stocks360SpeechSessionId === sessionId) {
+          resetListenButtonUI();
+        }
+      });
+
+      audio.addEventListener("error", () => {
+        triggerFallback();
+      });
+
+      if (trimmed.length <= 1600) {
+        audio.src = `${ttsEndpoint}?voice=en-IN-Neural2-A&rate=0.96&text=${encodeURIComponent(trimmed)}`;
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+          playPromise.catch(() => triggerFallback());
+        }
+      } else {
+        fetch(ttsEndpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: trimmed, voice: "en-IN-Neural2-A", speakingRate: 0.96 })
+        })
+          .then((res) => {
+            if (!res.ok) throw new Error("TTS HTTP " + res.status);
+            return res.blob();
+          })
+          .then((blob) => {
+            if (!window._stocks360IsSpeakingCompany || window._stocks360SpeechSessionId !== sessionId) return;
+            const objUrl = URL.createObjectURL(blob);
+            audio.addEventListener("ended", () => URL.revokeObjectURL(objUrl), { once: true });
+            audio.src = objUrl;
+            const playPromise = audio.play();
+            if (playPromise && typeof playPromise.catch === "function") {
+              playPromise.catch(() => triggerFallback());
+            }
+          })
+          .catch(() => triggerFallback());
+      }
+    } catch (_) {
+      triggerFallback();
+    }
+  }
+
   function toggleCompanyVoiceOverview(stock) {
     // If currently speaking, stop immediately
     if (window._stocks360IsSpeakingCompany) {
@@ -3636,8 +3721,8 @@ document.addEventListener("DOMContentLoaded", function () {
     const sessionId = (window._stocks360SpeechSessionId || 0) + 1;
     window._stocks360SpeechSessionId = sessionId;
 
-    // Call browser speech synchronously in the exact click tick for zero latency & full iOS/Android user-gesture compliance
-    playBrowserSpeechFallback(narration, sessionId);
+    // Play Google Cloud en-IN-Neural2-A MP3 via Worker proxy (falls back to browser speech if offline/error)
+    playCloudNeuralVoice(narration, sessionId);
   }
 
   function isEodSyncedForToday() {
