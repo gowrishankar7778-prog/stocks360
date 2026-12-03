@@ -3622,7 +3622,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   const TTS_ENDPOINT = "https://stocks360-quotes.stocks360-app.workers.dev/api/tts";
-  const TTS_VOICE = "en-IN-Wavenet-A";
+  const TTS_VOICE = "en-IN-Wavenet-B";
   const TTS_RATE = 0.98;
   const SILENT_UNLOCK_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
 

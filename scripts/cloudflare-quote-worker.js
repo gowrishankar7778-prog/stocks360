@@ -126,7 +126,7 @@ export default {
       }
 
       let rawText = '';
-      let voiceName = 'en-IN-Wavenet-A';
+      let voiceName = 'en-IN-Wavenet-B';
       let speakingRate = 0.98;
       const validVoiceRe = /^en-IN-(?:Wavenet-[A-F]|Neural2-[A-D]|Standard-[A-F])$/;
 
