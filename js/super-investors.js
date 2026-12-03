@@ -4,6 +4,8 @@
   const rootEl = document.getElementById("super-investors-root");
   if (!rootEl) return;
 
+  const INITIAL_VISIBLE_COUNT = 8;
+
   function escapeHtml(str) {
     return String(str || "")
       .replace(/&/g, "&amp;")
@@ -38,7 +40,9 @@
 
   let dataset = null;
   let activeInvestorId = null;
-  let searchQuery = "";
+  let showAllInvestors = false;
+  let currentMatches = [];
+  let highlightedIndex = -1;
 
   function getInvestorFromUrl() {
     try {
@@ -71,7 +75,7 @@
               ${escapeHtml(inv.name)}
             </h2>
             <p style="margin:4px 0 0 0; font-size:0.86rem; color:#475569;">
-              ${escapeHtml(inv.tag)} &middot; ${inv.activeCount} active &ge;1% holdings &middot; Est. Value: <strong>&#8377; ${fmtInr(inv.totalEstValueCr)} Cr</strong>
+              ${inv.activeCount} active &ge;1% holdings &middot; Est. Value: <strong>&#8377; ${fmtInr(inv.totalEstValueCr)} Cr</strong>
             </p>
           </div>
           <div style="font-size:0.78rem; color:#64748b; font-weight:600; text-align:right;">
@@ -105,7 +109,7 @@
                       <a href="index.html?symbol=${encodeURIComponent(h.symbol)}" style="color:#1d4ed8; text-decoration:underline;">
                         ${escapeHtml(h.name)}
                       </a>
-                      <div style="font-size:0.74rem; color:#64748b; font-weight:500;">${escapeHtml(h.symbol)} &middot; ${escapeHtml(h.sector)}</div>
+                      <div style="font-size:0.74rem; color:#64748b; font-weight:500;">${escapeHtml(h.symbol)}</div>
                     </td>
                     <td style="padding:10px 12px; text-align:right; font-weight:800; color:#0f172a; white-space:nowrap;">
                       ${typeof h.latestStakePct === "number" ? `${h.latestStakePct.toFixed(2)}%` : "--"}
@@ -135,7 +139,7 @@
                           </thead>
                           <tbody>
                             <tr>
-                              ${hist.map((val) => `<td style="padding:7px 10px; text-align:right; font-weight:700; color:${val !== null && val >= 1 ? "#0f172a" : "#94a3b8"}; white-space:nowrap;">${val !== null ? `${val.toFixed(2)}%` : "&lt;1% / --"}</td>`).join("")}
+                              ${hist.map((val) => `<td style="padding:7px 10px; text-align:right; font-weight:700; color:${val !== null && val >= 1 ? "#0f172a" : "#94a3b8"}; white-space:nowrap;">${val !== null ? `${val.toFixed(2)}%` : "--"}</td>`).join("")}
                             </tr>
                           </tbody>
                         </table>
@@ -151,75 +155,61 @@
     `;
   }
 
-  function renderPage() {
-    if (!dataset || !Array.isArray(dataset.investors)) return;
+  function renderDirectorySection() {
+    const dirEl = document.getElementById("si-directory-container");
+    if (!dirEl || !dataset || !Array.isArray(dataset.investors)) return;
 
-    const q = searchQuery.trim().toLowerCase();
-    const filtered = dataset.investors.filter((inv) => {
-      if (!q) return true;
-      if (inv.name.toLowerCase().includes(q) || (inv.tag && inv.tag.toLowerCase().includes(q))) return true;
-      return Array.isArray(inv.holdings) && inv.holdings.some((h) => h.name.toLowerCase().includes(q) || h.symbol.toLowerCase().includes(q));
+    const all = dataset.investors;
+    const visibleList = showAllInvestors ? all : all.slice(0, INITIAL_VISIBLE_COUNT);
+    const hasMore = all.length > INITIAL_VISIBLE_COUNT;
+
+    dirEl.innerHTML = `
+      <nav aria-label="Super Investors Directory" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">
+        ${visibleList.map((inv) => {
+          const isSelected = activeInvestorId === inv.id;
+          return `
+            <a href="?investor=${encodeURIComponent(inv.id)}" class="si-investor-link" data-investor-id="${escapeHtml(inv.id)}" ${isSelected ? 'aria-current="true"' : ""} style="display:block; padding:11px 14px; border-radius:10px; border:1px solid ${isSelected ? "#2563eb" : "#e2e8f0"}; background:${isSelected ? "#eff6ff" : "#f8fafc"}; text-decoration:none; font-weight:800; font-size:0.94rem; color:${isSelected ? "#1d4ed8" : "#0f172a"};">
+              ${escapeHtml(inv.name)}
+            </a>
+          `;
+        }).join("")}
+      </nav>
+      ${hasMore ? `
+        <div style="margin-top:14px;">
+          <button type="button" id="btn-toggle-all-investors" aria-expanded="${showAllInvestors ? "true" : "false"}" style="padding:8px 16px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-weight:700; font-size:0.86rem; cursor:pointer;">
+            ${showAllInvestors ? "Show Fewer Investors" : "Show All Super Investors"}
+          </button>
+        </div>
+      ` : ""}
+    `;
+
+    dirEl.querySelectorAll(".si-investor-link").forEach((link) => {
+      link.addEventListener("click", (e) => {
+        e.preventDefault();
+        const id = link.getAttribute("data-investor-id");
+        if (id) selectInvestor(id, true);
+      });
     });
 
+    const toggleBtn = document.getElementById("btn-toggle-all-investors");
+    if (toggleBtn) {
+      toggleBtn.addEventListener("click", () => {
+        showAllInvestors = !showAllInvestors;
+        renderDirectorySection();
+      });
+    }
+  }
+
+  function renderPortfolioSection(focusHeading) {
+    const portEl = document.getElementById("si-portfolio-container");
+    if (!portEl || !dataset || !Array.isArray(dataset.investors)) return;
     const activeInv = activeInvestorId
       ? (dataset.investors.find((i) => i.id === activeInvestorId) || null)
       : null;
 
-    rootEl.innerHTML = `
-      <div role="note" style="margin-bottom:16px; padding:10px 14px; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; color:#78350f; font-size:0.85rem; line-height:1.5;">
-        <strong>Note:</strong> Holdings shown are from official quarterly exchange filings for shareholders holding 1% or more equity (stakes below 1% are not disclosed). Educational use only.
-      </div>
+    portEl.innerHTML = activeInv ? renderInvestorPortfolio(activeInv) : "";
 
-      <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:16px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
-          <h2 style="margin:0; font-size:1.08rem; font-weight:800; color:#0f172a;">
-            Super Investors
-          </h2>
-          <input type="search" id="super-investor-filter" value="${escapeHtml(searchQuery)}" placeholder="Filter investor or stock..." aria-label="Filter super investors or stocks" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; min-width:230px;">
-        </div>
-
-        <nav aria-label="Super Investors Directory" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">
-          ${filtered.map((inv) => {
-            const isSelected = activeInv && inv.id === activeInv.id;
-            return `
-              <a href="?investor=${encodeURIComponent(inv.id)}" class="si-investor-link" data-investor-id="${escapeHtml(inv.id)}" ${isSelected ? 'aria-current="true"' : ""} style="display:block; padding:11px 14px; border-radius:10px; border:1px solid ${isSelected ? "#2563eb" : "#e2e8f0"}; background:${isSelected ? "#eff6ff" : "#f8fafc"}; text-decoration:none; font-weight:800; font-size:0.94rem; color:${isSelected ? "#1d4ed8" : "#0f172a"};">
-                ${escapeHtml(inv.name)}
-              </a>
-            `;
-          }).join("")}
-        </nav>
-      </div>
-
-      ${activeInv ? renderInvestorPortfolio(activeInv) : ""}
-    `;
-
-    const filterInput = document.getElementById("super-investor-filter");
-    if (filterInput) {
-      filterInput.addEventListener("input", (e) => {
-        searchQuery = e.target.value || "";
-        renderPage();
-        const nextInput = document.getElementById("super-investor-filter");
-        if (nextInput) {
-          nextInput.focus();
-          nextInput.setSelectionRange(nextInput.value.length, nextInput.value.length);
-        }
-      });
-    }
-
-    rootEl.querySelectorAll(".si-investor-link").forEach((link) => {
-      link.addEventListener("click", (e) => {
-        e.preventDefault();
-        const id = link.getAttribute("data-investor-id");
-        if (!id) return;
-        activeInvestorId = id;
-        setInvestorInUrl(id);
-        renderPage();
-        const heading = document.getElementById("investor-detail-heading");
-        if (heading) heading.focus();
-      });
-    });
-
-    rootEl.querySelectorAll(".si-10q-toggle-btn").forEach((btn) => {
+    portEl.querySelectorAll(".si-10q-toggle-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const targetId = btn.getAttribute("data-target");
         const row = targetId ? document.getElementById(targetId) : null;
@@ -230,9 +220,186 @@
         row.hidden = expanded;
       });
     });
+
+    if (focusHeading) {
+      const heading = document.getElementById("investor-detail-heading");
+      if (heading) heading.focus();
+    }
   }
 
-  fetch("data/superstar-portfolios.json?v=100")
+  function selectInvestor(id, focusHeading) {
+    activeInvestorId = id;
+    setInvestorInUrl(id);
+    renderDirectorySection();
+    renderPortfolioSection(focusHeading);
+  }
+
+  function findInvestorMatches(query) {
+    if (!dataset || !Array.isArray(dataset.investors)) return [];
+    const q = String(query || "").trim().toLowerCase();
+    if (!q) return [];
+    const starts = [];
+    const contains = [];
+    for (const inv of dataset.investors) {
+      const nameLower = inv.name.toLowerCase();
+      if (nameLower.startsWith(q)) {
+        starts.push(inv);
+      } else if (nameLower.includes(q)) {
+        contains.push(inv);
+      } else if (Array.isArray(inv.holdings) && inv.holdings.some((h) => h.symbol.toLowerCase().includes(q) || h.name.toLowerCase().includes(q))) {
+        contains.push(inv);
+      }
+    }
+    return starts.concat(contains).slice(0, 10);
+  }
+
+  function initShell() {
+    rootEl.innerHTML = `
+      <div role="note" style="margin-bottom:16px; padding:10px 14px; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; color:#78350f; font-size:0.85rem; line-height:1.5;">
+        <strong>Note:</strong> Holdings shown are from official quarterly exchange filings for shareholders holding 1% or more equity (stakes below 1% are not disclosed). Educational use only.
+      </div>
+
+      <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:16px;">
+        <div style="margin-bottom:16px; position:relative;">
+          <label for="super-investor-search" class="search-label" style="display:block; margin-bottom:8px; font-weight:700; color:#0f172a;">
+            Search Super Investors
+          </label>
+          <input
+            type="search"
+            id="super-investor-search"
+            placeholder="Type investor or stock name (e.g. Rekha, Kedia, Titan)..."
+            aria-label="Search Super Investors"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded="false"
+            aria-controls="super-investor-suggestions"
+            aria-activedescendant=""
+            autocomplete="off"
+            autocorrect="off"
+            spellcheck="false"
+            style="width:100%; padding:11px 14px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.95rem;"
+          >
+          <ul id="super-investor-suggestions" role="listbox" hidden style="position:absolute; left:0; right:0; top:100%; z-index:40; margin:4px 0 0 0; padding:4px 0; list-style:none; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 8px 24px rgba(15,23,42,0.12); max-height:280px; overflow-y:auto;"></ul>
+          <div id="super-investor-sr-status" class="sr-only" aria-live="polite" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap;"></div>
+        </div>
+
+        <div id="si-directory-container"></div>
+      </div>
+
+      <div id="si-portfolio-container"></div>
+    `;
+
+    const inputEl = document.getElementById("super-investor-search");
+    const listEl = document.getElementById("super-investor-suggestions");
+    const srEl = document.getElementById("super-investor-sr-status");
+
+    function closeSuggestions() {
+      highlightedIndex = -1;
+      currentMatches = [];
+      listEl.hidden = true;
+      listEl.innerHTML = "";
+      inputEl.setAttribute("aria-expanded", "false");
+      inputEl.setAttribute("aria-activedescendant", "");
+    }
+
+    function updateHighlight(nextIdx) {
+      const items = listEl.querySelectorAll('[role="option"]');
+      if (items.length === 0) return;
+      highlightedIndex = ((nextIdx % items.length) + items.length) % items.length;
+      items.forEach((el, idx) => {
+        const active = idx === highlightedIndex;
+        el.setAttribute("aria-selected", active ? "true" : "false");
+        el.style.background = active ? "#eff6ff" : "#ffffff";
+        el.style.color = active ? "#1d4ed8" : "#0f172a";
+      });
+      const activeEl = items[highlightedIndex];
+      if (activeEl) {
+        inputEl.setAttribute("aria-activedescendant", activeEl.id);
+        if (typeof activeEl.scrollIntoView === "function") {
+          activeEl.scrollIntoView({ block: "nearest" });
+        }
+        if (srEl) srEl.textContent = activeEl.textContent.trim();
+      }
+    }
+
+    function openSuggestions(matches) {
+      currentMatches = matches;
+      highlightedIndex = -1;
+      if (!matches || matches.length === 0) {
+        closeSuggestions();
+        return;
+      }
+      listEl.innerHTML = matches.map((inv, idx) => `
+        <li id="si-opt-${idx}" role="option" aria-selected="false" data-investor-id="${escapeHtml(inv.id)}" style="padding:10px 14px; cursor:pointer; font-weight:700; font-size:0.92rem; color:#0f172a; border-bottom:1px solid #f1f5f9;">
+          ${escapeHtml(inv.name)}
+        </li>
+      `).join("");
+      listEl.hidden = false;
+      inputEl.setAttribute("aria-expanded", "true");
+      if (srEl) srEl.textContent = `${matches.length} investor ${matches.length === 1 ? "match" : "matches"} available. Use Up and Down arrows to select.`;
+
+      listEl.querySelectorAll('[role="option"]').forEach((opt, idx) => {
+        opt.addEventListener("mousedown", (e) => {
+          e.preventDefault();
+          const id = opt.getAttribute("data-investor-id");
+          inputEl.value = currentMatches[idx] ? currentMatches[idx].name : "";
+          closeSuggestions();
+          if (id) selectInvestor(id, true);
+        });
+      });
+    }
+
+    inputEl.addEventListener("input", () => {
+      const val = inputEl.value || "";
+      if (!val.trim()) {
+        closeSuggestions();
+        return;
+      }
+      openSuggestions(findInvestorMatches(val));
+    });
+
+    inputEl.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") {
+        if (listEl.hidden) {
+          const matches = findInvestorMatches(inputEl.value);
+          if (matches.length > 0) openSuggestions(matches);
+          else return;
+        }
+        e.preventDefault();
+        updateHighlight(highlightedIndex + 1);
+      } else if (e.key === "ArrowUp") {
+        if (listEl.hidden) return;
+        e.preventDefault();
+        updateHighlight(highlightedIndex <= 0 ? currentMatches.length - 1 : highlightedIndex - 1);
+      } else if (e.key === "Enter") {
+        if (!listEl.hidden && currentMatches.length > 0) {
+          e.preventDefault();
+          const chosen = highlightedIndex >= 0 ? currentMatches[highlightedIndex] : currentMatches[0];
+          if (chosen) {
+            inputEl.value = chosen.name;
+            closeSuggestions();
+            selectInvestor(chosen.id, true);
+          }
+        }
+      } else if (e.key === "Escape") {
+        if (!listEl.hidden) {
+          e.preventDefault();
+          closeSuggestions();
+        }
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!inputEl.contains(e.target) && !listEl.contains(e.target)) {
+        closeSuggestions();
+      }
+    });
+
+    renderDirectorySection();
+    renderPortfolioSection(false);
+  }
+
+  fetch("data/superstar-portfolios.json?v=102")
     .then((res) => {
       if (!res.ok) throw new Error("Failed to load Super Investors data");
       return res.json();
@@ -241,7 +408,7 @@
       dataset = data;
       const urlId = getInvestorFromUrl();
       if (urlId) activeInvestorId = urlId;
-      renderPage();
+      initShell();
     })
     .catch(() => {
       rootEl.innerHTML = `<div style="padding:20px; background:#fef2f2; border:1px solid #fecaca; border-radius:10px; color:#991b1b;">Unable to load Super Investors portfolios right now. Please refresh and try again.</div>`;
