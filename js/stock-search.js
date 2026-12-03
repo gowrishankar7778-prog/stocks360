@@ -393,6 +393,11 @@ document.addEventListener("DOMContentLoaded", function () {
     performSearch(symbol, true);
   }
 
+  function setHomeMainNavVisible(visible) {
+    const nav = document.getElementById("main-navigation");
+    if (nav) nav.hidden = !visible;
+  }
+
   if (searchInput) {
     searchInput.addEventListener("input", function () {
       originalTypedQuery = this.value;
@@ -400,6 +405,7 @@ document.addEventListener("DOMContentLoaded", function () {
         stopCompanyVoiceOverview();
         stockResult.hidden = true;
         stockResult.style.display = "none";
+        setHomeMainNavVisible(true);
       }
       renderSuggestions(this.value);
     });
@@ -488,6 +494,7 @@ document.addEventListener("DOMContentLoaded", function () {
         stockResult.removeAttribute("hidden");
         stockResult.hidden = false;
         stockResult.style.display = "block";
+        setHomeMainNavVisible(false);
         stockResult.innerHTML = `
           <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:24px; text-align:center;">
             <h3 style="margin:0 0 8px 0; color:#0f172a; font-size:1.2rem;">Stock not found in NSE/BSE directory</h3>
@@ -529,7 +536,9 @@ document.addEventListener("DOMContentLoaded", function () {
       stockResult.hidden = true;
       stockResult.style.display = "none";
       stockResult.innerHTML = "";
+      setHomeMainNavVisible(true);
     }
+    setHomeMainNavVisible(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (searchInput) {
       searchInput.value = "";
@@ -2355,6 +2364,7 @@ document.addEventListener("DOMContentLoaded", function () {
     stockResult.removeAttribute("hidden");
     stockResult.hidden = false;
     stockResult.style.display = "block";
+    setHomeMainNavVisible(false);
 
     const isBseOnly = stock.exchanges === "BSE";
     const isProfileLoading = !isBseOnly && !stock._profileLoaded;
@@ -3851,6 +3861,7 @@ document.addEventListener("DOMContentLoaded", function () {
       stockResult.hidden = true;
       stockResult.style.display = "none";
       stockResult.innerHTML = "";
+      setHomeMainNavVisible(true);
       if (searchInput) searchInput.value = "";
     }
   });
