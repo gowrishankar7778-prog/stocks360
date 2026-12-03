@@ -1124,7 +1124,7 @@ document.addEventListener("DOMContentLoaded", function () {
           return `
             <tr class="shp-holder-subrow" data-shp-parent="${escapeHtml(groupKey)}" style="background:#fcfdff;">
               <td style="padding:7px 12px 7px 32px; border-bottom:1px solid #f1f5f9; font-size:0.82rem; color:#334155; font-weight:500;">
-                <span style="color:#94a3b8; margin-right:6px;">&#8627;</span>${escapeHtml(h.name)}${subBadge}
+                ${escapeHtml(h.name)}${subBadge}
               </td>
               ${hist.map((val) => `<td style="padding:7px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-size:0.82rem; color:#475569; white-space:nowrap;">${fmtPctCell(val)}</td>`).join("")}
             </tr>
