@@ -71,7 +71,85 @@ const FAMOUS_INVESTORS = [
     id: "madhusudan-kela",
     name: "Madhusudan Kela",
     tag: "MK Ventures / Singularity",
-    aliases: ["MADHUSUDAN KELA", "MADHUSUDAN MURLIDHAR KELA", "MK VENTURES"]
+    aliases: ["MADHUSUDAN KELA", "MADHUSUDAN MURLIDHAR KELA", "MADHURI MADHUSUDAN KELA", "MK VENTURES"]
+  },
+  {
+    id: "akash-bhanshali",
+    name: "Akash Bhanshali",
+    tag: "Enam / Long-Term Value",
+    aliases: ["AKASH BHANSHALI"]
+  },
+  {
+    id: "hitesh-doshi",
+    name: "Hitesh Satishchandra Doshi",
+    tag: "Promoter & Value Investor",
+    aliases: ["HITESH SATISHCHANDRA DOSHI"]
+  },
+  {
+    id: "vanaja-iyer",
+    name: "Vanaja Sundar Iyer",
+    tag: "High-Conviction Investor",
+    aliases: ["VANAJA SUNDAR IYER"]
+  },
+  {
+    id: "ajay-upadhyaya",
+    name: "Ajay Upadhyaya",
+    tag: "Mid & Smallcap Investor",
+    aliases: ["AJAY UPADHYAYA"]
+  },
+  {
+    id: "hitesh-javeri",
+    name: "Hitesh Ramji Javeri",
+    tag: "Veteran Value Investor",
+    aliases: ["HITESH RAMJI JAVERI"]
+  },
+  {
+    id: "manohar-devabhaktuni",
+    name: "Manohar Devabhaktuni",
+    tag: "Auto & Industrial Value",
+    aliases: ["MANOHAR DEVABHAKTUNI"]
+  },
+  {
+    id: "girish-gulati",
+    name: "Girish Gulati HUF",
+    tag: "Smallcap Value Investor",
+    aliases: ["GIRISH GULATI HUF", "GIRISH GULATI"]
+  },
+  {
+    id: "ajay-aggarwal",
+    name: "Ajay Kumar Aggarwal",
+    tag: "Mid & Smallcap Investor",
+    aliases: ["AJAY KUMAR AGGARWAL"]
+  },
+  {
+    id: "dilipkumar-lakhi",
+    name: "Dilipkumar Lakhi",
+    tag: "Micro & Smallcap Investor",
+    aliases: ["DILIPKUMAR LAKHI"]
+  },
+  {
+    id: "chetan-shah",
+    name: "Chetan Jayantilal Shah",
+    tag: "Value Investor",
+    aliases: ["CHETAN JAYANTILAL SHAH"]
+  },
+  {
+    id: "zaki-nasser",
+    name: "Zaki Abbas Nasser",
+    tag: "Smallcap Value Investor",
+    aliases: ["ZAKI ABBAS NASSER"]
+  },
+  {
+    id: "sangeetha-s",
+    name: "Sangeetha S",
+    tag: "Smallcap Investor",
+    aliases: ["SANGEETHA S"]
+  },
+  {
+    id: "dipak-shah",
+    name: "Dipak Kanayalal Shah",
+    tag: "Smallcap Value Investor",
+    aliases: ["DIPAK KANAYALAL SHAH"]
   },
   {
     id: "ashish-dhawan",
