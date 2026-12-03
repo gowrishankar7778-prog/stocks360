@@ -378,8 +378,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
   const rqCloses = ((result && result.indicators && result.indicators.quote && result.indicators.quote[0] && result.indicators.quote[0].close) || []).filter(v => typeof v === 'number' && Number.isFinite(v));
   const prevClose = Number((
     (typeof meta.regularMarketPreviousClose === 'number' && meta.regularMarketPreviousClose > 0 ? meta.regularMarketPreviousClose : null)
-    || (typeof meta.previousClose === 'number' && meta.previousClose > 0 ? meta.previousClose : null)
     || (rqCloses.length >= 2 ? rqCloses[rqCloses.length - 2] : null)
+    || (typeof meta.previousClose === 'number' && meta.previousClose > 0 ? meta.previousClose : null)
     || meta.chartPreviousClose
     || cmp
   ).toFixed(2));
