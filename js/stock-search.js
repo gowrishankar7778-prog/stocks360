@@ -2810,9 +2810,11 @@ document.addEventListener("DOMContentLoaded", function () {
         ? q._fetchedAt
         : ((typeof q.timestamp === "number" && q.timestamp > 0) ? q.timestamp : Date.now());
       const updatedTimeStr = formatIstUpdateTime(trueQuoteTs);
-      target.lastUpdated = updatedTimeStr
-        ? `15-min delayed • Updated ${updatedTimeStr} IST`
-        : "Market Hours • 15-min delayed";
+      target.lastUpdated = !isIndianMarketHours()
+        ? "Last updated at 3:45 PM • 15-min delayed feed"
+        : (updatedTimeStr
+          ? `15-min delayed • Updated ${updatedTimeStr} IST`
+          : "Market Hours • 15-min delayed");
       target._quoteTimestamp = trueQuoteTs;
       target._isDelayedLive = true;
       return target;
