@@ -3200,6 +3200,7 @@ document.addEventListener("DOMContentLoaded", function () {
         e.stopPropagation();
         toggleCompanyVoiceOverview(stock);
       });
+      setTimeout(() => preloadCompanyVoiceOverview(stock), 450);
     }
     // Connect WAI-ARIA Accessible Tabbed UI
     (function initCompanyTabs() {
@@ -3620,14 +3621,54 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
-  function playCloudNeuralVoice(narration, sessionId) {
-    const listenBtn = document.getElementById("btn-listen-company");
-    if (listenBtn) {
-      listenBtn.textContent = "Loading Voice...";
-      listenBtn.setAttribute("aria-busy", "true");
-    }
+  const TTS_ENDPOINT = "https://stocks360-quotes.stocks360-app.workers.dev/api/tts";
+  const TTS_VOICE = "en-IN-Wavenet-A";
+  const TTS_RATE = 0.98;
 
-    const ttsEndpoint = "https://stocks360-quotes.stocks360-app.workers.dev/api/tts";
+  function getTtsBlobEntry(trimmedText) {
+    if (!window._stocks360TtsCache) {
+      window._stocks360TtsCache = new Map();
+    }
+    const cacheKey = `${TTS_VOICE}|${TTS_RATE}|${trimmedText}`;
+    let entry = window._stocks360TtsCache.get(cacheKey);
+    if (entry) return entry;
+
+    const reqPromise = (trimmedText.length <= 1600
+      ? fetch(`${TTS_ENDPOINT}?voice=${encodeURIComponent(TTS_VOICE)}&rate=${TTS_RATE}&text=${encodeURIComponent(trimmedText)}`)
+      : fetch(TTS_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: trimmedText, voice: TTS_VOICE, speakingRate: TTS_RATE })
+        }))
+      .then((res) => {
+        if (!res.ok) throw new Error("TTS HTTP " + res.status);
+        return res.blob();
+      })
+      .then((blob) => {
+        const blobUrl = URL.createObjectURL(blob);
+        entry.blobUrl = blobUrl;
+        return blobUrl;
+      })
+      .catch((err) => {
+        window._stocks360TtsCache.delete(cacheKey);
+        throw err;
+      });
+
+    entry = { blobUrl: null, promise: reqPromise };
+    window._stocks360TtsCache.set(cacheKey, entry);
+    return entry;
+  }
+
+  function preloadCompanyVoiceOverview(stock) {
+    try {
+      const narration = getAboutCompanyNarration(stock);
+      const trimmed = String(narration || "").trim().slice(0, 4500);
+      if (!trimmed || typeof fetch !== "function" || typeof URL === "undefined" || !URL.createObjectURL) return;
+      getTtsBlobEntry(trimmed).promise.catch(() => {});
+    } catch (_) {}
+  }
+
+  function playCloudNeuralVoice(narration, sessionId) {
     const trimmed = String(narration || "").trim().slice(0, 4500);
     if (!trimmed) {
       resetListenButtonUI();
@@ -3672,34 +3713,32 @@ document.addEventListener("DOMContentLoaded", function () {
         triggerFallback();
       });
 
-      if (trimmed.length <= 1600) {
-        audio.src = `${ttsEndpoint}?voice=en-IN-Neural2-A&rate=0.96&text=${encodeURIComponent(trimmed)}`;
+      const entry = getTtsBlobEntry(trimmed);
+      if (entry.blobUrl) {
+        audio.src = entry.blobUrl;
         const playPromise = audio.play();
         if (playPromise && typeof playPromise.catch === "function") {
           playPromise.catch(() => triggerFallback());
         }
-      } else {
-        fetch(ttsEndpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: trimmed, voice: "en-IN-Neural2-A", speakingRate: 0.96 })
-        })
-          .then((res) => {
-            if (!res.ok) throw new Error("TTS HTTP " + res.status);
-            return res.blob();
-          })
-          .then((blob) => {
-            if (!window._stocks360IsSpeakingCompany || window._stocks360SpeechSessionId !== sessionId) return;
-            const objUrl = URL.createObjectURL(blob);
-            audio.addEventListener("ended", () => URL.revokeObjectURL(objUrl), { once: true });
-            audio.src = objUrl;
-            const playPromise = audio.play();
-            if (playPromise && typeof playPromise.catch === "function") {
-              playPromise.catch(() => triggerFallback());
-            }
-          })
-          .catch(() => triggerFallback());
+        return;
       }
+
+      const listenBtn = document.getElementById("btn-listen-company");
+      if (listenBtn) {
+        listenBtn.textContent = "Loading Voice...";
+        listenBtn.setAttribute("aria-busy", "true");
+      }
+
+      entry.promise
+        .then((blobUrl) => {
+          if (!window._stocks360IsSpeakingCompany || window._stocks360SpeechSessionId !== sessionId) return;
+          audio.src = blobUrl;
+          const playPromise = audio.play();
+          if (playPromise && typeof playPromise.catch === "function") {
+            playPromise.catch(() => triggerFallback());
+          }
+        })
+        .catch(() => triggerFallback());
     } catch (_) {
       triggerFallback();
     }

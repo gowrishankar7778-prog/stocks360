@@ -126,22 +126,23 @@ export default {
       }
 
       let rawText = '';
-      let voiceName = 'en-IN-Neural2-A';
-      let speakingRate = 0.96;
+      let voiceName = 'en-IN-Wavenet-A';
+      let speakingRate = 0.98;
+      const validVoiceRe = /^en-IN-(?:Wavenet-[A-F]|Neural2-[A-D]|Standard-[A-F])$/;
 
       if (request.method === 'GET') {
         rawText = (url.searchParams.get('text') || '').trim();
         const qVoice = (url.searchParams.get('voice') || '').trim();
-        if (/^en-IN-Neural2-[A-D]$/.test(qVoice)) voiceName = qVoice;
-        const qRate = parseFloat(url.searchParams.get('rate') || '0.96');
+        if (validVoiceRe.test(qVoice)) voiceName = qVoice;
+        const qRate = parseFloat(url.searchParams.get('rate') || '0.98');
         if (Number.isFinite(qRate) && qRate >= 0.7 && qRate <= 1.3) speakingRate = qRate;
       } else if (request.method === 'POST') {
         try {
           const body = await request.json();
           rawText = String((body && body.text) || '').trim();
           const bVoice = String((body && body.voice) || '').trim();
-          if (/^en-IN-Neural2-[A-D]$/.test(bVoice)) voiceName = bVoice;
-          const bRate = parseFloat((body && body.speakingRate) || '0.96');
+          if (validVoiceRe.test(bVoice)) voiceName = bVoice;
+          const bRate = parseFloat((body && body.speakingRate) || '0.98');
           if (Number.isFinite(bRate) && bRate >= 0.7 && bRate <= 1.3) speakingRate = bRate;
         } catch (_) {
           return new Response(JSON.stringify({ error: 'Invalid JSON body' }), {
