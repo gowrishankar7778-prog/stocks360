@@ -1142,7 +1142,7 @@ document.addEventListener("DOMContentLoaded", function () {
         return subRows.map((r) => `
           <tr class="shp-holder-subrow" data-shp-parent="dii" style="background:#f8fafc;">
             <td style="padding:7px 12px 7px 26px; border-bottom:1px solid #f1f5f9; font-size:0.82rem; color:#0f172a; font-weight:600;">
-              <span style="color:#059669; margin-right:6px;">&bull;</span>${escapeHtml(r.label)}
+              ${escapeHtml(r.label)}
             </td>
             ${qs.map((_, qi) => `<td style="padding:7px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-size:0.82rem; font-weight:600; color:#0f172a; white-space:nowrap;">${fmtPctCell(r.arr[qi])}</td>`).join("")}
           </tr>
