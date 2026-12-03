@@ -13,6 +13,7 @@ const vm = require("vm");
 
 const ROOT_DIR = path.resolve(__dirname, "..");
 const PROFILES_DIR = path.join(ROOT_DIR, "data", "profiles");
+const SCREENER_INDEX_PATH = path.join(ROOT_DIR, "js", "screener-index.js");
 const SCREENER_PATH = path.join(ROOT_DIR, "js", "screener-data.js");
 const OUTPUT_PATH = path.join(ROOT_DIR, "data", "superstar-portfolios.json");
 
@@ -205,7 +206,8 @@ function toFiniteNumber(val) {
 }
 
 function loadScreenerStocks() {
-  const code = fs.readFileSync(SCREENER_PATH, "utf8");
+  const srcPath = fs.existsSync(SCREENER_INDEX_PATH) ? SCREENER_INDEX_PATH : SCREENER_PATH;
+  const code = fs.readFileSync(srcPath, "utf8");
   const sandbox = { window: {} };
   vm.runInNewContext(
     code + "\n;if (typeof STOCKS_SCREENER_DATASET !== 'undefined') window.STOCKS_SCREENER_DATASET = STOCKS_SCREENER_DATASET;",
@@ -218,8 +220,8 @@ function loadScreenerStocks() {
 }
 
 function main() {
-  if (!fs.existsSync(SCREENER_PATH) || !fs.existsSync(PROFILES_DIR)) {
-    console.error("Missing js/screener-data.js or data/profiles directory.");
+  if ((!fs.existsSync(SCREENER_INDEX_PATH) && !fs.existsSync(SCREENER_PATH)) || !fs.existsSync(PROFILES_DIR)) {
+    console.error("Missing js/screener-index.js, js/screener-data.js, or data/profiles directory.");
     process.exit(1);
   }
 

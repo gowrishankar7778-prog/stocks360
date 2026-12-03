@@ -63,6 +63,10 @@ jobs:
         if: steps.market_check.outputs.is_open == 'true' && steps.market_check.outputs.only_delivery != 'true'
         run: |
           node scripts/update-company-fundamentals.js --all
+
+      - name: Rebuild Super Investors Portfolios (Rolling 10Q + Latest EOD CMP)
+        if: steps.market_check.outputs.is_open == 'true'
+        run: |
           node scripts/build-super-investors.js
 
       - name: Synchronize Official NSE FII/DII Flows & Market Breadth
