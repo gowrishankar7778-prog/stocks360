@@ -2811,7 +2811,7 @@ document.addEventListener("DOMContentLoaded", function () {
         : ((typeof q.timestamp === "number" && q.timestamp > 0) ? q.timestamp : Date.now());
       const updatedTimeStr = formatIstUpdateTime(trueQuoteTs);
       target.lastUpdated = !isIndianMarketHours()
-        ? "Last updated at 3:45 PM • 15-min delayed feed"
+        ? "Last updated at 3:45 PM"
         : (updatedTimeStr
           ? `15-min delayed • Updated ${updatedTimeStr} IST`
           : "Market Hours • 15-min delayed");
@@ -3944,7 +3944,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (sessEl) {
         sessEl.textContent = isIndianMarketHours()
           ? "(Session: Market Hours • 15-min delayed)"
-          : "(Session: Last updated at 3:45 PM • 15-min delayed feed)";
+          : "(Session: Last updated at 3:45 PM)";
       }
       if (openEl && typeof q.dayOpen === "number") openEl.textContent = `₹ ${fmtP(q.dayOpen)}`;
       if (highEl && typeof q.dayHigh === "number") highEl.textContent = `₹ ${fmtP(q.dayHigh)}`;
