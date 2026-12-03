@@ -915,7 +915,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     </td>
                     <td style="padding:9px 12px; color:#475569; font-weight:600; white-space:nowrap;">${escapeHtml(h.category)}</td>
                     <td style="padding:9px 12px; text-align:right; color:#0f172a; font-weight:800; white-space:nowrap;">${h.stakePct.toFixed(2)}%</td>
-                    <td style="padding:9px 12px; text-align:right; color:${qCol}; font-weight:700; white-space:nowrap;">${fmtDelta(h.qoq)}</td>
+                    <td style="padding:9px 12px; text-align:right; color:${qCol}; font-weight:700; white-space:nowrap;">${h.qoq !== null ? fmtDelta(h.qoq) : (h.activeInLatest ? '<span style="display:inline-block; padding:1px 6px; border-radius:4px; background:#eff6ff; color:#1d4ed8; font-size:0.74rem; font-weight:700;">New</span>' : '<span style="display:inline-block; padding:1px 6px; border-radius:4px; background:#fef3c7; color:#92400e; font-size:0.74rem; font-weight:700;">&lt;1%</span>')}</td>
                     ${actionCell}
                   </tr>
                 `;
@@ -1033,6 +1033,8 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     }
 
+    const trendPrev = trendCols.length >= 2 ? trendCols[trendCols.length - 2] : null;
+    const trendCurr = trendCols.length >= 2 ? trendCols[trendCols.length - 1] : null;
     const trendHtml = trendCols.length > 0
       ? `
         <h4 style="margin:0 0 8px 0; font-size:0.96rem; color:#0f172a; font-weight:800;">Quarterly Institutional Ownership Trend</h4>
@@ -1042,20 +1044,24 @@ document.addEventListener("DOMContentLoaded", function () {
               <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569;">
                 <th scope="col" style="padding:8px 10px; text-align:left;">Category</th>
                 ${trendCols.map((p) => `<th scope="col" style="padding:8px 10px; text-align:right; white-space:nowrap;">${escapeHtml(p.q)}</th>`).join("")}
+                ${trendCols.length >= 2 ? `<th scope="col" style="padding:8px 10px; text-align:right; white-space:nowrap;">QoQ Change</th>` : ""}
               </tr>
             </thead>
             <tbody>
               <tr style="background:#ffffff; border-bottom:1px solid #f1f5f9;">
                 <td style="padding:8px 10px; font-weight:700; color:#0f172a; white-space:nowrap;">FII / FPI Total</td>
                 ${trendCols.map((p) => `<td style="padding:8px 10px; text-align:right; font-weight:700; color:#0f172a; white-space:nowrap;">${p.fVal !== null ? `${p.fVal.toFixed(2)}%` : "--"}</td>`).join("")}
+                ${trendCols.length >= 2 ? buildShareholdingQoqCell(trendPrev.fVal, trendCurr.fVal, true) : ""}
               </tr>
               <tr style="background:#f8fafc; border-bottom:1px solid #f1f5f9;">
                 <td style="padding:8px 10px; font-weight:700; color:#0f172a; white-space:nowrap;">DII Total</td>
                 ${trendCols.map((p) => `<td style="padding:8px 10px; text-align:right; font-weight:700; color:#0f172a; white-space:nowrap;">${p.dVal !== null ? `${p.dVal.toFixed(2)}%` : "--"}</td>`).join("")}
+                ${trendCols.length >= 2 ? buildShareholdingQoqCell(trendPrev.dVal, trendCurr.dVal, true) : ""}
               </tr>
               <tr style="background:#ffffff;">
                 <td style="padding:8px 10px; font-weight:700; color:#1d4ed8; white-space:nowrap;">Mutual Funds (within DII)</td>
                 ${trendCols.map((p) => `<td style="padding:8px 10px; text-align:right; font-weight:700; color:#1d4ed8; white-space:nowrap;">${p.mVal !== null ? `${p.mVal.toFixed(2)}%` : "--"}</td>`).join("")}
+                ${trendCols.length >= 2 ? buildShareholdingQoqCell(trendPrev.mVal, trendCurr.mVal, true) : ""}
               </tr>
             </tbody>
           </table>
@@ -1076,6 +1082,24 @@ document.addEventListener("DOMContentLoaded", function () {
         </p>
       </div>
     `;
+  }
+
+  function buildShareholdingQoqCell(prevVal, currVal, isBold = false) {
+    const p = prevVal !== null && prevVal !== undefined && prevVal !== "" && !isNaN(Number(prevVal)) ? Number(prevVal) : null;
+    const c = currVal !== null && currVal !== undefined && currVal !== "" && !isNaN(Number(currVal)) ? Number(currVal) : null;
+    const fw = isBold ? "700" : "600";
+    let html = '<span style="color:#94a3b8;">--</span>';
+    if (c !== null && p !== null) {
+      const diff = Number((c - p).toFixed(2));
+      const color = diff > 0 ? "#15803d" : (diff < 0 ? "#b91c1c" : "#64748b");
+      const sign = diff > 0 ? "+" : "";
+      html = `<span style="color:${color}; font-weight:${fw};">${sign}${diff.toFixed(2)}%</span>`;
+    } else if (c !== null && c > 0 && p === null) {
+      html = '<span style="display:inline-block; padding:1px 6px; border-radius:4px; background:#eff6ff; color:#1d4ed8; font-size:0.74rem; font-weight:700;">New</span>';
+    } else if (c === null && p !== null && p > 0) {
+      html = '<span style="display:inline-block; padding:1px 6px; border-radius:4px; background:#fef3c7; color:#92400e; font-size:0.74rem; font-weight:700;">&lt;1%</span>';
+    }
+    return `<td style="padding:8px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">${html}</td>`;
   }
 
   function buildShareholdingHtml(shareholding, isLoading) {
@@ -1106,10 +1130,14 @@ document.addEventListener("DOMContentLoaded", function () {
       const hasAnyNamedHolders = promHolders.length > 0 || fiiHolders.length > 0 || diiHolders.length > 0 || pubHolders.length > 0 || hasDiiSub;
 
       const buildSeriesCells = (arr, isBold = false, color = "#0f172a") => {
-        return qs.map((_, qi) => {
+        const cells = qs.map((_, qi) => {
           const val = Array.isArray(arr) ? arr[qi] : null;
           return `<td style="padding:9px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-weight:${isBold ? "700" : "600"}; color:${color}; white-space:nowrap;">${fmtPctCell(val)}</td>`;
         }).join("");
+        if (nQ < 2) return cells;
+        const prev = Array.isArray(arr) ? arr[nQ - 2] : null;
+        const curr = Array.isArray(arr) ? arr[nQ - 1] : null;
+        return cells + buildShareholdingQoqCell(prev, curr, isBold);
       };
 
       const buildHolderRows = (groupKey, list, badgeBg, badgeColor) => {
@@ -1121,12 +1149,13 @@ document.addEventListener("DOMContentLoaded", function () {
           const subBadge = h.subCategory
             ? `<span style="font-size:0.68rem; font-weight:600; padding:1px 6px; border-radius:4px; background:${badgeBg}; color:${badgeColor}; margin-left:6px; white-space:nowrap;">${escapeHtml(h.subCategory)}</span>`
             : "";
+          const qoqCell = nQ >= 2 ? buildShareholdingQoqCell(hist[nQ - 2], hist[nQ - 1], false) : "";
           return `
             <tr class="shp-holder-subrow" data-shp-parent="${escapeHtml(groupKey)}" style="background:#fcfdff;">
               <td style="padding:7px 12px 7px 32px; border-bottom:1px solid #f1f5f9; font-size:0.82rem; color:#334155; font-weight:500;">
                 ${escapeHtml(h.name)}${subBadge}
               </td>
-              ${hist.map((val) => `<td style="padding:7px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-size:0.82rem; color:#475569; white-space:nowrap;">${fmtPctCell(val)}</td>`).join("")}
+              ${hist.map((val) => `<td style="padding:7px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-size:0.82rem; color:#475569; white-space:nowrap;">${fmtPctCell(val)}</td>`).join("")}${qoqCell}
             </tr>
           `;
         }).join("");
@@ -1144,7 +1173,7 @@ document.addEventListener("DOMContentLoaded", function () {
             <td style="padding:7px 12px 7px 26px; border-bottom:1px solid #f1f5f9; font-size:0.82rem; color:#0f172a; font-weight:600;">
               ${escapeHtml(r.label)}
             </td>
-            ${qs.map((_, qi) => `<td style="padding:7px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-size:0.82rem; font-weight:600; color:#0f172a; white-space:nowrap;">${fmtPctCell(r.arr[qi])}</td>`).join("")}
+            ${qs.map((_, qi) => `<td style="padding:7px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-size:0.82rem; font-weight:600; color:#0f172a; white-space:nowrap;">${fmtPctCell(r.arr[qi])}</td>`).join("")}${nQ >= 2 ? buildShareholdingQoqCell(r.arr[nQ - 2], r.arr[nQ - 1], true) : ""}
           </tr>
         `).join("");
       };
@@ -1176,6 +1205,7 @@ document.addEventListener("DOMContentLoaded", function () {
               <tr style="background:#f8fafc;">
                 <th style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:260px;">Shareholder Category / Named Institution</th>
                 ${qs.map((q) => `<th style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${escapeHtml(q)}</th>`).join("")}
+                ${nQ >= 2 ? `<th style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">QoQ Change</th>` : ""}
               </tr>
             </thead>
             <tbody>
@@ -1239,6 +1269,7 @@ document.addEventListener("DOMContentLoaded", function () {
               <tr style="background:#fafafa;">
                 <td style="padding:10px 14px; font-weight:700; color:#0f172a;">Total Shareholding</td>
                 ${qs.map(() => `<td style="padding:10px 12px; text-align:right; font-weight:700; color:#0f172a;">100.00%</td>`).join("")}
+                ${nQ >= 2 ? `<td style="padding:10px 12px; text-align:right; font-weight:700; color:#64748b;">0.00%</td>` : ""}
               </tr>
             </tbody>
           </table>
