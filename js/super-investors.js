@@ -161,36 +161,36 @@
       return Array.isArray(inv.holdings) && inv.holdings.some((h) => h.name.toLowerCase().includes(q) || h.symbol.toLowerCase().includes(q));
     });
 
-    const activeInv = dataset.investors.find((i) => i.id === activeInvestorId) || filtered[0] || dataset.investors[0] || null;
-    if (activeInv) activeInvestorId = activeInv.id;
+    const activeInv = activeInvestorId
+      ? (dataset.investors.find((i) => i.id === activeInvestorId) || null)
+      : null;
 
     rootEl.innerHTML = `
-      <div role="note" style="margin-bottom:16px; padding:12px 16px; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; color:#78350f; font-size:0.85rem; line-height:1.55;">
-        <strong>1% Disclosure Disclaimer:</strong> ${escapeHtml(dataset.disclaimer)}
+      <div role="note" style="margin-bottom:16px; padding:10px 14px; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; color:#78350f; font-size:0.85rem; line-height:1.5;">
+        <strong>Note:</strong> Holdings shown are from official quarterly exchange filings for shareholders holding 1% or more equity (stakes below 1% are not disclosed). Educational use only.
       </div>
 
       <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:16px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
           <h2 style="margin:0; font-size:1.08rem; font-weight:800; color:#0f172a;">
-            Select a Super Investor (${filtered.length})
+            Super Investors
           </h2>
-          <input type="search" id="super-investor-filter" value="${escapeHtml(searchQuery)}" placeholder="Filter investor or stock (e.g. Kedia, Titan)..." aria-label="Filter super investors or stocks" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; min-width:250px;">
+          <input type="search" id="super-investor-filter" value="${escapeHtml(searchQuery)}" placeholder="Filter investor or stock..." aria-label="Filter super investors or stocks" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.86rem; min-width:230px;">
         </div>
 
         <nav aria-label="Super Investors Directory" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">
           ${filtered.map((inv) => {
             const isSelected = activeInv && inv.id === activeInv.id;
             return `
-              <a href="?investor=${encodeURIComponent(inv.id)}" class="si-investor-link" data-investor-id="${escapeHtml(inv.id)}" ${isSelected ? 'aria-current="true"' : ""} style="display:block; padding:11px 14px; border-radius:10px; border:1px solid ${isSelected ? "#2563eb" : "#e2e8f0"}; background:${isSelected ? "#eff6ff" : "#f8fafc"}; text-decoration:none; color:#0f172a;">
-                <div style="font-weight:800; font-size:0.94rem; color:${isSelected ? "#1d4ed8" : "#0f172a"};">${escapeHtml(inv.name)}</div>
-                <div style="font-size:0.76rem; color:#475569; margin-top:2px;">${inv.activeCount} stocks &ge;1% &middot; &#8377; ${fmtInr(inv.totalEstValueCr)} Cr</div>
+              <a href="?investor=${encodeURIComponent(inv.id)}" class="si-investor-link" data-investor-id="${escapeHtml(inv.id)}" ${isSelected ? 'aria-current="true"' : ""} style="display:block; padding:11px 14px; border-radius:10px; border:1px solid ${isSelected ? "#2563eb" : "#e2e8f0"}; background:${isSelected ? "#eff6ff" : "#f8fafc"}; text-decoration:none; font-weight:800; font-size:0.94rem; color:${isSelected ? "#1d4ed8" : "#0f172a"};">
+                ${escapeHtml(inv.name)}
               </a>
             `;
           }).join("")}
         </nav>
       </div>
 
-      ${renderInvestorPortfolio(activeInv)}
+      ${activeInv ? renderInvestorPortfolio(activeInv) : ""}
     `;
 
     const filterInput = document.getElementById("super-investor-filter");
