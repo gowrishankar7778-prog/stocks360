@@ -144,14 +144,22 @@ const StocksScreener = (function () {
     syncFromFirestoreSingleDoc();
 
     // Check hash for direct tab navigation
-    const hash = window.location.hash;
-    if (hash === "#tab-manual") {
-      switchTab("manual");
-    } else if (hash === "#tab-explore" || hash === "#tab-saved") {
-      switchTab("explore");
-    } else {
-      switchTab("ai");
-    }
+    const handleHashNavigation = () => {
+      const hash = window.location.hash;
+      if (hash === "#tab-manual") {
+        switchTab("manual");
+      } else if (hash === "#tab-explore" || hash === "#tab-saved" || hash === "#my-screens") {
+        switchTab("explore");
+        if (hash === "#my-screens" || hash === "#tab-saved") {
+          const mySec = document.getElementById("my-screens");
+          if (mySec) setTimeout(() => mySec.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+        }
+      } else {
+        switchTab("ai");
+      }
+    };
+    handleHashNavigation();
+    window.addEventListener("hashchange", handleHashNavigation);
   }
 
   // ---------- TAB NAVIGATION ----------
@@ -245,12 +253,17 @@ const StocksScreener = (function () {
       pill.addEventListener("click", function () {
         if (promptInput) {
           promptInput.value = this.getAttribute("data-prompt") || this.textContent.trim();
+          if (sendBtn) sendBtn.hidden = !promptInput.value.trim();
           promptInput.focus();
         }
       });
     });
 
     if (sendBtn && promptInput) {
+      sendBtn.hidden = !promptInput.value.trim();
+      promptInput.addEventListener("input", () => {
+        sendBtn.hidden = !promptInput.value.trim();
+      });
       sendBtn.addEventListener("click", handleAiScreenerSend);
       promptInput.addEventListener("keydown", (e) => {
         if (e.key === "Enter" && !e.shiftKey) {
@@ -323,7 +336,7 @@ const StocksScreener = (function () {
       isAiInterpreting = false;
       if (sendBtn) {
         sendBtn.removeAttribute("aria-busy");
-        sendBtn.innerHTML = `<span>Generate Screener</span>`;
+        sendBtn.innerHTML = `<span>Interpret Your Text with AI</span>`;
       }
     }
 
@@ -335,7 +348,7 @@ const StocksScreener = (function () {
     if (interpretationCard && interpretationText) {
       interpretationText.textContent = currentParsedCriteria.interpretation;
       interpretationCard.hidden = false;
-      if (saveForm) saveForm.hidden = true;
+      showSaveConfigurationForm();
       interpretationCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
   }
@@ -351,11 +364,10 @@ const StocksScreener = (function () {
       nameInput.value = currentParsedCriteria.suggestedName || "My Custom Stock Screener";
     }
     if (descInput) {
-      descInput.value = currentParsedCriteria.suggestedDescription || "";
+      descInput.value = "";
     }
 
     saveForm.hidden = false;
-    saveForm.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
   function buildAiScreenObject(criteria, meta) {
@@ -386,18 +398,19 @@ const StocksScreener = (function () {
     const doRunAndSave = async () => {
       const nameInput = document.getElementById("ai-screen-name");
       const descInput = document.getElementById("ai-screen-desc");
-      const publicCheckbox = document.getElementById("ai-screen-public");
+      const visEl = document.querySelector('input[name="ai-screen-visibility"]:checked');
 
       const screenName = (nameInput ? nameInput.value.trim() : "") || "Stocks 360 Strategy";
       const screenDesc = descInput ? descInput.value.trim() : "";
-      const isPublic = publicCheckbox ? publicCheckbox.checked : false;
+      const isPublic = visEl ? visEl.value === "public" : false;
 
       const user = typeof StocksAuth !== "undefined" ? StocksAuth.getCurrentUser() : null;
+      if (!user) return;
 
       const screenObj = buildAiScreenObject(currentParsedCriteria, {
         id: "screen_" + Date.now().toString(36) + "_" + Math.random().toString(36).substr(2, 4),
-        userId: user ? user.uid : "guest",
-        author: user ? (user.displayName || user.email.split("@")[0]) : "Learner",
+        userId: user.uid,
+        author: user.displayName || user.email.split("@")[0],
         name: screenName,
         description: screenDesc,
         isPublic: isPublic,
@@ -457,6 +470,9 @@ const StocksScreener = (function () {
           try {
             localStorage.setItem("stocks360_saved_screeners", JSON.stringify(list));
           } catch (_) {}
+          if (activeTab === "explore") {
+            renderExploreCards();
+          }
         }
       } catch (_) {}
     }
@@ -1508,6 +1524,15 @@ const StocksScreener = (function () {
     // Handled in renderExploreCards
   }
 
+  function formatDateDDMMYYYY(ts) {
+    const d = ts ? new Date(ts) : null;
+    if (!d || Number.isNaN(d.getTime())) return "";
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const yyyy = String(d.getFullYear());
+    return `${dd}${mm}${yyyy}`;
+  }
+
   function renderExploreCards() {
     const featuredGrid = document.getElementById("explore-featured-grid");
     const communityGrid = document.getElementById("explore-community-grid");
@@ -1534,33 +1559,78 @@ const StocksScreener = (function () {
       }
     }
 
-    // 3. User Saved Screens
+    // 3. My Screens (5-Column Table for Signed-In User: Sl. No, Screener Name, Description, Visibility, Created)
     if (savedGrid) {
       if (!user) {
         savedGrid.innerHTML = `
-          <div style="grid-column: 1 / -1; padding: 24px; text-align: center; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0;">
-            <p style="font-weight:600; color:#1e293b; margin-bottom:6px;">Sign in to view and run your private saved screeners</p>
-            <p style="font-size:0.92rem; color:#64748b; margin-bottom:14px;">Your personalized strategies are saved safely to your account.</p>
+          <div style="padding: 24px; text-align: center; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0;">
+            <p style="font-weight:600; color:#1e293b; margin-bottom:6px;">Sign in to view and run your saved screeners</p>
+            <p style="font-size:0.92rem; color:#64748b; margin-bottom:14px;">Both your Public and Private screeners are listed under My Screens once you sign in.</p>
             <button type="button" class="btn-primary" onclick="StocksAuth.showAuthModal('signin')">Sign In to Your Account</button>
           </div>
         `;
       } else {
-        const userScreens = savedScreenersCache.filter((s) => s.userId === user.uid);
+        const userScreens = savedScreenersCache
+          .filter((s) => s.userId === user.uid)
+          .slice()
+          .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+
         if (userScreens.length === 0) {
           savedGrid.innerHTML = `
-            <div style="grid-column: 1 / -1; padding: 20px; text-align: center; color: #64748b; background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0;">
-              You haven't saved any screeners yet. Use the <strong>"Create Screener with AI"</strong> tab to build your first one!
+            <div style="padding: 20px; text-align: center; color: #64748b; background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0;">
+              You haven't saved any screeners yet. Use the <strong>Create Screener with AI</strong> tab to build your first one!
             </div>
           `;
         } else {
-          savedGrid.innerHTML = userScreens.map((s) => buildScreenCardHtml(s)).join("");
+          const rowsHtml = userScreens
+            .map((s, idx) => {
+              const desc = s.description ? escapeHtml(String(s.description).trim()) : "";
+              const visibility = s.isPublic ? "Public" : "Private";
+              const createdStr = formatDateDDMMYYYY(s.createdAt);
+              return `
+                <tr class="${idx % 2 === 0 ? "even" : "odd"}" style="border-bottom:1px solid #e2e8f0;">
+                  <td style="padding:12px 14px; color:#475569; font-weight:600;">${idx + 1}</td>
+                  <td style="padding:12px 14px; font-weight:700;">
+                    <button type="button" class="my-screen-run-btn" data-id="${escapeHtml(s.id)}" style="background:none; border:none; padding:0; font:inherit; color:#2563eb; cursor:pointer; text-align:left; text-decoration:underline;">
+                      ${escapeHtml(s.name || "Untitled Screener")}
+                    </button>
+                  </td>
+                  <td style="padding:12px 14px; color:#475569;">${desc}</td>
+                  <td style="padding:12px 14px;">
+                    <span class="badge ${s.isPublic ? "badge-success" : "badge-neutral"}" style="font-size:0.78rem;">${visibility}</span>
+                  </td>
+                  <td style="padding:12px 14px; color:#475569; white-space:nowrap;">${createdStr}</td>
+                </tr>
+              `;
+            })
+            .join("");
+
+          savedGrid.innerHTML = `
+            <div class="table-responsive-wrapper" tabindex="0" role="region" aria-labelledby="my-screens-heading" style="overflow-x:auto; background:#ffffff; border-radius:12px; border:1px solid #e2e8f0;">
+              <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.94rem;">
+                <caption class="sr-only">My Screens</caption>
+                <thead>
+                  <tr style="background:#f8fafc; border-bottom:2px solid #cbd5e1; text-align:left;">
+                    <th scope="col" style="padding:12px 14px; font-weight:700; color:#334155; white-space:nowrap;">Sl. No</th>
+                    <th scope="col" style="padding:12px 14px; font-weight:700; color:#334155; white-space:nowrap;">Screener Name</th>
+                    <th scope="col" style="padding:12px 14px; font-weight:700; color:#334155;">Description</th>
+                    <th scope="col" style="padding:12px 14px; font-weight:700; color:#334155; white-space:nowrap;">Visibility</th>
+                    <th scope="col" style="padding:12px 14px; font-weight:700; color:#334155; white-space:nowrap;">Created</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rowsHtml}
+                </tbody>
+              </table>
+            </div>
+          `;
         }
       }
     }
 
-    // Attach click listeners to all screen cards
-    document.querySelectorAll(".screen-explore-card").forEach((card) => {
-      card.addEventListener("click", function () {
+    // Attach click listeners to My Screens table buttons and Explore cards
+    document.querySelectorAll(".screen-explore-card, .my-screen-run-btn").forEach((el) => {
+      el.addEventListener("click", function () {
         const screenId = this.getAttribute("data-id");
         const found =
           FEATURED_SCREENS.find((s) => s.id === screenId) ||

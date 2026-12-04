@@ -112,8 +112,8 @@
                 <div style="display:flex; flex-direction:column; gap:10px;">
                   <textarea id="ai-screener-prompt" rows="3" class="form-input" placeholder="e.g. Golden crossover stocks with volume surge > 1.2 and RSI between 40 and 70" style="width:100%; font-size:1rem; padding:12px 14px; border-radius:8px; border:1px solid #cbd5e1; font-family:inherit;"></textarea>
                   <div style="display:flex; justify-content:flex-end;">
-                    <button type="button" id="ai-screener-send-btn" class="btn-primary large" style="display:inline-flex; align-items:center; gap:8px;">
-                      <span>Generate Screener</span>
+                    <button type="button" id="ai-screener-send-btn" class="btn-primary large" hidden style="display:inline-flex; align-items:center; gap:8px;">
+                      <span>Interpret Your Text with AI</span>
                     </button>
                   </div>
                 </div>
@@ -127,22 +127,19 @@
                 <p id="ai-interpretation-text" style="font-size:1.05rem; font-weight:600; color:#1e3a8a; line-height:1.5; margin-bottom:16px;"></p>
                 
                 <p style="font-size:0.9rem; color:#475569; margin-bottom:12px;">
-                  Does this interpretation match what you wanted? You can edit the criteria or proceed to save and run your screen.
+                  Review the interpretation above. You can edit your prompt or choose Public/Private below and run the screen (sign-in required to save under your profile).
                 </p>
 
                 <div style="display:flex; flex-wrap:wrap; gap:10px;">
                   <button type="button" id="ai-edit-criteria-btn" class="btn-secondary">
                     Edit Criteria
                   </button>
-                  <button type="button" id="ai-proceed-btn" class="btn-primary">
-                    Proceed to Name &amp; Run
-                  </button>
                 </div>
               </div>
 
               <!-- SAVE & RUN CONFIGURATION FORM -->
               <div id="ai-screener-save-form" class="ai-save-config-box" hidden style="margin-top:20px; padding:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; box-shadow:0 2px 4px rgba(0,0,0,0.04);">
-                <h3 style="font-size:1.2rem; color:#0f172a; margin-bottom:12px;">Save &amp; Run Your Strategy</h3>
+                <h3 style="font-size:1.2rem; color:#0f172a; margin-bottom:12px;">Run &amp; Save Your Screener</h3>
                 
                 <div class="form-group" style="margin-bottom:14px;">
                   <label for="ai-screen-name" style="font-weight:700; color:#334155; display:block; margin-bottom:4px;">
@@ -155,26 +152,27 @@
                   <label for="ai-screen-desc" style="font-weight:700; color:#334155; display:block; margin-bottom:4px;">
                     Description <span class="optional">(Optional)</span>
                   </label>
-                  <textarea id="ai-screen-desc" rows="2" class="form-input" placeholder="Describe the purpose or rationale for this strategy..." style="width:100%; padding:10px 14px; border-radius:6px; border:1px solid #cbd5e1; font-family:inherit;"></textarea>
+                  <textarea id="ai-screen-desc" rows="2" class="form-input" placeholder="Describe the purpose or rationale for this strategy (optional)..." style="width:100%; padding:10px 14px; border-radius:6px; border:1px solid #cbd5e1; font-family:inherit;"></textarea>
                 </div>
 
-                <!-- PUBLIC VS PRIVATE CHECKBOXES -->
-                <div class="form-group" style="margin-bottom:20px; background:#f8fafc; padding:14px; border-radius:8px; border:1px solid #e2e8f0;">
-                  <strong style="display:block; font-size:0.95rem; color:#1e293b; margin-bottom:8px;">Publishing Options:</strong>
+                <!-- PUBLIC VS PRIVATE RADIO OPTIONS -->
+                <fieldset style="margin-bottom:20px; background:#f8fafc; padding:14px; border-radius:8px; border:1px solid #e2e8f0;">
+                  <legend style="font-size:0.95rem; font-weight:700; color:#1e293b; padding:0 6px;">Visibility (Sign-in required to save under your profile)</legend>
                   
-                  <div style="display:flex; flex-direction:column; gap:8px;">
-                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.95rem;">
-                      <input type="checkbox" id="ai-screen-public" checked style="width:18px; height:18px;">
-                      <span><strong>Publish for the Public Community</strong> (Allow other Stocks 360 learners to view and run your strategy)</span>
+                  <div style="display:flex; flex-direction:column; gap:10px; margin-top:6px;">
+                    <label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer; font-size:0.95rem;">
+                      <input type="radio" name="ai-screen-visibility" id="ai-screen-vis-public" value="public" checked style="width:18px; height:18px; margin-top:2px;">
+                      <span><strong>Public</strong> &mdash; Listed under your My Screens and visible in Community Explore</span>
                     </label>
-                    <span style="font-size:0.82rem; color:#64748b; padding-left:26px;">
-                      Uncheck to keep this screener private to your account only.
-                    </span>
+                    <label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer; font-size:0.95rem;">
+                      <input type="radio" name="ai-screen-visibility" id="ai-screen-vis-private" value="private" style="width:18px; height:18px; margin-top:2px;">
+                      <span><strong>Private</strong> &mdash; Listed only under your My Screens profile</span>
+                    </label>
                   </div>
-                </div>
+                </fieldset>
 
                 <button type="button" id="ai-run-save-btn" class="btn-primary large" style="width:100%;">
-                  &triangleright; Run Screener &amp; Fetch Results
+                  Run Screen
                 </button>
               </div>
 
@@ -269,12 +267,12 @@
             <div id="explore-community-grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:16px;"></div>
           </div>
 
-          <!-- MY SAVED SCREENS -->
-          <div class="explore-section">
-            <h2 style="font-size:1.25rem; color:#0f172a; margin-bottom:12px; display:flex; align-items:center; gap:8px;">
-              My Saved Screeners
+          <!-- MY SCREENS -->
+          <div class="explore-section" id="my-screens">
+            <h2 id="my-screens-heading" style="font-size:1.25rem; color:#0f172a; margin-bottom:12px; display:flex; align-items:center; gap:8px;">
+              My Screens
             </h2>
-            <div id="explore-saved-grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:16px;"></div>
+            <div id="explore-saved-grid"></div>
           </div>
         </section>
 
@@ -301,10 +299,10 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="js/firebase-config.js?v=99"></script>
-  <script src="js/auth.js?v=99"></script>
+  <script src="js/auth.js?v=103"></script>
   <script src="js/screener-index.js?v=105"></script>
   <script src="js/gemini-ai.js?v=115"></script>
-  <script src="js/screener.js?v=115"></script>
+  <script src="js/screener.js?v=116"></script>
   <script src="js/accessibility.js?v=99"></script>
   <script src="js/smart-assist.js?v=99"></script>
 </body>

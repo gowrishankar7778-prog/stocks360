@@ -480,7 +480,7 @@ const StocksAuth = (function () {
               <small>${escapeHtml(currentUser.email || "")}</small>
             </div>
             <hr style="margin: 8px 0; border: none; border-top: 1px solid #e2e8f0;">
-            <a href="screener.html#tab-saved" class="dropdown-link">&starf; My Saved Screeners</a>
+            <a href="screener.html#my-screens" class="dropdown-link">My Screens</a>
             <button type="button" id="user-signout-btn" class="dropdown-link-btn" style="color: #dc2626;">Sign Out</button>
           </div>
         </div>
