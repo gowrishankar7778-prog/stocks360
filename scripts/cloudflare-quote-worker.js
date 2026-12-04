@@ -346,36 +346,42 @@ export default {
         "Valid operators: '>', '>=', '<', '<=', '=='.";
 
       // 1. Try Cloudflare Workers AI first (free 10,000 Neurons/day)
-      let cfAiError = '';
       if (env && env.AI && typeof env.AI.run === 'function') {
         try {
-          const aiRes = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fast', {
-            messages: [
-              { role: 'system', content: systemInstruction },
-              { role: 'user', content: `USER SCREENER REQUEST: ${userPrompt}` }
-            ],
-            temperature: 0.1,
-            max_tokens: 600
-          });
-          const rawAiText = String((aiRes && (aiRes.response || aiRes.text)) || '').trim();
-          const jsonMatch = rawAiText.match(/\{[\s\S]*\}/);
-          if (jsonMatch) {
-            const parsed = JSON.parse(jsonMatch[0]);
-            if (parsed && Array.isArray(parsed.filters) && parsed.filters.length > 0) {
-              return new Response(JSON.stringify(parsed), {
+          const cfMessages = [];
+          if (systemInstruction) {
+            cfMessages.push({ role: 'system', content: String(systemInstruction) });
+          }
+          if (Array.isArray(contents) && contents.length > 0) {
+            for (const c of contents) {
+              const role = c && c.role === 'model' ? 'assistant' : 'user';
+              const txt = Array.isArray(c && c.parts) ? c.parts.map((p) => (p && p.text) || '').join(' ').trim() : '';
+              if (txt) cfMessages.push({ role, content: txt });
+            }
+          } else if (reqBody && reqBody.prompt) {
+            cfMessages.push({ role: 'user', content: String(reqBody.prompt) });
+          }
+          if (cfMessages.length > 0) {
+            const aiRes = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fast', {
+              messages: cfMessages,
+              temperature: Number.isFinite(Number(temperature)) ? Number(temperature) : 0.3,
+              max_tokens: Number.isFinite(Number(maxOutputTokens)) ? Math.min(Number(maxOutputTokens), 1200) : 700
+            });
+            const cfText = String((aiRes && (aiRes.response || aiRes.text)) || '').trim();
+            if (cfText) {
+              return new Response(JSON.stringify({ text: cfText }), {
                 status: 200,
                 headers: { ...headers, 'Content-Type': 'application/json', 'X-AI-Provider': 'cloudflare-workers-ai' }
               });
             }
           }
-          cfAiError = 'Invalid JSON from Workers AI: ' + rawAiText.slice(0, 120);
-        } catch (aiErr) {
-          cfAiError = String((aiErr && aiErr.message) || aiErr);
+        } catch (_) {
+          // Fall through cleanly to Gemini API
         }
       }
 
       if (!apiKey) {
-        return new Response(JSON.stringify({ error: 'Cloudflare AI could not parse request and GEMINI_API_KEY is not configured' }), {
+        return new Response(JSON.stringify({ error: 'Cloudflare AI unavailable and GEMINI_API_KEY is not configured' }), {
           status: 502,
           headers: { ...headers, 'Content-Type': 'application/json' }
         });
@@ -493,36 +499,42 @@ export default {
       };
 
       // 1. Try Cloudflare Workers AI first (free 10,000 Neurons/day)
-      let cfAiError = '';
       if (env && env.AI && typeof env.AI.run === 'function') {
         try {
-          const aiRes = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fast', {
-            messages: [
-              { role: 'system', content: systemInstruction },
-              { role: 'user', content: `USER SCREENER REQUEST: ${userPrompt}` }
-            ],
-            temperature: 0.1,
-            max_tokens: 600
-          });
-          const rawAiText = String((aiRes && (aiRes.response || aiRes.text)) || '').trim();
-          const jsonMatch = rawAiText.match(/\{[\s\S]*\}/);
-          if (jsonMatch) {
-            const parsed = JSON.parse(jsonMatch[0]);
-            if (parsed && Array.isArray(parsed.filters) && parsed.filters.length > 0) {
-              return new Response(JSON.stringify(parsed), {
+          const cfMessages = [];
+          if (systemInstruction) {
+            cfMessages.push({ role: 'system', content: String(systemInstruction) });
+          }
+          if (Array.isArray(contents) && contents.length > 0) {
+            for (const c of contents) {
+              const role = c && c.role === 'model' ? 'assistant' : 'user';
+              const txt = Array.isArray(c && c.parts) ? c.parts.map((p) => (p && p.text) || '').join(' ').trim() : '';
+              if (txt) cfMessages.push({ role, content: txt });
+            }
+          } else if (reqBody && reqBody.prompt) {
+            cfMessages.push({ role: 'user', content: String(reqBody.prompt) });
+          }
+          if (cfMessages.length > 0) {
+            const aiRes = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fast', {
+              messages: cfMessages,
+              temperature: Number.isFinite(Number(temperature)) ? Number(temperature) : 0.3,
+              max_tokens: Number.isFinite(Number(maxOutputTokens)) ? Math.min(Number(maxOutputTokens), 1200) : 700
+            });
+            const cfText = String((aiRes && (aiRes.response || aiRes.text)) || '').trim();
+            if (cfText) {
+              return new Response(JSON.stringify({ text: cfText }), {
                 status: 200,
                 headers: { ...headers, 'Content-Type': 'application/json', 'X-AI-Provider': 'cloudflare-workers-ai' }
               });
             }
           }
-          cfAiError = 'Invalid JSON from Workers AI: ' + rawAiText.slice(0, 120);
-        } catch (aiErr) {
-          cfAiError = String((aiErr && aiErr.message) || aiErr);
+        } catch (_) {
+          // Fall through cleanly to Gemini API
         }
       }
 
       if (!apiKey) {
-        return new Response(JSON.stringify({ error: 'Cloudflare AI could not parse request and GEMINI_API_KEY is not configured' }), {
+        return new Response(JSON.stringify({ error: 'Cloudflare AI unavailable and GEMINI_API_KEY is not configured' }), {
           status: 502,
           headers: { ...headers, 'Content-Type': 'application/json' }
         });
