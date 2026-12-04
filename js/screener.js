@@ -530,7 +530,10 @@ const StocksScreener = (function () {
     const dataset = (typeof window !== "undefined" && Array.isArray(window.STOCKS_SCREENER_DATASET) && window.STOCKS_SCREENER_DATASET.length > 0)
       ? window.STOCKS_SCREENER_DATASET
       : ((typeof STOCKS_SCREENER_DATASET !== "undefined") ? STOCKS_SCREENER_DATASET : []);
-    const matchedStocks = executeFilters(dataset, screenObj.filters).slice().sort((a, b) => {
+    const matchedStocks = (screenObj && screenObj.customAst
+      ? dataset.filter((stock) => evalAstNode(screenObj.customAst, stock))
+      : executeFilters(dataset, screenObj.filters)
+    ).slice().sort((a, b) => {
       const mDiff = (Number(b.marketCapCr) || 0) - (Number(a.marketCapCr) || 0);
       if (mDiff !== 0) return mDiff;
       return ((Number(b.cmp) || 0) * (Number(b.volume) || 0)) - ((Number(a.cmp) || 0) * (Number(a.volume) || 0));
@@ -775,29 +778,262 @@ const StocksScreener = (function () {
     }
   }
 
+  function tokenizeScreenerQuery(input) {
+    const tokens = [];
+    let i = 0;
+    const str = String(input || "");
+    while (i < str.length) {
+      const ch = str[i];
+      if (/\s/.test(ch)) { i++; continue; }
+      if (ch === "(" || ch === ")" || ch === "+" || ch === "-" || ch === "*" || ch === "/") {
+        tokens.push({ type: "PUNCT", value: ch });
+        i++;
+        continue;
+      }
+      const two = str.slice(i, i + 2);
+      if (two === ">=" || two === "<=" || two === "==" || two === "!=" || two === "&&" || two === "||") {
+        if (two === "&&") tokens.push({ type: "LOGIC", value: "AND" });
+        else if (two === "||") tokens.push({ type: "LOGIC", value: "OR" });
+        else tokens.push({ type: "CMP_OP", value: two });
+        i += 2;
+        continue;
+      }
+      if (ch === ">" || ch === "<" || ch === "=") {
+        tokens.push({ type: "CMP_OP", value: ch === "=" ? "==" : ch });
+        i++;
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        const quote = ch;
+        i++;
+        let val = "";
+        while (i < str.length && str[i] !== quote) {
+          val += str[i++];
+        }
+        if (i >= str.length) throw new Error("Unclosed quoted string.");
+        i++;
+        tokens.push({ type: "STRING", value: val });
+        continue;
+      }
+      if (/[0-9.]/.test(ch)) {
+        let numStr = "";
+        while (i < str.length && /[0-9.]/.test(str[i])) numStr += str[i++];
+        if (str[i] === "%") i++;
+        const num = Number(numStr);
+        if (!Number.isFinite(num)) throw new Error(`Invalid number "${numStr}".`);
+        tokens.push({ type: "NUMBER", value: num });
+        continue;
+      }
+      if (/[A-Za-z_]/.test(ch)) {
+        let word = "";
+        while (i < str.length && /[A-Za-z0-9_]/.test(str[i])) word += str[i++];
+        const upper = word.toUpperCase();
+        if (upper === "AND" || upper === "OR") {
+          tokens.push({ type: "LOGIC", value: upper });
+        } else if (upper === "TRUE" || upper === "FALSE") {
+          tokens.push({ type: "BOOL", value: upper === "TRUE" });
+        } else {
+          tokens.push({ type: "IDENT", value: word });
+        }
+        continue;
+      }
+      throw new Error(`Unexpected character "${ch}" in query.`);
+    }
+    return tokens;
+  }
+
   function parseQueryTextToRules(rawText) {
     const text = String(rawText || "").trim();
-    if (!text) return { ok: true, rules: [] };
-    const clauses = text.split(/\s+AND\s+|\s*&&\s*|\n+/i).map((c) => c.trim()).filter(Boolean);
-    const parsed = [];
-    for (let i = 0; i < clauses.length; i++) {
-      const m = clauses[i].match(/^(.+?)\s*(>=|<=|==|=|>|<)\s*(.+)$/);
-      if (!m) {
-        return { ok: false, error: `Could not parse condition "${clauses[i]}". Use format like: pe < 20 AND roePct > 15` };
+    if (!text) return { ok: true, ast: null, fields: [], rules: [] };
+    try {
+      const tokens = tokenizeScreenerQuery(text);
+      if (tokens.length === 0) return { ok: true, ast: null, fields: [], rules: [] };
+      let pos = 0;
+      const fields = new Set();
+      const peek = () => tokens[pos] || null;
+      const consume = () => tokens[pos++];
+
+      function parseOr() {
+        let left = parseAnd();
+        while (peek() && peek().type === "LOGIC" && peek().value === "OR") {
+          consume();
+          const right = parseAnd();
+          left = { type: "OR", left, right };
+        }
+        return left;
       }
-      const fieldKey = resolveMetricKey(m[1]);
-      if (!fieldKey) {
-        return { ok: false, error: `Unknown metric "${m[1].trim()}". Check Available Metrics Reference below.` };
+
+      function parseAnd() {
+        let left = parsePrimary();
+        while (peek() && peek().type === "LOGIC" && peek().value === "AND") {
+          consume();
+          const right = parsePrimary();
+          left = { type: "AND", left, right };
+        }
+        return left;
       }
-      const op = m[2] === "=" ? "==" : m[2];
-      const rawVal = m[3].trim().replace(/%$/, "");
-      let val = rawVal;
-      if (rawVal.toLowerCase() === "true") val = true;
-      else if (rawVal.toLowerCase() === "false") val = false;
-      else if (!isNaN(Number(rawVal)) && rawVal !== "") val = parseFloat(rawVal);
-      parsed.push({ field: fieldKey, operator: op, value: val });
+
+      function parsePrimary() {
+        const t = peek();
+        if (!t) throw new Error("Unexpected end of query.");
+        if (t.type === "PUNCT" && t.value === "(") {
+          // Look ahead: could be grouped logic `(a < 1 OR b > 2)` or arithmetic `(a + b) > 5`
+          const saved = pos;
+          consume();
+          try {
+            const inner = parseOr();
+            if (peek() && peek().type === "PUNCT" && peek().value === ")") {
+              consume();
+              if (!peek() || peek().type !== "CMP_OP") {
+                return inner;
+              }
+            }
+          } catch (_) {
+            // Fall through and try as arithmetic expression comparison
+          }
+          pos = saved;
+        }
+        return parseComparison();
+      }
+
+      function parseComparison() {
+        const left = parseExpr();
+        const opTok = peek();
+        if (!opTok || opTok.type !== "CMP_OP") {
+          throw new Error("Expected comparison operator (<, <=, >, >=, =).");
+        }
+        consume();
+        const right = parseExpr();
+        return { type: "CMP", op: opTok.value, left, right };
+      }
+
+      function parseExpr() {
+        let node = parseTerm();
+        while (peek() && peek().type === "PUNCT" && (peek().value === "+" || peek().value === "-")) {
+          const op = consume().value;
+          const right = parseTerm();
+          node = { type: "BIN", op, left: node, right };
+        }
+        return node;
+      }
+
+      function parseTerm() {
+        let node = parseFactor();
+        while (peek() && peek().type === "PUNCT" && (peek().value === "*" || peek().value === "/")) {
+          const op = consume().value;
+          const right = parseFactor();
+          node = { type: "BIN", op, left: node, right };
+        }
+        return node;
+      }
+
+      function parseFactor() {
+        const t = peek();
+        if (!t) throw new Error("Unexpected end of expression.");
+        if (t.type === "PUNCT" && t.value === "-") {
+          consume();
+          return { type: "NEG", expr: parseFactor() };
+        }
+        if (t.type === "PUNCT" && t.value === "(") {
+          consume();
+          const inner = parseExpr();
+          if (!peek() || peek().type !== "PUNCT" || peek().value !== ")") {
+            throw new Error("Missing closing parenthesis ')'.");
+          }
+          consume();
+          return inner;
+        }
+        if (t.type === "NUMBER" || t.type === "BOOL" || t.type === "STRING") {
+          consume();
+          return { type: "LIT", value: t.value };
+        }
+        if (t.type === "IDENT") {
+          consume();
+          const key = resolveMetricKey(t.value);
+          if (!key) {
+            throw new Error(`Unknown metric "${t.value}". Check Available Metrics Reference below.`);
+          }
+          fields.add(key);
+          return { type: "FIELD", key };
+        }
+        throw new Error(`Unexpected token "${t.value}".`);
+      }
+
+      const ast = parseOr();
+      if (pos < tokens.length) {
+        throw new Error(`Unexpected token "${tokens[pos].value}". Missing AND / OR?`);
+      }
+      const fieldList = Array.from(fields);
+      return {
+        ok: true,
+        ast,
+        fields: fieldList,
+        rules: fieldList.map((f) => ({ field: f, operator: ">=", value: "" }))
+      };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : "Invalid query syntax." };
     }
-    return { ok: true, rules: parsed };
+  }
+
+  function evalAstExpr(node, stock) {
+    if (!node) return null;
+    if (node.type === "LIT") return node.value;
+    if (node.type === "FIELD") {
+      const v = stock[node.key];
+      if (v === undefined || v === null || v === "") return null;
+      if ((node.key === "pe" || node.key === "marketCapCr") && Number(v) <= 0) return null;
+      return v;
+    }
+    if (node.type === "NEG") {
+      const v = evalAstExpr(node.expr, stock);
+      return typeof v === "number" && Number.isFinite(v) ? -v : null;
+    }
+    if (node.type === "BIN") {
+      const l = evalAstExpr(node.left, stock);
+      const r = evalAstExpr(node.right, stock);
+      if (typeof l !== "number" || typeof r !== "number" || !Number.isFinite(l) || !Number.isFinite(r)) return null;
+      if (node.op === "+") return l + r;
+      if (node.op === "-") return l - r;
+      if (node.op === "*") return l * r;
+      if (node.op === "/") return r === 0 ? null : l / r;
+    }
+    return null;
+  }
+
+  function evalAstNode(node, stock) {
+    if (!node) return true;
+    if (node.type === "AND") return evalAstNode(node.left, stock) && evalAstNode(node.right, stock);
+    if (node.type === "OR") return evalAstNode(node.left, stock) || evalAstNode(node.right, stock);
+    if (node.type === "CMP") {
+      const l = evalAstExpr(node.left, stock);
+      const r = evalAstExpr(node.right, stock);
+      if (l === null || r === null) return false;
+      if (typeof l === "string" || typeof r === "string") {
+        const ls = String(l).toLowerCase();
+        const rs = String(r).toLowerCase();
+        if (node.op === "==") return ls === rs;
+        if (node.op === "!=") return ls !== rs;
+        return false;
+      }
+      if (typeof l === "boolean" || typeof r === "boolean") {
+        if (node.op === "==") return Boolean(l) === Boolean(r);
+        if (node.op === "!=") return Boolean(l) !== Boolean(r);
+        return false;
+      }
+      const ln = Number(l);
+      const rn = Number(r);
+      if (!Number.isFinite(ln) || !Number.isFinite(rn)) return false;
+      switch (node.op) {
+        case ">": return ln > rn;
+        case ">=": return ln >= rn;
+        case "<": return ln < rn;
+        case "<=": return ln <= rn;
+        case "==": return ln === rn;
+        case "!=": return ln !== rn;
+        default: return false;
+      }
+    }
+    return false;
   }
 
   function renderMetricsReference() {
@@ -848,9 +1084,12 @@ const StocksScreener = (function () {
 
     renderMetricsReference();
 
+    let activeCustomParse = null;
+
     if (clearBtn) {
       clearBtn.addEventListener("click", () => {
         manualRules = [];
+        activeCustomParse = null;
         if (queryEl) queryEl.value = "";
         if (statusEl) {
           statusEl.style.color = "#475569";
@@ -871,23 +1110,30 @@ const StocksScreener = (function () {
             queryEl.focus();
             return;
           }
+          activeCustomParse = res;
           manualRules = res.rules;
         }
-        const screenObj = extractManualScreenObj();
-        if (screenObj.filters.length === 0) {
+        if (!activeCustomParse || !activeCustomParse.ast) {
           if (statusEl) {
             statusEl.style.color = "#b91c1c";
-            statusEl.textContent = "Please enter at least one condition to run the screener.";
+            statusEl.textContent = "Please enter a screening query to run.";
           }
           if (queryEl) queryEl.focus();
           return;
         }
+        const screenObj = {
+          name: "Custom Query Screen",
+          description: queryEl ? queryEl.value.trim() : "Custom query",
+          requestedColumns: activeCustomParse.fields,
+          filters: [],
+          customAst: activeCustomParse.ast
+        };
         if (statusEl) {
           const eodLabel = (Array.isArray(STOCKS_SCREENER_DATASET) && STOCKS_SCREENER_DATASET[0] && STOCKS_SCREENER_DATASET[0].lastUpdated)
             ? ` (EOD: ${STOCKS_SCREENER_DATASET[0].lastUpdated})`
             : "";
           statusEl.style.color = "#15803d";
-          statusEl.textContent = `Running ${manualRules.length} condition(s)${eodLabel}`;
+          statusEl.textContent = `Query valid${eodLabel}`;
         }
         renderScreenerResults(screenObj);
       });
@@ -899,17 +1145,24 @@ const StocksScreener = (function () {
           StocksAuth.requireAuth(() => {
             if (queryEl) {
               const res = parseQueryTextToRules(queryEl.value);
-              if (!res.ok) {
+              if (!res.ok || !res.ast) {
                 if (statusEl) {
                   statusEl.style.color = "#b91c1c";
-                  statusEl.textContent = res.error;
+                  statusEl.textContent = res.ok ? "Please enter a query before saving." : res.error;
                 }
                 queryEl.focus();
                 return;
               }
+              activeCustomParse = res;
               manualRules = res.rules;
             }
-            const screenObj = extractManualScreenObj();
+            const screenObj = {
+              name: "My Custom Strategy",
+              description: queryEl ? queryEl.value.trim() : "",
+              requestedColumns: activeCustomParse ? activeCustomParse.fields : [],
+              filters: [],
+              customAst: activeCustomParse ? activeCustomParse.ast : null
+            };
             const name = prompt("Enter a name for this screener:", "My Custom Strategy");
             if (!name) return;
             screenObj.name = name;
