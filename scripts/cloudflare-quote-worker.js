@@ -278,8 +278,8 @@ export default {
       }
 
       const apiKey = env && env.GEMINI_API_KEY ? env.GEMINI_API_KEY.trim() : null;
-      if (!apiKey) {
-        return new Response(JSON.stringify({ error: 'GEMINI_API_KEY secret not configured in Cloudflare Worker' }), {
+      if (!apiKey && !(env && env.AI)) {
+        return new Response(JSON.stringify({ error: 'Neither Cloudflare AI nor GEMINI_API_KEY is configured' }), {
           status: 500,
           headers: { ...headers, 'Content-Type': 'application/json' }
         });
@@ -345,6 +345,42 @@ export default {
         "'filters' (Array of filter objects: { field, operator, value, label }). " +
         "Valid operators: '>', '>=', '<', '<=', '=='.";
 
+      // 1. Try Cloudflare Workers AI first (free 10,000 Neurons/day)
+      let cfAiError = '';
+      if (env && env.AI && typeof env.AI.run === 'function') {
+        try {
+          const aiRes = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fast', {
+            messages: [
+              { role: 'system', content: systemInstruction },
+              { role: 'user', content: `USER SCREENER REQUEST: ${userPrompt}` }
+            ],
+            temperature: 0.1,
+            max_tokens: 600
+          });
+          const rawAiText = String((aiRes && (aiRes.response || aiRes.text)) || '').trim();
+          const jsonMatch = rawAiText.match(/\{[\s\S]*\}/);
+          if (jsonMatch) {
+            const parsed = JSON.parse(jsonMatch[0]);
+            if (parsed && Array.isArray(parsed.filters) && parsed.filters.length > 0) {
+              return new Response(JSON.stringify(parsed), {
+                status: 200,
+                headers: { ...headers, 'Content-Type': 'application/json', 'X-AI-Provider': 'cloudflare-workers-ai' }
+              });
+            }
+          }
+          cfAiError = 'Invalid JSON from Workers AI: ' + rawAiText.slice(0, 120);
+        } catch (aiErr) {
+          cfAiError = String((aiErr && aiErr.message) || aiErr);
+        }
+      }
+
+      if (!apiKey) {
+        return new Response(JSON.stringify({ error: 'Cloudflare AI could not parse request and GEMINI_API_KEY is not configured' }), {
+          status: 502,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+
       const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
       const geminiPayload = {
         contents: [
@@ -374,7 +410,7 @@ export default {
           });
           const fallbackData = await fallbackRes.json();
           if (fallbackData.error) {
-            return new Response(JSON.stringify({ error: fallbackData.error.message }), {
+            return new Response(JSON.stringify({ error: fallbackData.error.message, cfAiError }), {
               status: 502,
               headers: { ...headers, 'Content-Type': 'application/json' }
             });
@@ -411,8 +447,8 @@ export default {
       }
 
       const apiKey = env && env.GEMINI_API_KEY ? env.GEMINI_API_KEY.trim() : null;
-      if (!apiKey) {
-        return new Response(JSON.stringify({ error: 'GEMINI_API_KEY secret not configured in Cloudflare Worker' }), {
+      if (!apiKey && !(env && env.AI)) {
+        return new Response(JSON.stringify({ error: 'Neither Cloudflare AI nor GEMINI_API_KEY is configured' }), {
           status: 500,
           headers: { ...headers, 'Content-Type': 'application/json' }
         });
@@ -456,6 +492,42 @@ export default {
         }
       };
 
+      // 1. Try Cloudflare Workers AI first (free 10,000 Neurons/day)
+      let cfAiError = '';
+      if (env && env.AI && typeof env.AI.run === 'function') {
+        try {
+          const aiRes = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fast', {
+            messages: [
+              { role: 'system', content: systemInstruction },
+              { role: 'user', content: `USER SCREENER REQUEST: ${userPrompt}` }
+            ],
+            temperature: 0.1,
+            max_tokens: 600
+          });
+          const rawAiText = String((aiRes && (aiRes.response || aiRes.text)) || '').trim();
+          const jsonMatch = rawAiText.match(/\{[\s\S]*\}/);
+          if (jsonMatch) {
+            const parsed = JSON.parse(jsonMatch[0]);
+            if (parsed && Array.isArray(parsed.filters) && parsed.filters.length > 0) {
+              return new Response(JSON.stringify(parsed), {
+                status: 200,
+                headers: { ...headers, 'Content-Type': 'application/json', 'X-AI-Provider': 'cloudflare-workers-ai' }
+              });
+            }
+          }
+          cfAiError = 'Invalid JSON from Workers AI: ' + rawAiText.slice(0, 120);
+        } catch (aiErr) {
+          cfAiError = String((aiErr && aiErr.message) || aiErr);
+        }
+      }
+
+      if (!apiKey) {
+        return new Response(JSON.stringify({ error: 'Cloudflare AI could not parse request and GEMINI_API_KEY is not configured' }), {
+          status: 502,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+
       const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
 
       try {
@@ -488,6 +560,25 @@ export default {
           });
           const fallbackData = await fallbackRes.json();
           if (fallbackData.error) {
+            // 4. Final fallback to Cloudflare Workers AI
+            if (env && env.AI && typeof env.AI.run === 'function') {
+              try {
+                const aiRes = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fast', {
+                  messages: [
+                    { role: 'system', content: 'You are Stocks 360 AI, a helpful Indian stock market educational assistant. Be concise and factual.' },
+                    { role: 'user', content: String((reqBody && reqBody.prompt) || '') }
+                  ],
+                  max_tokens: 700
+                });
+                const cfText = String((aiRes && (aiRes.response || aiRes.text)) || '').trim();
+                if (cfText) {
+                  return new Response(JSON.stringify({ text: cfText }), {
+                    status: 200,
+                    headers: { ...headers, 'Content-Type': 'application/json', 'X-AI-Provider': 'cloudflare-workers-ai' }
+                  });
+                }
+              } catch (_) {}
+            }
             return new Response(JSON.stringify({ error: fallbackData.error.message }), {
               status: 502,
               headers: { ...headers, 'Content-Type': 'application/json' }
