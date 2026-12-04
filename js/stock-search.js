@@ -2616,7 +2616,7 @@ document.addEventListener("DOMContentLoaded", function () {
               <button type="submit" id="hl-custom-see-btn" style="padding:8px 18px; border:none; border-radius:6px; background:#2563eb; color:#ffffff; font-size:0.88rem; font-weight:700; cursor:pointer;">See</button>
             </form>
 
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px;">
+            <div id="hl-results-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px;">
               <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
                 <div>
                   <div style="font-size:0.86rem; color:#475569; font-weight:600;">Period High</div>
@@ -3919,12 +3919,14 @@ document.addEventListener("DOMContentLoaded", function () {
     const toYearEl = document.getElementById("hl-to-year");
     const highEl = document.getElementById("hl-period-high");
     const lowEl = document.getElementById("hl-period-low");
+    const resultsGridEl = document.getElementById("hl-results-grid");
     const highDateEl = document.getElementById("hl-period-high-date");
     const lowDateEl = document.getElementById("hl-period-low-date");
     const statusEl = document.getElementById("hl-range-status");
     if (!btn || !listbox || !highEl || !lowEl) return;
 
     let selectedMode = "1W";
+    let customSubmitted = false;
     let currentBars = [];
     let dateSelectsPopulated = false;
     listbox.hidden = true;
@@ -4053,6 +4055,12 @@ document.addEventListener("DOMContentLoaded", function () {
       return d.toISOString().slice(0, 10);
     }
 
+    function setResultsVisible(visible) {
+      if (!resultsGridEl) return;
+      resultsGridEl.hidden = !visible;
+      resultsGridEl.style.display = visible ? "grid" : "none";
+    }
+
     function computeAndRender(bars) {
       currentBars = Array.isArray(bars) ? bars : [];
       const mode = selectedMode || "1W";
@@ -4061,6 +4069,16 @@ document.addEventListener("DOMContentLoaded", function () {
         customFormEl.hidden = !isCustom;
         customFormEl.style.display = isCustom ? "flex" : "none";
       }
+
+      if (mode === "CUSTOM" && !customSubmitted) {
+        setResultsVisible(false);
+        if (currentBars.length > 0) {
+          populateDateSelects(currentBars[0][0], currentBars[currentBars.length - 1][0]);
+        }
+        if (statusEl) statusEl.textContent = "Select From and To dates, then press See.";
+        return;
+      }
+      setResultsVisible(true);
 
       if (currentBars.length === 0) {
         // Fallback to 52-Week High/Low or Today's High/Low when upstream chart history is unavailable
@@ -4143,6 +4161,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function selectOption(mode, labelText, restoreFocus = true) {
       selectedMode = mode;
+      customSubmitted = false;
       if (valueTextEl) valueTextEl.textContent = labelText;
       syncOptionStyles();
       collapseCombo(restoreFocus);
@@ -4256,6 +4275,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (customFormEl) {
       customFormEl.addEventListener("submit", (e) => {
         e.preventDefault();
+        customSubmitted = true;
         computeAndRender(currentBars);
       });
     }
