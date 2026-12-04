@@ -1057,6 +1057,22 @@ const StocksGeminiAI = (function () {
     };
   }
 
+  function buildExactRuleSummary(obj) {
+    if (!obj) return "";
+    if (typeof obj.queryText === "string" && obj.queryText.trim()) {
+      const qt = obj.queryText.trim();
+      if (/\bOR\b|\(|\*|\/|\+|\-/i.test(qt)) {
+        return qt;
+      }
+    }
+    if (Array.isArray(obj.filters) && obj.filters.length > 0) {
+      return obj.filters
+        .map((f) => f.label || `${f.field} ${f.operator} ${f.value}`)
+        .join(", ");
+    }
+    return typeof obj.queryText === "string" ? obj.queryText.trim() : "";
+  }
+
   async function parseScreenerQuery(userPrompt) {
     const cleanPrompt = String(userPrompt || "").trim();
     if (!cleanPrompt) return null;
@@ -1064,24 +1080,34 @@ const StocksGeminiAI = (function () {
     let parsed = null;
 
     // 1. First attempt: call secure Cloudflare Worker proxy (/api/parse-screen)
-    // Zero API key exposed to the client!
+    // Zero API key exposed to the client, with strict 8s timeout so UI never hangs!
     const proxyUrl = "https://stocks360-quotes.stocks360-app.workers.dev/api/parse-screen";
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 8000) : null;
     try {
-      const res = await fetch(proxyUrl, {
+      const fetchOpts = {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ prompt: cleanPrompt })
-      });
+      };
+      if (controller) fetchOpts.signal = controller.signal;
+
+      const res = await fetch(proxyUrl, fetchOpts);
       if (res.ok) {
         const obj = await res.json();
         const hasFilters = obj && Array.isArray(obj.filters) && obj.filters.length > 0;
         const hasQueryText = obj && typeof obj.queryText === "string" && obj.queryText.trim().length > 0;
         if (hasFilters || hasQueryText) {
+          const ruleSummary = buildExactRuleSummary(obj);
+          const baseInterp = (obj.interpretation || "").trim();
+          const fullInterp = ruleSummary
+            ? (baseInterp ? `${baseInterp} (Criteria: ${ruleSummary})` : `I understood: ${ruleSummary}.`)
+            : (baseInterp || `I understood: ${cleanPrompt}`);
           parsed = {
             rawPrompt: cleanPrompt,
-            interpretation: obj.interpretation || ("I understood: " + cleanPrompt),
+            interpretation: fullInterp,
             suggestedName: obj.suggestedName || "Stocks 360 Custom Screen",
-            suggestedDescription: obj.suggestedDescription || "",
+            suggestedDescription: obj.suggestedDescription || (ruleSummary ? `Filtered by: ${ruleSummary}` : ""),
             requestedColumns: Array.isArray(obj.requestedColumns) ? obj.requestedColumns : [],
             filters: Array.isArray(obj.filters) ? obj.filters : [],
             queryText: hasQueryText ? obj.queryText.trim() : ""
@@ -1090,10 +1116,13 @@ const StocksGeminiAI = (function () {
       }
     } catch (e) {
       console.warn("Secure worker parse attempt failed, trying fallback:", e);
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
     }
 
-    // 2. Second attempt: Direct Gemini call if runtimeConfig.apiKey is configured
-    if (!parsed) {
+    // 2. Second attempt: Direct Gemini call ONLY if a user API key is explicitly configured
+    const runtimeCfg = loadConfig();
+    if (!parsed && runtimeCfg && runtimeCfg.apiKey) {
       const systemInstruction =
         "You are Stocks 360 AI, an expert quantitative stock screener parser for Indian Equities (NSE/BSE). " +
         "Translate user plain-English screening words into strict JSON filter criteria matching our screener database fields. " +

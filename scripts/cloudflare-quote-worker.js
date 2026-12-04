@@ -338,7 +338,7 @@ export default {
         "- 'maBullCount' (Number of Bullish MAs out of 16, e.g. >= 10) " +
         "- 'sector' (Exact sector string e.g. 'Information Technology', 'Financial Services', 'Automobile', 'Healthcare & Pharma', 'Capital Goods', 'Consumer Goods', 'Oil & Gas', 'Metals & Mining', 'Telecommunication') " +
         "CRITICAL OUTPUT FORMAT: Return ONLY valid JSON with keys: " +
-        "'interpretation' (A warm, friendly 1-sentence plain-English explanation of what you understood), " +
+        "'interpretation' (A clear 1-sentence explanation that explicitly states EVERY filter with its exact operator and numeric threshold, e.g. 'Companies with Market Cap < 1000 Cr, ROE > 15%, and ROCE > 15%.' Never replace numbers with vague words like 'high' or 'low'.) " +
         "'suggestedName' (A concise 3-5 word title for this screen), " +
         "'suggestedDescription' (A brief 1-sentence educational description), " +
         "'requestedColumns' (Array of relevant field names to display), " +

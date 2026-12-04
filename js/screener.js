@@ -289,7 +289,10 @@ const StocksScreener = (function () {
     }
   }
 
+  let isAiInterpreting = false;
+
   async function handleAiScreenerSend() {
+    if (isAiInterpreting) return;
     const promptInput = document.getElementById("ai-screener-prompt");
     const sendBtn = document.getElementById("ai-screener-send-btn");
     const interpretationCard = document.getElementById("ai-interpretation-card");
@@ -304,8 +307,11 @@ const StocksScreener = (function () {
       return;
     }
 
-    sendBtn.disabled = true;
-    sendBtn.innerHTML = `<span>Interpreting with Stocks 360 AI...</span>`;
+    isAiInterpreting = true;
+    if (sendBtn) {
+      sendBtn.setAttribute("aria-busy", "true");
+      sendBtn.innerHTML = `<span>Interpreting with Stocks 360 AI...</span>`;
+    }
 
     try {
       if (typeof StocksGeminiAI !== "undefined") {
@@ -314,8 +320,11 @@ const StocksScreener = (function () {
     } catch (e) {
       console.warn("AI interpretation failed, using fallback:", e);
     } finally {
-      sendBtn.disabled = false;
-      sendBtn.innerHTML = `<span>Generate Screener</span>`;
+      isAiInterpreting = false;
+      if (sendBtn) {
+        sendBtn.removeAttribute("aria-busy");
+        sendBtn.innerHTML = `<span>Generate Screener</span>`;
+      }
     }
 
     if (!currentParsedCriteria) {
