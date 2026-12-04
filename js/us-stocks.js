@@ -399,7 +399,7 @@
               Close Table
             </button>
           </div>
-          <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="${esc(title)} Table" style="overflow-x:auto;">
+          <div class="table-responsive-wrapper" style="overflow-x:auto;">
             <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.88rem; min-width:520px;">
               <thead>
                 <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.76rem; text-transform:uppercase;">
@@ -806,7 +806,7 @@
 
       pivotHtml = `
         <h3 style="margin:20px 0 10px 0; font-size:1.05rem; color:#0f172a; font-weight:800;">Classic Pivot Points</h3>
-        <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Classic Pivot Points Table" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px;">
+        <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px;">
           <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.88rem; min-width:420px;">
             <thead>
               <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.76rem; text-transform:uppercase;">
@@ -851,7 +851,7 @@
         </div>
       </div>
       ${pos52Html}
-      <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Moving Averages Table" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px;">
+      <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.88rem; min-width:420px;">
           <thead>
             <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.76rem; text-transform:uppercase;">
@@ -930,7 +930,7 @@
     return `
       <div style="margin-bottom:20px;">
         <h3 style="margin:0 0 10px 0; font-size:1.05rem; color:#0f172a; font-weight:800;">${esc(title)}</h3>
-        <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="${esc(title)}" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px;">
+        <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px;">
           <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:520px;">
             <thead>
               <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
@@ -1058,7 +1058,7 @@
 
       container.innerHTML = `
         <h3 style="margin:0 0 10px 0; font-size:1.05rem; color:#0f172a; font-weight:800;">Industry Peer Comparison</h3>
-        <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="US Peer Comparison Table" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px;">
+        <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px;">
           <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.88rem; min-width:540px;">
             <thead>
               <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.76rem; text-transform:uppercase;">

@@ -864,7 +864,7 @@ const StocksScreener = (function () {
       </div>
 
       <!-- ACCESSIBLE RESPONSIVE DATA TABLE -->
-      <div class="table-responsive-wrapper" tabindex="0" role="region" aria-labelledby="screener-results-title" style="overflow-x:auto; background:#ffffff; border-radius:12px; border:1px solid #e2e8f0;">
+      <div class="table-responsive-wrapper" style="overflow-x:auto; background:#ffffff; border-radius:12px; border:1px solid #e2e8f0;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.94rem;">
           <caption class="sr-only">Stock Screener Results for ${escapeHtml(screenObj.name)}</caption>
           <thead>
@@ -1630,7 +1630,7 @@ const StocksScreener = (function () {
             .join("");
 
           savedGrid.innerHTML = `
-            <div class="table-responsive-wrapper" tabindex="0" role="region" aria-labelledby="my-screens-heading" style="overflow-x:auto; background:#ffffff; border-radius:12px; border:1px solid #e2e8f0;">
+            <div class="table-responsive-wrapper" style="overflow-x:auto; background:#ffffff; border-radius:12px; border:1px solid #e2e8f0;">
               <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.94rem;">
                 <caption class="sr-only">My Screens</caption>
                 <thead>

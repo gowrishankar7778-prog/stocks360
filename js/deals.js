@@ -585,7 +585,7 @@ const StocksDeals = (function () {
       </div>
 
       <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; overflow:hidden; box-shadow:0 1px 3px rgba(15,23,42,0.04);">
-        <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="${escapeHtml(tableRegionLabel)}" style="overflow-x:auto;">
+        <div class="table-responsive-wrapper" style="overflow-x:auto;">
           <table id="${tableId}" class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.88rem; min-width:860px;">
             <thead id="${headId}"></thead>
             <tbody id="${bodyId}"></tbody>

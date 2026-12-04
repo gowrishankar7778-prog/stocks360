@@ -882,7 +882,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     return `
       <h4 style="margin:0 0 8px 0; font-size:0.96rem; color:#0f172a; font-weight:800;">${escapeHtml(title)}</h4>
-      <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="${escapeHtml(regionLabel)}" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:16px;">
+      <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:16px;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:580px;">
           <thead>
             <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
@@ -1038,7 +1038,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const trendHtml = trendCols.length > 0
       ? `
         <h4 style="margin:0 0 8px 0; font-size:0.96rem; color:#0f172a; font-weight:800;">Quarterly Institutional Ownership Trend</h4>
-        <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Quarterly Institutional Ownership Trend" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:12px;">
+        <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:12px;">
           <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.82rem; min-width:520px;">
             <thead>
               <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569;">
@@ -1885,7 +1885,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const piv = tech.pivots || null;
 
     const fibTableHtml = fib ? `
-      <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Fibonacci Retracement Levels" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+      <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.84rem;">
           <thead>
             <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
@@ -1908,7 +1908,7 @@ document.addEventListener("DOMContentLoaded", function () {
     ` : "";
 
     const pivTableHtml = piv ? `
-      <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Classic Pivot Points" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+      <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.84rem;">
           <thead>
             <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
@@ -1938,7 +1938,7 @@ document.addEventListener("DOMContentLoaded", function () {
       </div>
 
       <h4 style="font-size:1.05rem; color:#0f172a; margin:0 0 10px 0; font-weight:800;">Moving Averages</h4>
-      <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Moving Averages Table" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:20px;">
+      <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:20px;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:560px;">
           <thead>
             <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
@@ -1956,7 +1956,7 @@ document.addEventListener("DOMContentLoaded", function () {
       </div>
 
       <h4 style="font-size:1.05rem; color:#0f172a; margin:0 0 10px 0; font-weight:800;">Indicators</h4>
-      <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Technical Indicators Table" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:20px;">
+      <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:20px;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:500px;">
           <thead>
             <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">

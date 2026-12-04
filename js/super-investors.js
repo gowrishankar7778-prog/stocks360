@@ -84,7 +84,7 @@
           </div>
         </div>
 
-        <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="${escapeHtml(inv.name)} disclosed portfolio holdings" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+        <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
           <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:760px;">
             <thead>
               <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">

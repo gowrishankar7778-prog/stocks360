@@ -414,7 +414,7 @@
             Combined Net: ${fmtCr(fiiLatest.combinedNetCr)}
           </span>
         </div>
-        <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="FII and DII Cash Market Activity Table" style="overflow-x:auto;">
+        <div class="table-responsive-wrapper" style="overflow-x:auto;">
           <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.9rem; min-width:540px;">
             <thead>
               <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.78rem; text-transform:uppercase;">
@@ -514,7 +514,7 @@
       title,
       subtitle,
       `
-        <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="${esc(title)}" style="overflow-x:auto;">
+        <div class="table-responsive-wrapper" style="overflow-x:auto;">
           <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.88rem; min-width:540px;">
             <thead>
               <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.76rem; text-transform:uppercase;">
@@ -708,7 +708,7 @@
           `${activeExchange} Indices`,
           `${activeExchange} Market & Sector Indices`,
           `
-            <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="${esc(activeExchange)} Indices Table" style="overflow-x:auto;">
+            <div class="table-responsive-wrapper" style="overflow-x:auto;">
               <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.88rem; min-width:540px;">
                 <thead>
                   <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.76rem; text-transform:uppercase;">
@@ -801,7 +801,7 @@
         const stockSectionHtml = (fo.topStockOi && fo.topStockOi.length > 0)
           ? `
             <div style="padding:16px 16px 6px 16px; font-size:0.86rem; font-weight:800; color:#0f172a; border-top:1px solid #e2e8f0;">Top 20 F&amp;O Stocks by Open Interest</div>
-            <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="${esc(activeExchange)} Stock Open Interest Table" style="overflow-x:auto;">
+            <div class="table-responsive-wrapper" style="overflow-x:auto;">
               <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.88rem; min-width:540px;">
                 <thead>
                   <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
@@ -823,7 +823,7 @@
           `As on ${esc(formatDateDdMmYyyy(fo.tradeDate))}`,
           `
             <div style="padding:14px 16px 6px 16px; font-size:0.86rem; font-weight:800; color:#0f172a;">Index Derivatives PCR &amp; Open Interest</div>
-            <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="${esc(activeExchange)} Index PCR Table" style="overflow-x:auto;">
+            <div class="table-responsive-wrapper" style="overflow-x:auto;">
               <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.88rem; min-width:540px;">
                 <thead>
                   <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">

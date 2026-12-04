@@ -172,7 +172,7 @@
       ? `
         <div style="margin-top:20px;">
           <h4 style="margin:0 0 10px 0; font-size:0.98rem; color:#0f172a; font-weight:800;">Category-Wise Subscription Status</h4>
-          <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Category-Wise Subscription Breakdown" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+          <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
             <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:540px;">
               <thead>
                 <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
@@ -229,7 +229,7 @@
     `;
 
     return `
-      <section id="ipo-research-detail-panel" role="region" aria-labelledby="ipo-research-heading" tabindex="-1" style="margin-top:20px; border-top:2px solid #0f172a; background:#ffffff; padding:20px;">
+      <section id="ipo-research-detail-panel" aria-labelledby="ipo-research-heading" tabindex="-1" style="margin-top:20px; border-top:2px solid #0f172a; background:#ffffff; padding:20px;">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
           <div>
             <h3 id="ipo-research-heading" style="margin:0; font-size:1.15rem; color:#0f172a; font-weight:800;">
@@ -326,7 +326,7 @@
       : null;
 
     return `
-      <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="${esc(regionLabel)}" style="overflow-x:auto;">
+      <div class="table-responsive-wrapper" style="overflow-x:auto;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.87rem; min-width:860px;">
           <thead>
             <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
@@ -480,7 +480,7 @@
           ${esc(buildPastCountText(filtered.length, baseRows.length, pastShowAll))}
         </p>
       </div>
-      <div class="table-responsive-wrapper" tabindex="0" role="region" aria-label="Recently Listed IPOs Table" style="overflow-x:auto;">
+      <div class="table-responsive-wrapper" style="overflow-x:auto;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.87rem; min-width:860px;">
           <thead>
             <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
@@ -611,7 +611,7 @@
           .join("")}
       </nav>
 
-      <div id="ipo-panel-box" role="region" aria-labelledby="ipo-section-heading" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; overflow:hidden; box-shadow:0 2px 8px rgba(15,23,42,0.04);">
+      <div id="ipo-panel-box" aria-labelledby="ipo-section-heading" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; overflow:hidden; box-shadow:0 2px 8px rgba(15,23,42,0.04);">
         <div style="padding:14px 16px; border-bottom:1px solid #e2e8f0; background:#f8fafc;">
           <h2 id="ipo-section-heading" tabindex="-1" style="margin:0; font-size:1.12rem; color:#0f172a; font-weight:800;">${esc(panelTitle)}</h2>
         </div>
