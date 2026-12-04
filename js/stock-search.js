@@ -2596,16 +2596,25 @@ document.addEventListener("DOMContentLoaded", function () {
               </div>
             </div>
 
-            <div id="hl-custom-date-box" hidden style="display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin-bottom:14px; padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px;">
-              <div>
-                <label for="hl-from-date" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">From Date</label>
-                <input type="date" id="hl-from-date" style="padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.88rem; color:#0f172a; background:#ffffff;">
-              </div>
-              <div>
-                <label for="hl-to-date" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">To Date</label>
-                <input type="date" id="hl-to-date" style="padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.88rem; color:#0f172a; background:#ffffff;">
-              </div>
-            </div>
+            <form id="hl-custom-date-form" hidden style="display:none; flex-wrap:wrap; align-items:end; gap:14px; margin-bottom:14px; padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px;">
+              <fieldset style="border:none; margin:0; padding:0;">
+                <legend style="font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:6px;">From Date</legend>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <select id="hl-from-day" aria-label="From Day" style="padding:7px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.86rem; color:#0f172a; background:#ffffff;"></select>
+                  <select id="hl-from-month" aria-label="From Month" style="padding:7px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.86rem; color:#0f172a; background:#ffffff;"></select>
+                  <select id="hl-from-year" aria-label="From Year" style="padding:7px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.86rem; color:#0f172a; background:#ffffff;"></select>
+                </div>
+              </fieldset>
+              <fieldset style="border:none; margin:0; padding:0;">
+                <legend style="font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:6px;">To Date</legend>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <select id="hl-to-day" aria-label="To Day" style="padding:7px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.86rem; color:#0f172a; background:#ffffff;"></select>
+                  <select id="hl-to-month" aria-label="To Month" style="padding:7px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.86rem; color:#0f172a; background:#ffffff;"></select>
+                  <select id="hl-to-year" aria-label="To Year" style="padding:7px 8px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.86rem; color:#0f172a; background:#ffffff;"></select>
+                </div>
+              </fieldset>
+              <button type="submit" id="hl-custom-see-btn" style="padding:8px 18px; border:none; border-radius:6px; background:#2563eb; color:#ffffff; font-size:0.88rem; font-weight:700; cursor:pointer;">See</button>
+            </form>
 
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px;">
               <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
@@ -3901,9 +3910,13 @@ document.addEventListener("DOMContentLoaded", function () {
     const listbox = document.getElementById("hl-combo-listbox");
     const valueTextEl = document.getElementById("hl-combo-value-text");
     const wrapper = document.getElementById("hl-combo-wrapper");
-    const customBoxEl = document.getElementById("hl-custom-date-box");
-    const fromEl = document.getElementById("hl-from-date");
-    const toEl = document.getElementById("hl-to-date");
+    const customFormEl = document.getElementById("hl-custom-date-form");
+    const fromDayEl = document.getElementById("hl-from-day");
+    const fromMonthEl = document.getElementById("hl-from-month");
+    const fromYearEl = document.getElementById("hl-from-year");
+    const toDayEl = document.getElementById("hl-to-day");
+    const toMonthEl = document.getElementById("hl-to-month");
+    const toYearEl = document.getElementById("hl-to-year");
     const highEl = document.getElementById("hl-period-high");
     const lowEl = document.getElementById("hl-period-low");
     const highDateEl = document.getElementById("hl-period-high-date");
@@ -3913,8 +3926,72 @@ document.addEventListener("DOMContentLoaded", function () {
 
     let selectedMode = "1W";
     let currentBars = [];
+    let dateSelectsPopulated = false;
     listbox.hidden = true;
     btn.setAttribute("aria-expanded", "false");
+
+    const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+    function populateDateSelects(earliestIso, latestIso) {
+      if (!fromDayEl || !fromMonthEl || !fromYearEl || !toDayEl || !toMonthEl || !toYearEl) return;
+      const minYear = parseInt(String(earliestIso || "2000").slice(0, 4), 10) || 2000;
+      const maxYear = parseInt(String(latestIso || new Date().getUTCFullYear()).slice(0, 4), 10) || new Date().getUTCFullYear();
+
+      if (!dateSelectsPopulated) {
+        const dayOpts = Array.from({ length: 31 }, (_, i) => {
+          const val = String(i + 1).padStart(2, "0");
+          return `<option value="${val}">${val}</option>`;
+        }).join("");
+        const monthOpts = MONTH_NAMES.map((m, i) => {
+          const val = String(i + 1).padStart(2, "0");
+          return `<option value="${val}">${m}</option>`;
+        }).join("");
+        fromDayEl.innerHTML = dayOpts;
+        toDayEl.innerHTML = dayOpts;
+        fromMonthEl.innerHTML = monthOpts;
+        toMonthEl.innerHTML = monthOpts;
+        dateSelectsPopulated = true;
+      }
+
+      const yearOpts = [];
+      for (let y = maxYear; y >= minYear; y--) {
+        yearOpts.push(`<option value="${y}">${y}</option>`);
+      }
+      const yearHtml = yearOpts.join("");
+      const prevFromY = fromYearEl.value;
+      const prevToY = toYearEl.value;
+      fromYearEl.innerHTML = yearHtml;
+      toYearEl.innerHTML = yearHtml;
+
+      const defFrom = subtractPeriodIso(latestIso, "1M") < earliestIso ? earliestIso : subtractPeriodIso(latestIso, "1M");
+      if (prevFromY && Number(prevFromY) >= minYear && Number(prevFromY) <= maxYear) {
+        fromYearEl.value = prevFromY;
+      } else {
+        fromYearEl.value = defFrom.slice(0, 4);
+        fromMonthEl.value = defFrom.slice(5, 7);
+        fromDayEl.value = defFrom.slice(8, 10);
+      }
+      if (prevToY && Number(prevToY) >= minYear && Number(prevToY) <= maxYear) {
+        toYearEl.value = prevToY;
+      } else {
+        toYearEl.value = latestIso.slice(0, 4);
+        toMonthEl.value = latestIso.slice(5, 7);
+        toDayEl.value = latestIso.slice(8, 10);
+      }
+    }
+
+    function readSelectedIso(dayEl, monthEl, yearEl) {
+      if (!dayEl || !monthEl || !yearEl) return null;
+      const y = parseInt(yearEl.value, 10);
+      const m = parseInt(monthEl.value, 10);
+      const d = parseInt(dayEl.value, 10);
+      if (!y || !m || !d) return null;
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) {
+        return null;
+      }
+      return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    }
 
     if (!window._stocks360RangeHistoryCache) {
       window._stocks360RangeHistoryCache = new Map();
@@ -3975,10 +4052,10 @@ document.addEventListener("DOMContentLoaded", function () {
     function computeAndRender(bars) {
       currentBars = Array.isArray(bars) ? bars : [];
       const mode = selectedMode || "1W";
-      if (customBoxEl) {
+      if (customFormEl) {
         const isCustom = mode === "CUSTOM";
-        customBoxEl.hidden = !isCustom;
-        customBoxEl.style.display = isCustom ? "flex" : "none";
+        customFormEl.hidden = !isCustom;
+        customFormEl.style.display = isCustom ? "flex" : "none";
       }
 
       if (currentBars.length === 0) {
@@ -4001,20 +4078,21 @@ document.addEventListener("DOMContentLoaded", function () {
 
       const earliestIso = currentBars[0][0];
       const latestIso = currentBars[currentBars.length - 1][0];
-      if (fromEl && toEl) {
-        fromEl.min = earliestIso;
-        fromEl.max = latestIso;
-        toEl.min = earliestIso;
-        toEl.max = latestIso;
-        if (!toEl.value) toEl.value = latestIso;
-        if (!fromEl.value) fromEl.value = subtractPeriodIso(latestIso, "1M") < earliestIso ? earliestIso : subtractPeriodIso(latestIso, "1M");
-      }
+      populateDateSelects(earliestIso, latestIso);
 
       let fromIso = earliestIso;
       let toIso = latestIso;
       if (mode === "CUSTOM") {
-        fromIso = (fromEl && fromEl.value) || earliestIso;
-        toIso = (toEl && toEl.value) || latestIso;
+        fromIso = readSelectedIso(fromDayEl, fromMonthEl, fromYearEl);
+        toIso = readSelectedIso(toDayEl, toMonthEl, toYearEl);
+        if (!fromIso || !toIso) {
+          highEl.textContent = "--";
+          lowEl.textContent = "--";
+          if (highDateEl) highDateEl.textContent = "--";
+          if (lowDateEl) lowDateEl.textContent = "--";
+          if (statusEl) statusEl.textContent = "Please select a valid calendar date for From and To.";
+          return;
+        }
         if (fromIso > toIso) {
           highEl.textContent = "--";
           lowEl.textContent = "--";
@@ -4171,11 +4249,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
     window._stocks360RefreshRangeHighLow = loadForExchange;
 
-    if (fromEl) {
-      fromEl.addEventListener("change", () => computeAndRender(currentBars));
-    }
-    if (toEl) {
-      toEl.addEventListener("change", () => computeAndRender(currentBars));
+    if (customFormEl) {
+      customFormEl.addEventListener("submit", (e) => {
+        e.preventDefault();
+        computeAndRender(currentBars);
+      });
     }
 
     loadForExchange(typeof getActiveExch === "function" ? getActiveExch() : "NSE");
