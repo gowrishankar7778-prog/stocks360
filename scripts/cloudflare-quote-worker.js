@@ -342,6 +342,7 @@ export default {
         "'suggestedName' (A concise 3-5 word title for this screen), " +
         "'suggestedDescription' (A brief 1-sentence educational description), " +
         "'requestedColumns' (Array of relevant field names to display), " +
+        "'queryText' (Optional string: ONLY include when the user asks for OR, parentheses, field-vs-field, or arithmetic math, e.g. \"(pe < 15 OR pb < 2) AND roePct > 15\" or \"pe * pb < 22.5 AND cmp > dma200\"), " +
         "'filters' (Array of filter objects: { field, operator, value, label }). " +
         "Valid operators: '>', '>=', '<', '<=', '=='.";
 
@@ -361,7 +362,9 @@ export default {
           const jsonMatch = rawAiText.match(/\{[\s\S]*\}/);
           if (jsonMatch) {
             const parsed = JSON.parse(jsonMatch[0]);
-            if (parsed && Array.isArray(parsed.filters) && parsed.filters.length > 0) {
+            const hasFilters = parsed && Array.isArray(parsed.filters) && parsed.filters.length > 0;
+            const hasQueryText = parsed && typeof parsed.queryText === 'string' && parsed.queryText.trim().length > 0;
+            if (hasFilters || hasQueryText) {
               return new Response(JSON.stringify(parsed), {
                 status: 200,
                 headers: { ...headers, 'Content-Type': 'application/json', 'X-AI-Provider': 'cloudflare-workers-ai' }

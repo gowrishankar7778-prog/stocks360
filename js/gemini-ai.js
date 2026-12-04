@@ -1022,14 +1022,17 @@ const StocksGeminiAI = (function () {
       });
       if (res.ok) {
         const obj = await res.json();
-        if (obj && Array.isArray(obj.filters) && obj.filters.length > 0) {
+        const hasFilters = obj && Array.isArray(obj.filters) && obj.filters.length > 0;
+        const hasQueryText = obj && typeof obj.queryText === "string" && obj.queryText.trim().length > 0;
+        if (hasFilters || hasQueryText) {
           parsed = {
             rawPrompt: cleanPrompt,
             interpretation: obj.interpretation || ("I understood: " + cleanPrompt),
             suggestedName: obj.suggestedName || "Stocks 360 Custom Screen",
             suggestedDescription: obj.suggestedDescription || "",
             requestedColumns: Array.isArray(obj.requestedColumns) ? obj.requestedColumns : [],
-            filters: obj.filters
+            filters: Array.isArray(obj.filters) ? obj.filters : [],
+            queryText: hasQueryText ? obj.queryText.trim() : ""
           };
         }
       }

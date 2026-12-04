@@ -273,13 +273,11 @@ const StocksScreener = (function () {
     if (proceedBtn) {
       proceedBtn.addEventListener("click", () => {
         if (!currentParsedCriteria) return;
-        const quickScreen = {
+        const quickScreen = buildAiScreenObject(currentParsedCriteria, {
           id: "ai_quick_" + Date.now().toString(36),
           name: currentParsedCriteria.suggestedName || "AI Screener Results",
-          description: currentParsedCriteria.suggestedDescription || currentParsedCriteria.interpretation || "",
-          requestedColumns: currentParsedCriteria.requestedColumns || [],
-          filters: currentParsedCriteria.filters || []
-        };
+          description: currentParsedCriteria.suggestedDescription || currentParsedCriteria.interpretation || ""
+        });
         renderScreenerResults(quickScreen);
         showSaveConfigurationForm();
       });
@@ -350,6 +348,28 @@ const StocksScreener = (function () {
     saveForm.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
+  function buildAiScreenObject(criteria, meta) {
+    const requestedCols = Array.isArray(criteria.requestedColumns) ? criteria.requestedColumns.slice() : [];
+    const filters = Array.isArray(criteria.filters) ? criteria.filters : [];
+    const queryText = typeof criteria.queryText === "string" ? criteria.queryText.trim() : "";
+    let customAst = null;
+    if (queryText) {
+      const astRes = parseQueryTextToRules(queryText);
+      if (astRes && astRes.ok && astRes.ast) {
+        customAst = astRes.ast;
+        astRes.fields.forEach((f) => {
+          if (!requestedCols.includes(f)) requestedCols.push(f);
+        });
+      }
+    }
+    return Object.assign({
+      requestedColumns: requestedCols,
+      filters: filters,
+      ...(queryText ? { queryText } : {}),
+      ...(customAst ? { customAst } : {})
+    }, meta || {});
+  }
+
   async function handleRunAndSaveAiScreen() {
     if (!currentParsedCriteria) return;
 
@@ -364,17 +384,15 @@ const StocksScreener = (function () {
 
       const user = typeof StocksAuth !== "undefined" ? StocksAuth.getCurrentUser() : null;
 
-      const screenObj = {
+      const screenObj = buildAiScreenObject(currentParsedCriteria, {
         id: "screen_" + Date.now().toString(36) + "_" + Math.random().toString(36).substr(2, 4),
         userId: user ? user.uid : "guest",
         author: user ? (user.displayName || user.email.split("@")[0]) : "Learner",
         name: screenName,
         description: screenDesc,
         isPublic: isPublic,
-        requestedColumns: currentParsedCriteria.requestedColumns || [],
-        filters: currentParsedCriteria.filters || [],
         createdAt: Date.now()
-      };
+      });
 
       await persistScreener(screenObj);
       renderScreenerResults(screenObj);
@@ -541,8 +559,13 @@ const StocksScreener = (function () {
     const dataset = (typeof window !== "undefined" && Array.isArray(window.STOCKS_SCREENER_DATASET) && window.STOCKS_SCREENER_DATASET.length > 0)
       ? window.STOCKS_SCREENER_DATASET
       : ((typeof STOCKS_SCREENER_DATASET !== "undefined") ? STOCKS_SCREENER_DATASET : []);
-    const matchedStocks = (screenObj && screenObj.customAst
-      ? dataset.filter((stock) => evalAstNode(screenObj.customAst, stock))
+    let activeAst = screenObj && screenObj.customAst ? screenObj.customAst : null;
+    if (!activeAst && screenObj && typeof screenObj.queryText === "string" && screenObj.queryText.trim()) {
+      const reParsed = parseQueryTextToRules(screenObj.queryText);
+      if (reParsed && reParsed.ok && reParsed.ast) activeAst = reParsed.ast;
+    }
+    const matchedStocks = (activeAst
+      ? dataset.filter((stock) => evalAstNode(activeAst, stock))
       : executeFilters(dataset, screenObj.filters)
     ).slice().sort((a, b) => {
       const mDiff = (Number(b.marketCapCr) || 0) - (Number(a.marketCapCr) || 0);
