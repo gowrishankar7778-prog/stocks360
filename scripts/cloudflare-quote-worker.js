@@ -114,6 +114,37 @@ export default {
     }
 
     // -------------------------------------------------------------
+    // PUBLIC FIREBASE WEB CONFIG RELAY (for custom domains like stocks360.in)
+    // -------------------------------------------------------------
+    if (url.pathname === '/api/firebase-config') {
+      try {
+        const fbRes = await fetch('https://stocks360.web.app/__/firebase/init.json', {
+          cf: { cacheTtl: 86400, cacheEverything: true }
+        });
+        if (!fbRes.ok) {
+          return new Response(JSON.stringify({ error: 'Failed to load Firebase runtime config' }), {
+            status: 502,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+        const cfgText = await fbRes.text();
+        return new Response(cfgText, {
+          status: 200,
+          headers: {
+            ...headers,
+            'Content-Type': 'application/json',
+            'Cache-Control': 'public, max-age=86400'
+          }
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ error: String((err && err.message) || err) }), {
+          status: 502,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+    }
+
+    // -------------------------------------------------------------
     // SECURE CLOUD TEXT-TO-SPEECH PROXY (en-IN-Neural2 MP3)
     // -------------------------------------------------------------
     if (url.pathname === '/api/tts') {

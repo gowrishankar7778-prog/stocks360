@@ -46,7 +46,7 @@ const StocksAuth = (function () {
   function init() {
     currentUser = getStoredUser();
 
-    if (typeof firebase !== "undefined" && typeof firebase.auth === "function") {
+    if (typeof firebase !== "undefined" && firebase.apps && firebase.apps.length > 0 && typeof firebase.auth === "function") {
       try {
         firebase.auth().onAuthStateChanged((fbUser) => {
           if (fbUser) {
@@ -129,6 +129,16 @@ const StocksAuth = (function () {
         </div>
 
         <div id="auth-modal-alert" class="auth-alert" role="alert" hidden></div>
+
+        <!-- MODE TABS: SIGN IN VS CREATE ACCOUNT -->
+        <div role="tablist" aria-label="Account mode" style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 14px; background: #f1f5f9; padding: 4px; border-radius: 8px;">
+          <button type="button" role="tab" id="auth-tab-signin" aria-selected="true" style="padding: 8px 10px; border-radius: 6px; border: none; font-weight: 700; cursor: pointer; background: #ffffff; color: #0f172a; box-shadow: 0 1px 2px rgba(0,0,0,0.06);">
+            Sign In
+          </button>
+          <button type="button" role="tab" id="auth-tab-signup" aria-selected="false" style="padding: 8px 10px; border-radius: 6px; border: none; font-weight: 600; cursor: pointer; background: transparent; color: #475569;">
+            Create Account
+          </button>
+        </div>
 
         <!-- SOCIAL SIGN-IN PROVIDERS -->
         <div class="social-auth-group" style="display: flex; flex-direction: column; gap: 10px; margin: 18px 0 16px 0;">
@@ -221,13 +231,25 @@ const StocksAuth = (function () {
     // Mode toggle (Sign In vs Sign Up)
     let isSignUpMode = false;
     const toggleBtn = document.getElementById("auth-toggle-mode-btn");
+    const tabSignin = document.getElementById("auth-tab-signin");
+    const tabSignup = document.getElementById("auth-tab-signup");
     const titleEl = document.getElementById("auth-modal-title");
     const nameGroup = document.getElementById("auth-group-name");
     const submitBtn = document.getElementById("auth-submit-btn");
     const switchText = document.getElementById("auth-switch-text");
 
-    toggleBtn.addEventListener("click", () => {
-      isSignUpMode = !isSignUpMode;
+    function applyAuthModalMode(signUp) {
+      isSignUpMode = !!signUp;
+      if (tabSignin && tabSignup) {
+        tabSignin.setAttribute("aria-selected", isSignUpMode ? "false" : "true");
+        tabSignup.setAttribute("aria-selected", isSignUpMode ? "true" : "false");
+        tabSignin.style.background = isSignUpMode ? "transparent" : "#ffffff";
+        tabSignin.style.color = isSignUpMode ? "#475569" : "#0f172a";
+        tabSignin.style.fontWeight = isSignUpMode ? "600" : "700";
+        tabSignup.style.background = isSignUpMode ? "#ffffff" : "transparent";
+        tabSignup.style.color = isSignUpMode ? "#0f172a" : "#475569";
+        tabSignup.style.fontWeight = isSignUpMode ? "700" : "600";
+      }
       if (isSignUpMode) {
         titleEl.textContent = "Create Your Stocks 360 Account";
         nameGroup.hidden = false;
@@ -241,7 +263,12 @@ const StocksAuth = (function () {
         switchText.textContent = "Don't have an account yet?";
         toggleBtn.textContent = "Create an Account";
       }
-    });
+    }
+
+    if (tabSignin) tabSignin.addEventListener("click", () => applyAuthModalMode(false));
+    if (tabSignup) tabSignup.addEventListener("click", () => applyAuthModalMode(true));
+    toggleBtn.addEventListener("click", () => applyAuthModalMode(!isSignUpMode));
+    modal._applyAuthMode = applyAuthModalMode;
 
     // Email form submit
     document.getElementById("auth-email-form").addEventListener("submit", async (e) => {
@@ -297,24 +324,8 @@ const StocksAuth = (function () {
     modal.style.display = "flex";
     modal.classList.add("open");
 
-    const nameGroup = document.getElementById("auth-group-name");
-    const titleEl = document.getElementById("auth-modal-title");
-    const submitBtn = document.getElementById("auth-submit-btn");
-    const switchText = document.getElementById("auth-switch-text");
-    const toggleBtn = document.getElementById("auth-toggle-mode-btn");
-
-    if (mode === "signup") {
-      titleEl.textContent = "Create Your Stocks 360 Account";
-      nameGroup.hidden = false;
-      submitBtn.textContent = "Create Account & Sign In";
-      switchText.textContent = "Already have an account?";
-      toggleBtn.textContent = "Sign In here";
-    } else {
-      titleEl.textContent = "Sign In to Stocks 360";
-      nameGroup.hidden = true;
-      submitBtn.textContent = "Sign In";
-      switchText.textContent = "Don't have an account yet?";
-      toggleBtn.textContent = "Create an Account";
+    if (typeof modal._applyAuthMode === "function") {
+      modal._applyAuthMode(mode === "signup");
     }
 
     const firstInput = modal.querySelector("input:not([hidden])");
@@ -334,7 +345,7 @@ const StocksAuth = (function () {
 
   // ---------- AUTH ACTIONS ----------
   async function signInWithGoogle() {
-    if (typeof firebase !== "undefined" && typeof firebase.auth === "function") {
+    if (typeof firebase !== "undefined" && firebase.apps && firebase.apps.length > 0 && typeof firebase.auth === "function") {
       try {
         const provider = new firebase.auth.GoogleAuthProvider();
         const res = await firebase.auth().signInWithPopup(provider);
@@ -369,7 +380,7 @@ const StocksAuth = (function () {
   }
 
   async function signInWithEmail(email, password) {
-    if (typeof firebase !== "undefined" && typeof firebase.auth === "function") {
+    if (typeof firebase !== "undefined" && firebase.apps && firebase.apps.length > 0 && typeof firebase.auth === "function") {
       const cred = await firebase.auth().signInWithEmailAndPassword(email, password);
       if (cred && cred.user) {
         const userObj = {
@@ -395,7 +406,7 @@ const StocksAuth = (function () {
   }
 
   async function signUpWithEmail(name, email, password) {
-    if (typeof firebase !== "undefined" && typeof firebase.auth === "function") {
+    if (typeof firebase !== "undefined" && firebase.apps && firebase.apps.length > 0 && typeof firebase.auth === "function") {
       const cred = await firebase.auth().createUserWithEmailAndPassword(email, password);
       if (cred && cred.user) {
         if (name && cred.user.updateProfile) {
@@ -424,7 +435,7 @@ const StocksAuth = (function () {
   }
 
   async function signOut() {
-    if (typeof firebase !== "undefined" && typeof firebase.auth === "function") {
+    if (typeof firebase !== "undefined" && firebase.apps && firebase.apps.length > 0 && typeof firebase.auth === "function") {
       try {
         await firebase.auth().signOut();
       } catch (_) {}
