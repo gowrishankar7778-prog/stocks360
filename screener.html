@@ -187,24 +187,24 @@
         <!-- ================================================================= -->
         <section id="panel-manual" class="screener-panel" role="tabpanel" aria-labelledby="tab-btn-manual" hidden>
           <div class="manual-screener-card" style="background:#ffffff; border-radius:14px; border:1px solid #e2e8f0; padding:22px; box-shadow:0 1px 3px rgba(0,0,0,0.05); margin-bottom:24px;">
-            <div style="margin-bottom:16px;">
-              <h2 style="font-size:1.3rem; color:#0f172a; margin-bottom:4px;">Query Editor &amp; Rule Builder</h2>
+            <div style="margin-bottom:14px;">
+              <h2 style="font-size:1.3rem; color:#0f172a; margin-bottom:4px;">Query Editor</h2>
               <p style="color:#64748b; font-size:0.92rem;">
-                Write screening conditions directly in text or use the visual rule rows below. Both stay synced.
+                Write your screening conditions directly (e.g. <code>pe &lt; 20 AND roePct &gt; 15 AND rsi14 &lt;= 40</code>).
               </p>
             </div>
 
             <!-- CLEAN QUERY EDITOR -->
-            <div style="margin-bottom:16px; padding:14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px;">
+            <div style="margin-bottom:16px;">
               <label for="manual-query-input" style="display:block; font-weight:700; color:#0f172a; margin-bottom:6px; font-size:0.92rem;">
                 Screening Query
               </label>
               <textarea
                 id="manual-query-input"
                 rows="3"
-                placeholder="Example: pe < 20 AND roePct > 15 AND opmPct > 15 AND rsi14 <= 40"
+                placeholder="pe < 20 AND roePct > 15 AND opmPct > 15 AND rsi14 <= 40"
                 spellcheck="false"
-                style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:0.9rem; color:#0f172a; background:#ffffff; resize:vertical;"
+                style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:0.92rem; color:#0f172a; background:#ffffff; resize:vertical;"
               ></textarea>
               <p id="manual-query-status" aria-live="polite" style="margin:6px 0 0 0; font-size:0.82rem; color:#475569;"></p>
 
@@ -216,19 +216,11 @@
               </details>
             </div>
 
-            <!-- RULES CONTAINER -->
-            <div id="manual-rules-container" style="margin-bottom:16px;"></div>
-
             <!-- ACTION BUTTONS -->
             <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; padding-top:14px; border-top:1px solid #e2e8f0;">
-              <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button type="button" id="manual-add-rule-btn" class="btn-secondary" style="font-weight:700;">
-                  Add Condition
-                </button>
-                <button type="button" id="manual-clear-btn" class="btn-secondary" style="color:#dc2626;">
-                  Clear All
-                </button>
-              </div>
+              <button type="button" id="manual-clear-btn" class="btn-secondary" style="color:#dc2626;">
+                Clear
+              </button>
 
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <button type="button" id="manual-save-btn" class="btn-secondary">
@@ -296,9 +288,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="js/firebase-config.js?v=99"></script>
   <script src="js/auth.js?v=99"></script>
-  <script src="js/screener-index.js?v=104"></script>
+  <script src="js/screener-index.js?v=105"></script>
   <script src="js/gemini-ai.js?v=112"></script>
-  <script src="js/screener.js?v=107"></script>
+  <script src="js/screener.js?v=108"></script>
   <script src="js/accessibility.js?v=99"></script>
   <script src="js/smart-assist.js?v=99"></script>
 </body>

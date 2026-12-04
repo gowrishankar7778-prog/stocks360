@@ -840,7 +840,6 @@ const StocksScreener = (function () {
   }
 
   function setupManualScreener() {
-    const addRuleBtn = document.getElementById("manual-add-rule-btn");
     const runBtn = document.getElementById("manual-run-btn");
     const saveBtn = document.getElementById("manual-save-btn");
     const clearBtn = document.getElementById("manual-clear-btn");
@@ -849,33 +848,14 @@ const StocksScreener = (function () {
 
     renderMetricsReference();
 
-    if (queryEl) {
-      queryEl.addEventListener("change", () => {
-        const res = parseQueryTextToRules(queryEl.value);
-        if (!res.ok) {
-          if (statusEl) {
-            statusEl.style.color = "#b91c1c";
-            statusEl.textContent = res.error;
-          }
-          return;
-        }
-        manualRules = res.rules;
-        renderManualRuleRows(true);
-        if (statusEl) {
-          statusEl.style.color = "#15803d";
-          statusEl.textContent = `${manualRules.length} condition(s) synced.`;
-        }
-      });
-    }
-
-    if (addRuleBtn) {
-      addRuleBtn.addEventListener("click", () => addManualRuleRow());
-    }
-
     if (clearBtn) {
       clearBtn.addEventListener("click", () => {
         manualRules = [];
-        renderManualRuleRows();
+        if (queryEl) queryEl.value = "";
+        if (statusEl) {
+          statusEl.style.color = "#475569";
+          statusEl.textContent = "";
+        }
       });
     }
 
@@ -892,15 +872,22 @@ const StocksScreener = (function () {
             return;
           }
           manualRules = res.rules;
-          renderManualRuleRows(true);
         }
         const screenObj = extractManualScreenObj();
         if (screenObj.filters.length === 0) {
           if (statusEl) {
             statusEl.style.color = "#b91c1c";
-            statusEl.textContent = "Please add at least one condition to run the screener.";
+            statusEl.textContent = "Please enter at least one condition to run the screener.";
           }
+          if (queryEl) queryEl.focus();
           return;
+        }
+        if (statusEl) {
+          const eodLabel = (Array.isArray(STOCKS_SCREENER_DATASET) && STOCKS_SCREENER_DATASET[0] && STOCKS_SCREENER_DATASET[0].lastUpdated)
+            ? ` (EOD: ${STOCKS_SCREENER_DATASET[0].lastUpdated})`
+            : "";
+          statusEl.style.color = "#15803d";
+          statusEl.textContent = `Running ${manualRules.length} condition(s)${eodLabel}`;
         }
         renderScreenerResults(screenObj);
       });
@@ -912,10 +899,15 @@ const StocksScreener = (function () {
           StocksAuth.requireAuth(() => {
             if (queryEl) {
               const res = parseQueryTextToRules(queryEl.value);
-              if (res.ok) {
-                manualRules = res.rules;
-                renderManualRuleRows(true);
+              if (!res.ok) {
+                if (statusEl) {
+                  statusEl.style.color = "#b91c1c";
+                  statusEl.textContent = res.error;
+                }
+                queryEl.focus();
+                return;
               }
+              manualRules = res.rules;
             }
             const screenObj = extractManualScreenObj();
             const name = prompt("Enter a name for this screener:", "My Custom Strategy");
@@ -929,12 +921,12 @@ const StocksScreener = (function () {
       });
     }
 
-    // Initialize with 2 starter rules (RSI & Volume Surge)
+    // Initialize with 2 clean starter conditions
     manualRules = [
       { field: "rsi14", operator: "<=", value: 40 },
       { field: "volumeSurge", operator: ">=", value: 1.2 }
     ];
-    renderManualRuleRows();
+    syncQueryTextFromRules();
   }
 
   function addManualRuleRow(field = "rsi14", operator = "<=", value = 40) {
