@@ -1243,6 +1243,10 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
 
       const candidates = buildTickerCandidates(rawSym, exchange, bseCode);
+      if (exchange === 'NSE') {
+        if (bseCode && !candidates.includes(`${bseCode}.BO`)) candidates.push(`${bseCode}.BO`);
+        if (!candidates.includes(`${rawSym}.BO`)) candidates.push(`${rawSym}.BO`);
+      }
       const hosts = ['query1.finance.yahoo.com', 'query2.finance.yahoo.com'];
       let bars = null;
       let resolvedTicker = '';

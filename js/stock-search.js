@@ -2562,17 +2562,38 @@ document.addEventListener("DOMContentLoaded", function () {
           <!-- HIGH AND LOW ACROSS THE TIME FRAME -->
           <section id="sec-range-high-low" class="company-section-card" style="margin-bottom:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
-              <h3 style="font-size:1.25rem; color:#0f172a; margin:0; font-weight:700;">High and Low Across the Time Frame</h3>
-              <select id="hl-timeframe-select" aria-label="Select time frame for High and Low" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.9rem; font-weight:700; color:#0f172a; background:#f8fafc; cursor:pointer;">
-                <option value="1W" selected>1 Week High &amp; Low</option>
-                <option value="1M">1 Month High &amp; Low</option>
-                <option value="3M">3 Months High &amp; Low</option>
-                <option value="6M">6 Months High &amp; Low</option>
-                <option value="1Y">1 Year High &amp; Low</option>
-                <option value="3Y">3 Years High &amp; Low</option>
-                <option value="ALL">All Time High &amp; Low</option>
-                <option value="CUSTOM">Custom Date Range</option>
-              </select>
+              <h3 id="hl-combo-label" style="font-size:1.25rem; color:#0f172a; margin:0; font-weight:700;">High and Low Across the Time Frame</h3>
+              <div class="deals-combo-wrapper" id="hl-combo-wrapper" style="position:relative; display:inline-block;">
+                <button
+                  type="button"
+                  id="hl-combo-btn"
+                  class="deals-combo-btn"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  aria-controls="hl-combo-listbox"
+                  aria-labelledby="hl-combo-label hl-combo-btn"
+                  style="min-width:210px; padding:9px 14px; border:1px solid #2563eb; border-radius:8px; font-weight:700; background:#ffffff; color:#1e3a8a; font-size:0.92rem; cursor:pointer; display:inline-flex; align-items:center; justify-content:space-between; gap:12px;"
+                >
+                  <span id="hl-combo-value-text">1 Week High &amp; Low</span>
+                  <span aria-hidden="true" style="font-size:0.75rem; line-height:1;">&#9662;</span>
+                </button>
+                <div
+                  id="hl-combo-listbox"
+                  role="listbox"
+                  aria-labelledby="hl-combo-label"
+                  hidden
+                  style="position:absolute; top:calc(100% + 4px); right:0; min-width:220px; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 10px 24px rgba(15,23,42,0.14); z-index:200; padding:4px;"
+                >
+                  <button type="button" role="option" id="hl-option-1W" class="hl-combo-option" data-value="1W" aria-selected="true" style="display:block; width:100%; text-align:left; padding:9px 12px; border:none; border-radius:6px; font-size:0.9rem; font-weight:700; background:#eff6ff; color:#1d4ed8; cursor:pointer;">1 Week High &amp; Low</button>
+                  <button type="button" role="option" id="hl-option-1M" class="hl-combo-option" data-value="1M" aria-selected="false" style="display:block; width:100%; text-align:left; padding:9px 12px; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; background:#ffffff; color:#1e293b; cursor:pointer;">1 Month High &amp; Low</button>
+                  <button type="button" role="option" id="hl-option-3M" class="hl-combo-option" data-value="3M" aria-selected="false" style="display:block; width:100%; text-align:left; padding:9px 12px; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; background:#ffffff; color:#1e293b; cursor:pointer;">3 Months High &amp; Low</button>
+                  <button type="button" role="option" id="hl-option-6M" class="hl-combo-option" data-value="6M" aria-selected="false" style="display:block; width:100%; text-align:left; padding:9px 12px; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; background:#ffffff; color:#1e293b; cursor:pointer;">6 Months High &amp; Low</button>
+                  <button type="button" role="option" id="hl-option-1Y" class="hl-combo-option" data-value="1Y" aria-selected="false" style="display:block; width:100%; text-align:left; padding:9px 12px; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; background:#ffffff; color:#1e293b; cursor:pointer;">1 Year High &amp; Low</button>
+                  <button type="button" role="option" id="hl-option-3Y" class="hl-combo-option" data-value="3Y" aria-selected="false" style="display:block; width:100%; text-align:left; padding:9px 12px; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; background:#ffffff; color:#1e293b; cursor:pointer;">3 Years High &amp; Low</button>
+                  <button type="button" role="option" id="hl-option-ALL" class="hl-combo-option" data-value="ALL" aria-selected="false" style="display:block; width:100%; text-align:left; padding:9px 12px; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; background:#ffffff; color:#1e293b; cursor:pointer;">All Time High &amp; Low</button>
+                  <button type="button" role="option" id="hl-option-CUSTOM" class="hl-combo-option" data-value="CUSTOM" aria-selected="false" style="display:block; width:100%; text-align:left; padding:9px 12px; border:none; border-radius:6px; font-size:0.9rem; font-weight:600; background:#ffffff; color:#1e293b; cursor:pointer;">Custom Date Range</button>
+                </div>
+              </div>
             </div>
 
             <div id="hl-custom-date-box" hidden style="display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin-bottom:14px; padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px;">
@@ -3876,7 +3897,10 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function initRangeHighLowSection(stock, getActiveExch) {
-    const selectEl = document.getElementById("hl-timeframe-select");
+    const btn = document.getElementById("hl-combo-btn");
+    const listbox = document.getElementById("hl-combo-listbox");
+    const valueTextEl = document.getElementById("hl-combo-value-text");
+    const wrapper = document.getElementById("hl-combo-wrapper");
     const customBoxEl = document.getElementById("hl-custom-date-box");
     const fromEl = document.getElementById("hl-from-date");
     const toEl = document.getElementById("hl-to-date");
@@ -3885,10 +3909,48 @@ document.addEventListener("DOMContentLoaded", function () {
     const highDateEl = document.getElementById("hl-period-high-date");
     const lowDateEl = document.getElementById("hl-period-low-date");
     const statusEl = document.getElementById("hl-range-status");
-    if (!selectEl || !highEl || !lowEl) return;
+    if (!btn || !listbox || !highEl || !lowEl) return;
+
+    let selectedMode = "1W";
+    let currentBars = [];
+    listbox.hidden = true;
+    btn.setAttribute("aria-expanded", "false");
 
     if (!window._stocks360RangeHistoryCache) {
       window._stocks360RangeHistoryCache = new Map();
+    }
+
+    function getOptionEls() {
+      return Array.from(listbox.querySelectorAll(".hl-combo-option"));
+    }
+
+    function openCombo(focusIndex) {
+      listbox.hidden = false;
+      listbox.removeAttribute("hidden");
+      btn.setAttribute("aria-expanded", "true");
+      const opts = getOptionEls();
+      const targetIdx = typeof focusIndex === "number"
+        ? focusIndex
+        : Math.max(0, opts.findIndex((o) => o.getAttribute("data-value") === selectedMode));
+      const target = opts[targetIdx] || opts[0];
+      if (target && typeof target.focus === "function") target.focus();
+    }
+
+    function collapseCombo(restoreFocus) {
+      listbox.hidden = true;
+      listbox.setAttribute("hidden", "");
+      btn.setAttribute("aria-expanded", "false");
+      if (restoreFocus && typeof btn.focus === "function") btn.focus();
+    }
+
+    function syncOptionStyles() {
+      getOptionEls().forEach((optEl) => {
+        const isSel = optEl.getAttribute("data-value") === selectedMode;
+        optEl.setAttribute("aria-selected", isSel ? "true" : "false");
+        optEl.style.fontWeight = isSel ? "700" : "600";
+        optEl.style.background = isSel ? "#eff6ff" : "#ffffff";
+        optEl.style.color = isSel ? "#1d4ed8" : "#1e293b";
+      });
     }
 
     function fmtDisplayDate(iso) {
@@ -3911,14 +3973,24 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     function computeAndRender(bars) {
-      const mode = selectEl.value || "1W";
+      currentBars = Array.isArray(bars) ? bars : [];
+      const mode = selectedMode || "1W";
       if (customBoxEl) {
         const isCustom = mode === "CUSTOM";
         customBoxEl.hidden = !isCustom;
         customBoxEl.style.display = isCustom ? "flex" : "none";
       }
 
-      if (!Array.isArray(bars) || bars.length === 0) {
+      if (currentBars.length === 0) {
+        // Fallback to 52-Week High/Low or Today's High/Low when upstream chart history is unavailable
+        if ((mode === "1Y" || mode === "ALL") && typeof stock.high52 === "number" && stock.high52 > 0 && typeof stock.low52 === "number" && stock.low52 > 0) {
+          highEl.textContent = `₹ ${fmtPrice(stock.high52)}`;
+          lowEl.textContent = `₹ ${fmtPrice(stock.low52)}`;
+          if (highDateEl) highDateEl.textContent = "52-Week High";
+          if (lowDateEl) lowDateEl.textContent = "52-Week Low";
+          if (statusEl) statusEl.textContent = "Showing 52-Week High and Low from exchange snapshot.";
+          return;
+        }
         highEl.textContent = "--";
         lowEl.textContent = "--";
         if (highDateEl) highDateEl.textContent = "--";
@@ -3927,8 +3999,8 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
       }
 
-      const earliestIso = bars[0][0];
-      const latestIso = bars[bars.length - 1][0];
+      const earliestIso = currentBars[0][0];
+      const latestIso = currentBars[currentBars.length - 1][0];
       if (fromEl && toEl) {
         fromEl.min = earliestIso;
         fromEl.max = latestIso;
@@ -3961,8 +4033,8 @@ document.addEventListener("DOMContentLoaded", function () {
       let minLoDate = "";
       let count = 0;
 
-      for (let i = 0; i < bars.length; i++) {
-        const b = bars[i];
+      for (let i = 0; i < currentBars.length; i++) {
+        const b = currentBars[i];
         if (b[0] < fromIso || b[0] > toIso) continue;
         count++;
         if (b[1] > maxHi) { maxHi = b[1]; maxHiDate = b[0]; }
@@ -3986,6 +4058,76 @@ document.addEventListener("DOMContentLoaded", function () {
         statusEl.textContent = `Showing ${fmtDisplayDate(fromIso < earliestIso ? earliestIso : fromIso)} to ${fmtDisplayDate(toIso > latestIso ? latestIso : toIso)}.`;
       }
     }
+
+    function selectOption(mode, labelText, restoreFocus = true) {
+      selectedMode = mode;
+      if (valueTextEl) valueTextEl.textContent = labelText;
+      syncOptionStyles();
+      collapseCombo(restoreFocus);
+      const targetExch = typeof getActiveExch === "function" ? getActiveExch() : "NSE";
+      const cached = window._stocks360RangeHistoryCache.get(`${stock.symbol}:${targetExch === "BSE" ? "BSE" : "NSE"}`);
+      if (cached) computeAndRender(cached);
+      else loadForExchange(targetExch);
+    }
+
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (listbox.hidden || listbox.hasAttribute("hidden")) openCombo();
+      else collapseCombo(false);
+    });
+
+    btn.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "Down") {
+        e.preventDefault();
+        openCombo();
+      } else if (e.key === "ArrowUp" || e.key === "Up") {
+        e.preventDefault();
+        openCombo(getOptionEls().length - 1);
+      } else if ((e.key === "Escape" || e.key === "Esc") && !listbox.hidden) {
+        e.preventDefault();
+        collapseCombo(true);
+      }
+    });
+
+    const optionEls = getOptionEls();
+    optionEls.forEach((optEl, idx) => {
+      const optVal = optEl.getAttribute("data-value");
+      const optLabel = optEl.textContent.trim();
+      optEl.addEventListener("click", (e) => {
+        e.stopPropagation();
+        selectOption(optVal, optLabel, true);
+      });
+      optEl.addEventListener("keydown", (e) => {
+        const opts = getOptionEls();
+        if (e.key === "ArrowDown" || e.key === "Down") {
+          e.preventDefault();
+          opts[(idx + 1) % opts.length].focus();
+        } else if (e.key === "ArrowUp" || e.key === "Up") {
+          e.preventDefault();
+          opts[(idx - 1 + opts.length) % opts.length].focus();
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          opts[0].focus();
+        } else if (e.key === "End") {
+          e.preventDefault();
+          opts[opts.length - 1].focus();
+        } else if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          selectOption(optVal, optLabel, true);
+        } else if (e.key === "Escape" || e.key === "Esc") {
+          e.preventDefault();
+          collapseCombo(true);
+        } else if (e.key === "Tab") {
+          collapseCombo(false);
+        }
+      });
+    });
+
+    document.addEventListener("click", (e) => {
+      if (wrapper && !wrapper.contains(e.target) && !listbox.hidden) {
+        collapseCombo(false);
+      }
+    });
 
     function loadForExchange(exch) {
       const targetExch = exch === "BSE" ? "BSE" : "NSE";
@@ -4018,26 +4160,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
     window._stocks360RefreshRangeHighLow = loadForExchange;
 
-    selectEl.addEventListener("change", () => {
-      const targetExch = typeof getActiveExch === "function" ? getActiveExch() : "NSE";
-      const cached = window._stocks360RangeHistoryCache.get(`${stock.symbol}:${targetExch === "BSE" ? "BSE" : "NSE"}`);
-      if (cached) computeAndRender(cached);
-      else loadForExchange(targetExch);
-    });
-
     if (fromEl) {
-      fromEl.addEventListener("change", () => {
-        const targetExch = typeof getActiveExch === "function" ? getActiveExch() : "NSE";
-        const cached = window._stocks360RangeHistoryCache.get(`${stock.symbol}:${targetExch === "BSE" ? "BSE" : "NSE"}`);
-        if (cached) computeAndRender(cached);
-      });
+      fromEl.addEventListener("change", () => computeAndRender(currentBars));
     }
     if (toEl) {
-      toEl.addEventListener("change", () => {
-        const targetExch = typeof getActiveExch === "function" ? getActiveExch() : "NSE";
-        const cached = window._stocks360RangeHistoryCache.get(`${stock.symbol}:${targetExch === "BSE" ? "BSE" : "NSE"}`);
-        if (cached) computeAndRender(cached);
-      });
+      toEl.addEventListener("change", () => computeAndRender(currentBars));
     }
 
     loadForExchange(typeof getActiveExch === "function" ? getActiveExch() : "NSE");
