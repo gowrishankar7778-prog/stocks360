@@ -236,6 +236,30 @@ const StocksScreener = (function () {
 
     const saveForm = document.getElementById("ai-screener-save-form");
     const runBtn = document.getElementById("ai-run-save-btn");
+    const authGateBtn = document.getElementById("ai-auth-gate-btn");
+
+    const updateAiAuthGateUI = () => {
+      const signedIn = typeof StocksAuth !== "undefined" && !!StocksAuth.getCurrentUser();
+      if (authGateBtn) authGateBtn.hidden = signedIn;
+      if (runBtn) runBtn.hidden = !signedIn;
+    };
+    updateAiAuthGateUI();
+    if (typeof StocksAuth !== "undefined" && typeof StocksAuth.onAuthStateChanged === "function") {
+      StocksAuth.onAuthStateChanged(() => {
+        updateAiAuthGateUI();
+        if (activeTab === "explore") renderExploreCards();
+      });
+    }
+    if (authGateBtn) {
+      authGateBtn.addEventListener("click", () => {
+        if (typeof StocksAuth !== "undefined") {
+          StocksAuth.requireAuth(() => {
+            updateAiAuthGateUI();
+            handleRunAndSaveAiScreen();
+          });
+        }
+      });
+    }
 
     if (toggleBtn && drawer) {
       toggleBtn.addEventListener("click", () => {
