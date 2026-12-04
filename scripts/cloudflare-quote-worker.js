@@ -1231,6 +1231,91 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
     // -------------------------------------------------------------
     // 15-MINUTE DELAYED QUOTE PROXY (/quote)
     // -------------------------------------------------------------
+    if (url.pathname === '/api/range-history') {
+      const rawSym = (url.searchParams.get('symbol') || '').trim().toUpperCase();
+      const exchange = (url.searchParams.get('exchange') || 'NSE').trim().toUpperCase();
+      const bseCode = (url.searchParams.get('bseCode') || '').trim();
+      if (!rawSym) {
+        return new Response(JSON.stringify({ error: 'Missing symbol parameter' }), {
+          status: 400,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+
+      const candidates = buildTickerCandidates(rawSym, exchange, bseCode);
+      const hosts = ['query1.finance.yahoo.com', 'query2.finance.yahoo.com'];
+      let bars = null;
+      let resolvedTicker = '';
+
+      for (const ticker of candidates) {
+        for (const host of hosts) {
+          try {
+            const fetchChart = async (range, interval) => {
+              const chartUrl = `https://${host}/v8/finance/chart/${encodeURIComponent(ticker)}?interval=${interval}&range=${range}`;
+              const res = await fetch(chartUrl, {
+                headers: {
+                  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+                  'Accept': 'application/json'
+                }
+              });
+              if (!res || !res.ok) return [];
+              const data = await res.json();
+              const result = data && data.chart && Array.isArray(data.chart.result) ? data.chart.result[0] : null;
+              const timestamps = result && Array.isArray(result.timestamp) ? result.timestamp : null;
+              const quote = result && result.indicators && Array.isArray(result.indicators.quote) ? result.indicators.quote[0] : null;
+              if (!timestamps || !quote || !Array.isArray(quote.high) || !Array.isArray(quote.low)) return [];
+              const parsed = [];
+              for (let i = 0; i < timestamps.length; i++) {
+                const ts = timestamps[i];
+                const hi = quote.high[i];
+                const lo = quote.low[i];
+                if (typeof ts !== 'number' || typeof hi !== 'number' || typeof lo !== 'number') continue;
+                if (!Number.isFinite(hi) || !Number.isFinite(lo) || hi <= 0 || lo <= 0) continue;
+                const iso = new Date(ts * 1000).toISOString().slice(0, 10);
+                parsed.push([iso, Number(hi.toFixed(2)), Number(lo.toFixed(2))]);
+              }
+              return parsed;
+            };
+
+            const [dailyBars, weeklyBars] = await Promise.all([
+              fetchChart('2y', '1d'),
+              fetchChart('max', '1wk')
+            ]);
+
+            if (dailyBars.length > 0 || weeklyBars.length > 0) {
+              const dailyStart = dailyBars.length > 0 ? dailyBars[0][0] : '9999-12-31';
+              const olderWeekly = weeklyBars.filter((b) => b[0] < dailyStart);
+              bars = olderWeekly.concat(dailyBars);
+              resolvedTicker = ticker;
+              break;
+            }
+          } catch (_) {}
+        }
+        if (bars) break;
+      }
+
+      if (!bars) {
+        return new Response(JSON.stringify({ error: 'Historical range unavailable', symbol: rawSym, exchange }), {
+          status: 404,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+
+      return new Response(JSON.stringify({
+        symbol: rawSym,
+        exchange,
+        ticker: resolvedTicker,
+        bars
+      }), {
+        status: 200,
+        headers: {
+          ...headers,
+          'Content-Type': 'application/json',
+          'Cache-Control': 'public, max-age=21600'
+        }
+      });
+    }
+
     if (url.pathname !== '/quote' && url.pathname !== '/') {
       return new Response(JSON.stringify({ error: 'Not found' }), {
         status: 404,

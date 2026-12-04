@@ -2559,6 +2559,52 @@ document.addEventListener("DOMContentLoaded", function () {
             </p>
           </section>
 
+          <!-- HIGH AND LOW ACROSS THE TIME FRAME -->
+          <section id="sec-range-high-low" class="company-section-card" style="margin-bottom:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+              <h3 style="font-size:1.25rem; color:#0f172a; margin:0; font-weight:700;">High and Low Across the Time Frame</h3>
+              <select id="hl-timeframe-select" aria-label="Select time frame for High and Low" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.9rem; font-weight:700; color:#0f172a; background:#f8fafc; cursor:pointer;">
+                <option value="1W" selected>1 Week High &amp; Low</option>
+                <option value="1M">1 Month High &amp; Low</option>
+                <option value="3M">3 Months High &amp; Low</option>
+                <option value="6M">6 Months High &amp; Low</option>
+                <option value="1Y">1 Year High &amp; Low</option>
+                <option value="3Y">3 Years High &amp; Low</option>
+                <option value="ALL">All Time High &amp; Low</option>
+                <option value="CUSTOM">Custom Date Range</option>
+              </select>
+            </div>
+
+            <div id="hl-custom-date-box" hidden style="display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin-bottom:14px; padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px;">
+              <div>
+                <label for="hl-from-date" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">From Date</label>
+                <input type="date" id="hl-from-date" style="padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.88rem; color:#0f172a; background:#ffffff;">
+              </div>
+              <div>
+                <label for="hl-to-date" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">To Date</label>
+                <input type="date" id="hl-to-date" style="padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.88rem; color:#0f172a; background:#ffffff;">
+              </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px;">
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                <div>
+                  <div style="font-size:0.86rem; color:#475569; font-weight:600;">Period High</div>
+                  <div id="hl-period-high-date" style="font-size:0.76rem; color:#64748b; margin-top:2px;">--</div>
+                </div>
+                <strong id="hl-period-high" style="font-size:1rem; color:#16a34a; white-space:nowrap;">Loading...</strong>
+              </div>
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                <div>
+                  <div style="font-size:0.86rem; color:#475569; font-weight:600;">Period Low</div>
+                  <div id="hl-period-low-date" style="font-size:0.76rem; color:#64748b; margin-top:2px;">--</div>
+                </div>
+                <strong id="hl-period-low" style="font-size:1rem; color:#dc2626; white-space:nowrap;">Loading...</strong>
+              </div>
+            </div>
+            <p id="hl-range-status" aria-live="polite" style="margin:8px 0 0 0; font-size:0.78rem; color:#64748b;"></p>
+          </section>
+
           <!-- TRADINGVIEW CHART LINKS -->
           <section id="sec-live-chart" style="margin-bottom:20px;">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding:14px 18px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px;">
@@ -3069,6 +3115,9 @@ document.addEventListener("DOMContentLoaded", function () {
       } else if (typeof scheduleCompanyQuoteRefresh === "function") {
         scheduleCompanyQuoteRefresh();
       }
+      if (typeof window._stocks360RefreshRangeHighLow === "function") {
+        window._stocks360RefreshRangeHighLow(exch);
+      }
     }
 
     const btnNseInit = document.getElementById("btn-exchange-nse");
@@ -3235,6 +3284,8 @@ document.addEventListener("DOMContentLoaded", function () {
         toggleCompanyVoiceOverview(stock);
       });
     }
+
+    initRangeHighLowSection(stock, () => activeExchangeView);
     // Connect WAI-ARIA Accessible Tabbed UI
     (function initCompanyTabs() {
       const tabNav = document.getElementById("company-section-tabs");
@@ -3822,6 +3873,174 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // Play Google Cloud en-IN-Neural2-A MP3 via Worker proxy (falls back to browser speech if offline/error)
     playCloudNeuralVoice(narration, sessionId);
+  }
+
+  function initRangeHighLowSection(stock, getActiveExch) {
+    const selectEl = document.getElementById("hl-timeframe-select");
+    const customBoxEl = document.getElementById("hl-custom-date-box");
+    const fromEl = document.getElementById("hl-from-date");
+    const toEl = document.getElementById("hl-to-date");
+    const highEl = document.getElementById("hl-period-high");
+    const lowEl = document.getElementById("hl-period-low");
+    const highDateEl = document.getElementById("hl-period-high-date");
+    const lowDateEl = document.getElementById("hl-period-low-date");
+    const statusEl = document.getElementById("hl-range-status");
+    if (!selectEl || !highEl || !lowEl) return;
+
+    if (!window._stocks360RangeHistoryCache) {
+      window._stocks360RangeHistoryCache = new Map();
+    }
+
+    function fmtDisplayDate(iso) {
+      if (!iso) return "--";
+      const d = new Date(iso + "T00:00:00Z");
+      if (isNaN(d.getTime())) return iso;
+      return d.toLocaleDateString("en-IN", { timeZone: "UTC", day: "2-digit", month: "short", year: "numeric" });
+    }
+
+    function subtractPeriodIso(latestIso, mode) {
+      const d = new Date(latestIso + "T00:00:00Z");
+      if (isNaN(d.getTime())) return latestIso;
+      if (mode === "1W") d.setUTCDate(d.getUTCDate() - 7);
+      else if (mode === "1M") d.setUTCMonth(d.getUTCMonth() - 1);
+      else if (mode === "3M") d.setUTCMonth(d.getUTCMonth() - 3);
+      else if (mode === "6M") d.setUTCMonth(d.getUTCMonth() - 6);
+      else if (mode === "1Y") d.setUTCFullYear(d.getUTCFullYear() - 1);
+      else if (mode === "3Y") d.setUTCFullYear(d.getUTCFullYear() - 3);
+      return d.toISOString().slice(0, 10);
+    }
+
+    function computeAndRender(bars) {
+      const mode = selectEl.value || "1W";
+      if (customBoxEl) {
+        const isCustom = mode === "CUSTOM";
+        customBoxEl.hidden = !isCustom;
+        customBoxEl.style.display = isCustom ? "flex" : "none";
+      }
+
+      if (!Array.isArray(bars) || bars.length === 0) {
+        highEl.textContent = "--";
+        lowEl.textContent = "--";
+        if (highDateEl) highDateEl.textContent = "--";
+        if (lowDateEl) lowDateEl.textContent = "--";
+        if (statusEl) statusEl.textContent = "Historical high/low data is unavailable for this symbol.";
+        return;
+      }
+
+      const earliestIso = bars[0][0];
+      const latestIso = bars[bars.length - 1][0];
+      if (fromEl && toEl) {
+        fromEl.min = earliestIso;
+        fromEl.max = latestIso;
+        toEl.min = earliestIso;
+        toEl.max = latestIso;
+        if (!toEl.value) toEl.value = latestIso;
+        if (!fromEl.value) fromEl.value = subtractPeriodIso(latestIso, "1M") < earliestIso ? earliestIso : subtractPeriodIso(latestIso, "1M");
+      }
+
+      let fromIso = earliestIso;
+      let toIso = latestIso;
+      if (mode === "CUSTOM") {
+        fromIso = (fromEl && fromEl.value) || earliestIso;
+        toIso = (toEl && toEl.value) || latestIso;
+        if (fromIso > toIso) {
+          highEl.textContent = "--";
+          lowEl.textContent = "--";
+          if (highDateEl) highDateEl.textContent = "--";
+          if (lowDateEl) lowDateEl.textContent = "--";
+          if (statusEl) statusEl.textContent = "From Date must be on or before To Date.";
+          return;
+        }
+      } else if (mode !== "ALL") {
+        fromIso = subtractPeriodIso(latestIso, mode);
+      }
+
+      let maxHi = -Infinity;
+      let maxHiDate = "";
+      let minLo = Infinity;
+      let minLoDate = "";
+      let count = 0;
+
+      for (let i = 0; i < bars.length; i++) {
+        const b = bars[i];
+        if (b[0] < fromIso || b[0] > toIso) continue;
+        count++;
+        if (b[1] > maxHi) { maxHi = b[1]; maxHiDate = b[0]; }
+        if (b[2] < minLo) { minLo = b[2]; minLoDate = b[0]; }
+      }
+
+      if (count === 0 || !Number.isFinite(maxHi) || !Number.isFinite(minLo)) {
+        highEl.textContent = "--";
+        lowEl.textContent = "--";
+        if (highDateEl) highDateEl.textContent = "--";
+        if (lowDateEl) lowDateEl.textContent = "--";
+        if (statusEl) statusEl.textContent = "No trading sessions found in the selected date range.";
+        return;
+      }
+
+      highEl.textContent = `₹ ${fmtPrice(maxHi)}`;
+      lowEl.textContent = `₹ ${fmtPrice(minLo)}`;
+      if (highDateEl) highDateEl.textContent = fmtDisplayDate(maxHiDate);
+      if (lowDateEl) lowDateEl.textContent = fmtDisplayDate(minLoDate);
+      if (statusEl) {
+        statusEl.textContent = `Showing ${fmtDisplayDate(fromIso < earliestIso ? earliestIso : fromIso)} to ${fmtDisplayDate(toIso > latestIso ? latestIso : toIso)}.`;
+      }
+    }
+
+    function loadForExchange(exch) {
+      const targetExch = exch === "BSE" ? "BSE" : "NSE";
+      const cacheKey = `${stock.symbol}:${targetExch}`;
+      const cached = window._stocks360RangeHistoryCache.get(cacheKey);
+      if (cached) {
+        computeAndRender(cached);
+        return;
+      }
+
+      highEl.textContent = "Loading...";
+      lowEl.textContent = "Loading...";
+      const bseParam = stock.bseCode ? `&bseCode=${encodeURIComponent(stock.bseCode)}` : "";
+      const url = `https://stocks360-quotes.stocks360-app.workers.dev/api/range-history?symbol=${encodeURIComponent(stock.symbol)}&exchange=${targetExch}${bseParam}`;
+      fetch(url)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          const bars = data && Array.isArray(data.bars) ? data.bars : [];
+          if (bars.length > 0) {
+            window._stocks360RangeHistoryCache.set(cacheKey, bars);
+          }
+          if (!activeCompanyData || activeCompanyData.symbol !== stock.symbol) return;
+          computeAndRender(bars);
+        })
+        .catch(() => {
+          if (!activeCompanyData || activeCompanyData.symbol !== stock.symbol) return;
+          computeAndRender([]);
+        });
+    }
+
+    window._stocks360RefreshRangeHighLow = loadForExchange;
+
+    selectEl.addEventListener("change", () => {
+      const targetExch = typeof getActiveExch === "function" ? getActiveExch() : "NSE";
+      const cached = window._stocks360RangeHistoryCache.get(`${stock.symbol}:${targetExch === "BSE" ? "BSE" : "NSE"}`);
+      if (cached) computeAndRender(cached);
+      else loadForExchange(targetExch);
+    });
+
+    if (fromEl) {
+      fromEl.addEventListener("change", () => {
+        const targetExch = typeof getActiveExch === "function" ? getActiveExch() : "NSE";
+        const cached = window._stocks360RangeHistoryCache.get(`${stock.symbol}:${targetExch === "BSE" ? "BSE" : "NSE"}`);
+        if (cached) computeAndRender(cached);
+      });
+    }
+    if (toEl) {
+      toEl.addEventListener("change", () => {
+        const targetExch = typeof getActiveExch === "function" ? getActiveExch() : "NSE";
+        const cached = window._stocks360RangeHistoryCache.get(`${stock.symbol}:${targetExch === "BSE" ? "BSE" : "NSE"}`);
+        if (cached) computeAndRender(cached);
+      });
+    }
+
+    loadForExchange(typeof getActiveExch === "function" ? getActiveExch() : "NSE");
   }
 
   function isEodSyncedForToday() {
