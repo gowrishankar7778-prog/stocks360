@@ -155,27 +155,56 @@ const StocksScreener = (function () {
 
   // ---------- TAB NAVIGATION ----------
   function setupTabNavigation() {
-    const tabs = document.querySelectorAll(".screener-nav-tab");
-    tabs.forEach((tab) => {
+    const tabs = Array.from(document.querySelectorAll(".screener-nav-tab"));
+    tabs.forEach((tab, idx) => {
       tab.addEventListener("click", function () {
         const target = this.getAttribute("data-tab");
         if (target) {
           switchTab(target);
         }
       });
+      tab.addEventListener("keydown", function (e) {
+        if (e.key === "ArrowRight" || e.key === "Right") {
+          e.preventDefault();
+          const next = tabs[(idx + 1) % tabs.length];
+          if (next) {
+            switchTab(next.getAttribute("data-tab"), true);
+          }
+        } else if (e.key === "ArrowLeft" || e.key === "Left") {
+          e.preventDefault();
+          const prev = tabs[(idx - 1 + tabs.length) % tabs.length];
+          if (prev) {
+            switchTab(prev.getAttribute("data-tab"), true);
+          }
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          if (tabs[0]) switchTab(tabs[0].getAttribute("data-tab"), true);
+        } else if (e.key === "End") {
+          e.preventDefault();
+          const last = tabs[tabs.length - 1];
+          if (last) switchTab(last.getAttribute("data-tab"), true);
+        }
+      });
     });
   }
 
-  function switchTab(tabKey) {
+  function switchTab(tabKey, focusTab) {
     activeTab = tabKey;
     document.querySelectorAll(".screener-nav-tab").forEach((btn) => {
       const match = btn.getAttribute("data-tab") === tabKey;
       btn.classList.toggle("active", match);
       btn.setAttribute("aria-selected", match ? "true" : "false");
+      btn.setAttribute("tabindex", match ? "0" : "-1");
+      if (match && focusTab && typeof btn.focus === "function") {
+        btn.focus();
+      }
     });
 
     document.querySelectorAll(".screener-panel").forEach((panel) => {
-      panel.hidden = panel.id !== `panel-${tabKey}`;
+      const isMatch = panel.id === `panel-${tabKey}`;
+      panel.hidden = !isMatch;
+      if (isMatch) panel.removeAttribute("hidden");
+      else panel.setAttribute("hidden", "");
     });
 
     if (tabKey === "explore") {
