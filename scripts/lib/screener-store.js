@@ -57,6 +57,60 @@ const SCREENER_METRIC_DEFINITIONS = {
     category: 'fundamental',
     description: 'Total Borrowings divided by Total Equity from official NSE Ind-AS XBRL Balance Sheet filings.'
   },
+  pb: {
+    label: 'Price to Book (P/B)',
+    unit: 'x',
+    category: 'valuation',
+    description: 'Current Market Price divided by Book Value per share.'
+  },
+  opmPct: {
+    label: 'Operating Margin % (OPM)',
+    unit: '%',
+    category: 'fundamental',
+    description: 'Trailing 12-Month Operating Profit Margin % from official NSE filings.'
+  },
+  npmPct: {
+    label: 'Net Profit Margin % (NPM)',
+    unit: '%',
+    category: 'fundamental',
+    description: 'Trailing 12-Month Net Profit divided by TTM Revenue (%).'
+  },
+  salesGrowthPct: {
+    label: 'YoY Quarterly Sales Growth %',
+    unit: '%',
+    category: 'fundamental',
+    description: 'Year-on-year revenue growth % comparing the latest quarter vs the same quarter last year.'
+  },
+  profitGrowthPct: {
+    label: 'YoY Quarterly Profit Growth %',
+    unit: '%',
+    category: 'fundamental',
+    description: 'Year-on-year net profit growth % comparing the latest quarter vs the same quarter last year.'
+  },
+  ocfCr: {
+    label: 'Operating Cash Flow (OCF)',
+    unit: '₹ Cr',
+    category: 'fundamental',
+    description: 'Latest reported Cash Flow from Operating Activities (₹ Cr).'
+  },
+  fiiPct: {
+    label: 'FII / FPI Holding %',
+    unit: '%',
+    category: 'fundamental',
+    description: 'Foreign Institutional Investors (FII/FPI) shareholding % from latest NSE filing.'
+  },
+  diiPct: {
+    label: 'DII Holding %',
+    unit: '%',
+    category: 'fundamental',
+    description: 'Domestic Institutional Investors (DII) shareholding % from latest NSE filing.'
+  },
+  promoterChangeQoq: {
+    label: 'Promoter QoQ Change %',
+    unit: '%',
+    category: 'fundamental',
+    description: 'Quarter-on-quarter change in Promoter shareholding %.'
+  },
   high52: {
     label: '52-Week High',
     unit: '₹',
@@ -575,13 +629,21 @@ function buildCompactIndex(stocks, lastUpdatedLabel) {
       lastUpdated: s.lastUpdated || lastUpdatedLabel
     };
     const optionalNums = [
-      'sharesCr', 'marketCapCr', 'pe', 'ttmEps', 'ttmSalesCr',
+      'sharesCr', 'marketCapCr', 'pe', 'pb', 'ttmEps', 'ttmSalesCr',
       'ttmPatCr', 'bookValue', 'roePct', 'rocePct', 'debtToEquity', 'promoterPct',
+      'opmPct', 'npmPct', 'salesGrowthPct', 'profitGrowthPct', 'ocfCr',
+      'fiiPct', 'diiPct', 'promoterChangeQoq',
       'deliveryVolume', 'deliveryPct',
       'sma20', 'ema20', 'ema50', 'ema200',
       'macdHist', 'adx14', 'bbPct', 'atrPct', 'stochK', 'roc14', 'maBullCount',
       'qvtOverall', 'qvtQuality', 'qvtValue', 'qvtTrend'
     ];
+    if (s.cmp > 0 && s.bookValue > 0 && typeof s.pb !== 'number') {
+      out.pb = Number((s.cmp / s.bookValue).toFixed(2));
+    }
+    if (typeof s.ttmPatCr === 'number' && typeof s.ttmSalesCr === 'number' && s.ttmSalesCr > 0 && typeof s.npmPct !== 'number') {
+      out.npmPct = Number(((s.ttmPatCr / s.ttmSalesCr) * 100).toFixed(2));
+    }
     optionalNums.forEach((k) => {
       if (typeof s[k] === 'number' && Number.isFinite(s[k])) {
         out[k] = s[k];

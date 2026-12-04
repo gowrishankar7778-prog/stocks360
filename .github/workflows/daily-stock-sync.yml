@@ -68,6 +68,7 @@ jobs:
         if: steps.market_check.outputs.is_open == 'true'
         run: |
           node scripts/build-super-investors.js
+          node scripts/hydrate-screener-metrics.js
 
       - name: Synchronize Official NSE FII/DII Flows & Market Breadth
         if: steps.market_check.outputs.is_open == 'true'

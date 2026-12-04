@@ -310,8 +310,18 @@ export default {
         "- 'cmp' (Current Market Price in INR) " +
         "- 'marketCapCr' (Market Cap in INR Crores: Large Cap > 20000, Mid Cap 5000 to 20000, Small Cap < 5000) " +
         "- 'pe' (P/E Ratio) " +
+        "- 'pb' (Price to Book Ratio) " +
         "- 'roePct' (Return on Equity %) " +
         "- 'rocePct' (Return on Capital Employed %) " +
+        "- 'opmPct' (Operating Profit Margin %) " +
+        "- 'npmPct' (Net Profit Margin %) " +
+        "- 'salesGrowthPct' (YoY Quarterly Sales Growth %) " +
+        "- 'profitGrowthPct' (YoY Quarterly Net Profit Growth %) " +
+        "- 'ocfCr' (Operating Cash Flow in INR Crores) " +
+        "- 'fiiPct' (FII / FPI Holding %) " +
+        "- 'diiPct' (DII Holding %) " +
+        "- 'promoterPct' (Promoter Holding %) " +
+        "- 'promoterChangeQoq' (Promoter QoQ Stake Change %) " +
         "- 'debtToEquity' (Debt to Equity Ratio: Low Debt <= 0.5, Zero Debt <= 0.05) " +
         "- 'dma50' (50-Day Moving Average in INR) " +
         "- 'dma200' (200-Day Moving Average in INR) " +
