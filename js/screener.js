@@ -837,11 +837,11 @@ const StocksScreener = (function () {
                     : "none";
                   const arrow = isSorted
                     ? (currentSortState.dir === "asc" ? "▲" : "▼")
-                    : "⇅";
+                    : "";
                   return `<th scope="col" aria-sort="${ariaSort}" style="padding:12px 14px; font-weight:700; color:#334155; white-space:nowrap;">
                     <button type="button" class="screener-sort-btn" data-sort-key="${escapeHtml(c.key)}" style="background:none; border:none; padding:0; font:inherit; color:inherit; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
                       <span>${escapeHtml(c.label)}</span>
-                      <span aria-hidden="true" style="font-size:0.78rem; color:${isSorted ? "#2563eb" : "#94a3b8"};">${arrow}</span>
+                      ${arrow ? `<span aria-hidden="true" style="font-size:0.78rem; color:#2563eb;">${arrow}</span>` : ""}
                     </button>
                   </th>`;
                 })
