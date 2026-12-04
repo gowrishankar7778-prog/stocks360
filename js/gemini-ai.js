@@ -838,70 +838,117 @@ const StocksGeminiAI = (function () {
     const requestedColumns = [];
     const parts = [];
 
+    function parseOp(rawOp, fallbackOp) {
+      if (!rawOp) return fallbackOp;
+      const t = rawOp.trim().toLowerCase().replace(/\s+/g, " ");
+      if (t === "above" || t === "over" || t === "greater than" || t === "more than") return ">";
+      if (t === "below" || t === "under" || t === "less than") return "<";
+      if (t === "at least") return ">=";
+      if (t === "at most") return "<=";
+      if (t === "=") return "==";
+      return t;
+    }
+
+    function matchMetric(pattern, defaultOp) {
+      const re = new RegExp(
+        `${pattern}\\s*(>|>=|<|<=|=|above|over|greater\\s+than|more\\s+than|below|under|less\\s+than|at\\s+least|at\\s+most)?\\s*(-?\\d+(?:\\.\\d+)?)`,
+        "i"
+      );
+      const m = raw.match(re);
+      if (!m) return null;
+      return { op: parseOp(m[1], defaultOp), val: parseFloat(m[2]) };
+    }
+
+    function addMetricFilter(field, op, val, label, desc) {
+      filters.push({ field, operator: op, value: val, label });
+      requestedColumns.push(field);
+      parts.push(desc);
+    }
+
     // ROE
-    const roeMatch = raw.match(/roe\s*(>|>=|<|<=|=)?\s*(\d+(?:\.\d+)?)/i);
-    if (roeMatch) {
-      const op = roeMatch[1] || ">";
-      const val = parseFloat(roeMatch[2]);
-      filters.push({ field: "roePct", operator: op, value: val, label: `ROE ${op} ${val}%` });
-      requestedColumns.push("roePct");
-      parts.push(`Return on Equity (ROE) ${op} ${val}%`);
+    const roe = matchMetric("\\broe\\b", ">");
+    if (roe) {
+      addMetricFilter("roePct", roe.op, roe.val, `ROE ${roe.op} ${roe.val}%`, `Return on Equity (ROE) ${roe.op} ${roe.val}%`);
     }
 
     // ROCE
-    const roceMatch = raw.match(/roce\s*(>|>=|<|<=|=)?\s*(\d+(?:\.\d+)?)/i);
-    if (roceMatch) {
-      const op = roceMatch[1] || ">";
-      const val = parseFloat(roceMatch[2]);
-      filters.push({ field: "rocePct", operator: op, value: val, label: `ROCE ${op} ${val}%` });
-      requestedColumns.push("rocePct");
-      parts.push(`ROCE ${op} ${val}%`);
+    const roce = matchMetric("\\broce\\b", ">");
+    if (roce) {
+      addMetricFilter("rocePct", roce.op, roce.val, `ROCE ${roce.op} ${roce.val}%`, `ROCE ${roce.op} ${roce.val}%`);
     }
 
     // Market Capitalization
-    const mcapMatch = raw.match(/(?:market\s*cap(?:italization)?|cap)\s*(>|>=|<|<=|=)?\s*(\d+(?:\.\d+)?)\s*(?:cr|crore|crores)?/i);
+    const mcapMatch = raw.match(/(?:market\s*cap(?:italization)?|mcap)\s*(>|>=|<|<=|=|above|over|below|under)?\s*(\d+(?:\.\d+)?)\s*(?:cr|crore|crores)?/i);
     if (mcapMatch) {
-      const op = mcapMatch[1] || ">";
+      const op = parseOp(mcapMatch[1], ">");
       const val = parseFloat(mcapMatch[2]);
-      filters.push({ field: "marketCapCr", operator: op, value: val, label: `Market Cap ${op} ₹${val} Cr` });
-      requestedColumns.push("marketCapCr");
-      parts.push(`Market Cap ${op} ₹${val} Cr`);
+      addMetricFilter("marketCapCr", op, val, `Market Cap ${op} ₹${val} Cr`, `Market Cap ${op} ₹${val} Cr`);
     } else if (raw.includes("large cap") || raw.includes("largecap")) {
-      filters.push({ field: "marketCapCr", operator: ">=", value: 20000, label: "Large Cap (>= ₹20,000 Cr)" });
-      requestedColumns.push("marketCapCr");
-      parts.push("Market Cap >= ₹20,000 Cr (Large Cap)");
+      addMetricFilter("marketCapCr", ">=", 20000, "Large Cap (>= ₹20,000 Cr)", "Market Cap >= ₹20,000 Cr (Large Cap)");
     } else if (raw.includes("mid cap") || raw.includes("midcap")) {
-      filters.push({ field: "marketCapCr", operator: ">=", value: 5000, label: "Mid Cap (>= ₹5,000 Cr)" });
-      requestedColumns.push("marketCapCr");
-      parts.push("Market Cap >= ₹5,000 Cr (Mid Cap)");
+      addMetricFilter("marketCapCr", ">=", 5000, "Mid Cap (>= ₹5,000 Cr)", "Market Cap >= ₹5,000 Cr (Mid Cap)");
     }
 
     // P/E Ratio
-    const peMatch = raw.match(/(?:p\/e|pe|valuation)\s*(>|>=|<|<=|=)?\s*(\d+(?:\.\d+)?)/i);
-    if (peMatch) {
-      const op = peMatch[1] || "<";
-      const val = parseFloat(peMatch[2]);
-      filters.push({ field: "pe", operator: op, value: val, label: `P/E ${op} ${val}` });
-      requestedColumns.push("pe");
-      parts.push(`P/E Ratio ${op} ${val}`);
+    const pe = matchMetric("(?:\\bp\\/e\\b|\\bpe\\b|valuation)", "<");
+    if (pe) {
+      addMetricFilter("pe", pe.op, pe.val, `P/E ${pe.op} ${pe.val}`, `P/E Ratio ${pe.op} ${pe.val}`);
     } else if (raw.includes("low pe") || raw.includes("low p/e")) {
-      filters.push({ field: "pe", operator: "<=", value: 25, label: "Low P/E (<= 25)" });
-      requestedColumns.push("pe");
-      parts.push("P/E Ratio <= 25");
+      addMetricFilter("pe", "<=", 25, "Low P/E (<= 25)", "P/E Ratio <= 25");
+    }
+
+    // P/B Ratio
+    const pb = matchMetric("(?:\\bp\\/b\\b|\\bpb\\b|price\\s*to\\s*book)", "<");
+    if (pb) {
+      addMetricFilter("pb", pb.op, pb.val, `P/B ${pb.op} ${pb.val}`, `Price-to-Book (P/B) ${pb.op} ${pb.val}`);
+    } else if (raw.includes("low pb") || raw.includes("low p/b")) {
+      addMetricFilter("pb", "<=", 3, "Low P/B (<= 3)", "Price-to-Book (P/B) <= 3");
+    }
+
+    // OPM & NPM
+    const opm = matchMetric("(?:\\bopm\\b|operating\\s*(?:profit\\s*)?margin)", ">=");
+    if (opm) {
+      addMetricFilter("opmPct", opm.op, opm.val, `OPM ${opm.op} ${opm.val}%`, `Operating Margin (OPM) ${opm.op} ${opm.val}%`);
+    }
+    const npm = matchMetric("(?:\\bnpm\\b|net\\s*(?:profit\\s*)?margin)", ">=");
+    if (npm) {
+      addMetricFilter("npmPct", npm.op, npm.val, `NPM ${npm.op} ${npm.val}%`, `Net Profit Margin (NPM) ${npm.op} ${npm.val}%`);
+    }
+
+    // Sales & Profit Growth
+    const salesGrowth = matchMetric("(?:sales|revenue)\\s*growth", ">=");
+    if (salesGrowth) {
+      addMetricFilter("salesGrowthPct", salesGrowth.op, salesGrowth.val, `Sales Growth ${salesGrowth.op} ${salesGrowth.val}%`, `Sales Growth ${salesGrowth.op} ${salesGrowth.val}%`);
+    }
+    const profitGrowth = matchMetric("(?:profit|pat|earnings)\\s*growth", ">=");
+    if (profitGrowth) {
+      addMetricFilter("profitGrowthPct", profitGrowth.op, profitGrowth.val, `Profit Growth ${profitGrowth.op} ${profitGrowth.val}%`, `Profit Growth ${profitGrowth.op} ${profitGrowth.val}%`);
+    }
+
+    // Operating Cash Flow (OCF)
+    const ocf = matchMetric("(?:\\bocf\\b|operating\\s*cash\\s*flow)", ">");
+    if (ocf) {
+      addMetricFilter("ocfCr", ocf.op, ocf.val, `OCF ${ocf.op} ₹${ocf.val} Cr`, `Operating Cash Flow ${ocf.op} ₹${ocf.val} Cr`);
+    } else if (raw.includes("positive ocf") || raw.includes("positive cash flow")) {
+      addMetricFilter("ocfCr", ">", 0, "Positive OCF (> ₹0 Cr)", "Positive Operating Cash Flow (> ₹0 Cr)");
+    }
+
+    // FII & DII Holding
+    const fii = matchMetric("\\bfii(?:\\s*holding)?", ">=");
+    if (fii) {
+      addMetricFilter("fiiPct", fii.op, fii.val, `FII ${fii.op} ${fii.val}%`, `FII Holding ${fii.op} ${fii.val}%`);
+    }
+    const dii = matchMetric("\\bdii(?:\\s*holding)?", ">=");
+    if (dii) {
+      addMetricFilter("diiPct", dii.op, dii.val, `DII ${dii.op} ${dii.val}%`, `DII Holding ${dii.op} ${dii.val}%`);
     }
 
     // Debt to Equity
-    const debtMatch = raw.match(/(?:debt(?:\s*to\s*equity)?|leverage)\s*(>|>=|<|<=|=)?\s*(\d+(?:\.\d+)?)/i);
-    if (debtMatch) {
-      const op = debtMatch[1] || "<=";
-      const val = parseFloat(debtMatch[2]);
-      filters.push({ field: "debtToEquity", operator: op, value: val, label: `Debt/Eq ${op} ${val}` });
-      requestedColumns.push("debtToEquity");
-      parts.push(`Debt-to-Equity ${op} ${val}`);
+    const debt = matchMetric("(?:debt(?:\\s*to\\s*equity)?|leverage)", "<=");
+    if (debt) {
+      addMetricFilter("debtToEquity", debt.op, debt.val, `Debt/Eq ${debt.op} ${debt.val}`, `Debt-to-Equity ${debt.op} ${debt.val}`);
     } else if (raw.includes("debt free") || raw.includes("zero debt") || raw.includes("low debt")) {
-      filters.push({ field: "debtToEquity", operator: "<=", value: 0.1, label: "Virtually Debt-Free (<= 0.1)" });
-      requestedColumns.push("debtToEquity");
-      parts.push("Debt-to-Equity <= 0.1 (Virtually Debt-Free)");
+      addMetricFilter("debtToEquity", "<=", 0.1, "Virtually Debt-Free (<= 0.1)", "Debt-to-Equity <= 0.1 (Virtually Debt-Free)");
     }
 
     // Golden Crossover
@@ -924,42 +971,47 @@ const StocksGeminiAI = (function () {
     }
 
     // Volume & Volume Surge
-    const volMatch = raw.match(/volume\s*(>|>=|<|<=|=)?\s*(\d+(?:\.\d+)?)\s*(?:cr|lakh|lakhs|m|k)?/i);
+    const volMatch = raw.match(/volume\s*(>|>=|<|<=|=|above|over|below|under)?\s*(\d+(?:\.\d+)?)\s*(?:cr|lakh|lakhs|m|k)?/i);
     if (volMatch) {
-      const op = volMatch[1] || ">=";
+      const op = parseOp(volMatch[1], ">=");
       let val = parseFloat(volMatch[2]);
       if (raw.includes("lakh")) val = val * 100000;
       else if (raw.includes("cr")) val = val * 10000000;
-      filters.push({ field: "volume", operator: op, value: val, label: `Volume ${op} ${val}` });
-      requestedColumns.push("volume");
-      parts.push(`Trading Volume ${op} ${val}`);
+      addMetricFilter("volume", op, val, `Volume ${op} ${val}`, `Trading Volume ${op} ${val}`);
     } else if (raw.includes("high volume") || raw.includes("volume surge") || raw.includes("volume breakout")) {
       filters.push({ field: "volumeSurge", operator: ">=", value: 1.2, label: "Volume Surge >= 1.2x" });
       requestedColumns.push("volumeSurge", "volume");
       parts.push("Volume Surge >= 1.2x vs 10D Average");
     }
 
-    // RSI
-    const rsiMatch = raw.match(/rsi\s*(>|>=|<|<=|=)?\s*(\d+(?:\.\d+)?)/i);
-    if (rsiMatch) {
-      const op = rsiMatch[1] || ">";
-      const val = parseFloat(rsiMatch[2]);
-      filters.push({ field: "rsi14", operator: op, value: val, label: `RSI ${op} ${val}` });
-      requestedColumns.push("rsi14");
-      parts.push(`14-Day RSI ${op} ${val}`);
+    // RSI, MACD Histogram, ADX, Delivery %
+    const rsi = matchMetric("\\brsi(?:14)?", ">");
+    if (rsi) {
+      addMetricFilter("rsi14", rsi.op, rsi.val, `RSI ${rsi.op} ${rsi.val}`, `14-Day RSI ${rsi.op} ${rsi.val}`);
     }
 
-    // Dividend Yield
-    const divMatch = raw.match(/dividend(?:\s*yield)?\s*(>|>=|<|<=|=)?\s*(\d+(?:\.\d+)?)/i);
-    if (divMatch) {
-      const op = divMatch[1] || ">=";
-      const val = parseFloat(divMatch[2]);
-      filters.push({ field: "divYieldPct", operator: op, value: val, label: `Dividend Yield ${op} ${val}%` });
-      requestedColumns.push("divYieldPct");
-      parts.push(`Dividend Yield ${op} ${val}%`);
+    const macd = matchMetric("\\bmacd(?:\\s*hist(?:ogram)?)?", ">");
+    if (macd) {
+      addMetricFilter("macdHist", macd.op, macd.val, `MACD Hist ${macd.op} ${macd.val}`, `MACD Histogram ${macd.op} ${macd.val}`);
+    } else if (raw.includes("bullish macd") || raw.includes("positive macd")) {
+      addMetricFilter("macdHist", ">", 0, "Bullish MACD (> 0)", "MACD Histogram > 0 (Bullish)");
     }
 
-    // Sector Filter
+    const adx = matchMetric("\\badx(?:14)?", ">=");
+    if (adx) {
+      addMetricFilter("adx14", adx.op, adx.val, `ADX ${adx.op} ${adx.val}`, `14-Day ADX ${adx.op} ${adx.val}`);
+    } else if (raw.includes("strong trend")) {
+      addMetricFilter("adx14", ">=", 25, "Strong Trend (ADX >= 25)", "14-Day ADX >= 25 (Strong Trend)");
+    }
+
+    const delivery = matchMetric("delivery(?:\\s*(?:%|pct|percent|percentage))?", ">=");
+    if (delivery) {
+      addMetricFilter("deliveryPct", delivery.op, delivery.val, `Delivery ${delivery.op} ${delivery.val}%`, `Delivery % ${delivery.op} ${delivery.val}%`);
+    } else if (raw.includes("high delivery")) {
+      addMetricFilter("deliveryPct", ">=", 50, "High Delivery (>= 50%)", "Delivery % >= 50%");
+    }
+
+    // Sector Filter (word-boundary matched so "profit" doesn't match "it")
     const sectors = [
       { key: "it", name: "Information Technology" },
       { key: "tech", name: "Information Technology" },
@@ -977,7 +1029,7 @@ const StocksGeminiAI = (function () {
     ];
 
     for (const s of sectors) {
-      if (raw.includes(s.key)) {
+      if (new RegExp(`\\b${s.key}\\b`, "i").test(raw)) {
         filters.push({ field: "sector", operator: "==", value: s.name, label: `Sector: ${s.name}` });
         requestedColumns.push("sector");
         parts.push(`Sector is ${s.name}`);
