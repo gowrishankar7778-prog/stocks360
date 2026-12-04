@@ -578,6 +578,8 @@ function buildCompactIndex(stocks, lastUpdatedLabel) {
       'sharesCr', 'marketCapCr', 'pe', 'ttmEps', 'ttmSalesCr',
       'ttmPatCr', 'bookValue', 'roePct', 'rocePct', 'debtToEquity', 'promoterPct',
       'deliveryVolume', 'deliveryPct',
+      'sma20', 'ema20', 'ema50', 'ema200',
+      'macdHist', 'adx14', 'bbPct', 'atrPct', 'stochK', 'roc14', 'maBullCount',
       'qvtOverall', 'qvtQuality', 'qvtValue', 'qvtTrend'
     ];
     optionalNums.forEach((k) => {
@@ -585,6 +587,9 @@ function buildCompactIndex(stocks, lastUpdatedLabel) {
         out[k] = s[k];
       }
     });
+    if (typeof s.techRating === 'string' && s.techRating) {
+      out.techRating = s.techRating;
+    }
     return out;
   });
 }
