@@ -272,14 +272,16 @@ const StocksScreener = (function () {
 
     if (proceedBtn) {
       proceedBtn.addEventListener("click", () => {
-        // Require user authentication before naming/saving screener
-        if (typeof StocksAuth !== "undefined") {
-          StocksAuth.requireAuth(() => {
-            showSaveConfigurationForm();
-          });
-        } else {
-          showSaveConfigurationForm();
-        }
+        if (!currentParsedCriteria) return;
+        const quickScreen = {
+          id: "ai_quick_" + Date.now().toString(36),
+          name: currentParsedCriteria.suggestedName || "AI Screener Results",
+          description: currentParsedCriteria.suggestedDescription || currentParsedCriteria.interpretation || "",
+          requestedColumns: currentParsedCriteria.requestedColumns || [],
+          filters: currentParsedCriteria.filters || []
+        };
+        renderScreenerResults(quickScreen);
+        showSaveConfigurationForm();
       });
     }
 
@@ -351,33 +353,42 @@ const StocksScreener = (function () {
   async function handleRunAndSaveAiScreen() {
     if (!currentParsedCriteria) return;
 
-    const nameInput = document.getElementById("ai-screen-name");
-    const descInput = document.getElementById("ai-screen-desc");
-    const publicCheckbox = document.getElementById("ai-screen-public");
+    const doRunAndSave = async () => {
+      const nameInput = document.getElementById("ai-screen-name");
+      const descInput = document.getElementById("ai-screen-desc");
+      const publicCheckbox = document.getElementById("ai-screen-public");
 
-    const screenName = (nameInput ? nameInput.value.trim() : "") || "Stocks 360 Strategy";
-    const screenDesc = descInput ? descInput.value.trim() : "";
-    const isPublic = publicCheckbox ? publicCheckbox.checked : false;
+      const screenName = (nameInput ? nameInput.value.trim() : "") || "Stocks 360 Strategy";
+      const screenDesc = descInput ? descInput.value.trim() : "";
+      const isPublic = publicCheckbox ? publicCheckbox.checked : false;
 
-    const user = typeof StocksAuth !== "undefined" ? StocksAuth.getCurrentUser() : null;
+      const user = typeof StocksAuth !== "undefined" ? StocksAuth.getCurrentUser() : null;
 
-    const screenObj = {
-      id: "screen_" + Date.now().toString(36) + "_" + Math.random().toString(36).substr(2, 4),
-      userId: user ? user.uid : "guest",
-      author: user ? (user.displayName || user.email.split("@")[0]) : "Learner",
-      name: screenName,
-      description: screenDesc,
-      isPublic: isPublic,
-      requestedColumns: currentParsedCriteria.requestedColumns || [],
-      filters: currentParsedCriteria.filters || [],
-      createdAt: Date.now()
+      const screenObj = {
+        id: "screen_" + Date.now().toString(36) + "_" + Math.random().toString(36).substr(2, 4),
+        userId: user ? user.uid : "guest",
+        author: user ? (user.displayName || user.email.split("@")[0]) : "Learner",
+        name: screenName,
+        description: screenDesc,
+        isPublic: isPublic,
+        requestedColumns: currentParsedCriteria.requestedColumns || [],
+        filters: currentParsedCriteria.filters || [],
+        createdAt: Date.now()
+      };
+
+      await persistScreener(screenObj);
+      renderScreenerResults(screenObj);
     };
 
-    // Save to Firestore & local state
-    await persistScreener(screenObj);
+    const user = typeof StocksAuth !== "undefined" ? StocksAuth.getCurrentUser() : null;
+    if (!user && typeof StocksAuth !== "undefined") {
+      StocksAuth.requireAuth(() => {
+        doRunAndSave();
+      });
+      return;
+    }
 
-    // Execute and render the results table
-    renderScreenerResults(screenObj);
+    await doRunAndSave();
   }
 
   // ---------- PERSISTENCE (FIRESTORE & LOCAL) ----------
