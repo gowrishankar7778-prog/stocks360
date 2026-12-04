@@ -315,7 +315,7 @@ const StocksScreener = (function () {
       console.warn("AI interpretation failed, using fallback:", e);
     } finally {
       sendBtn.disabled = false;
-      sendBtn.innerHTML = `<span>Generate Screener</span> &rarr;`;
+      sendBtn.innerHTML = `<span>Generate Screener</span>`;
     }
 
     if (!currentParsedCriteria) {
@@ -732,7 +732,7 @@ const StocksScreener = (function () {
             if (col.key === "symbol") {
               cells += `
                 <td style="font-weight:700; color:#1e293b;">
-                  <div><a href="index.html?symbol=${encodeURIComponent(st.symbol)}" style="color:#2563eb; text-decoration:none; font-weight:700;" title="View detailed analysis for ${escapeHtml(st.name)}">${escapeHtml(st.name)} (${escapeHtml(st.symbol)}) &rarr;</a></div>
+                  <div><a href="index.html?symbol=${encodeURIComponent(st.symbol)}" style="color:#2563eb; text-decoration:none; font-weight:700;" title="View detailed analysis for ${escapeHtml(st.name)}">${escapeHtml(st.name)} (${escapeHtml(st.symbol)})</a></div>
                 </td>
               `;
             } else if (col.key === "cmp") {
@@ -1578,7 +1578,7 @@ const StocksScreener = (function () {
           ${escapeHtml(screen.description || "Custom fundamental and technical screening strategy.")}
         </p>
         <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.82rem; color:#2563eb; font-weight:600; padding-top:8px; border-top:1px solid #f1f5f9;">
-          <span>Run Screen &rarr;</span>
+          <span>Run Screen</span>
           <span style="color:#64748b; font-weight:400;">by ${escapeHtml(screen.author || "Learner")}</span>
         </div>
       </div>
