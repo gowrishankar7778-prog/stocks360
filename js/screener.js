@@ -704,12 +704,140 @@ const StocksScreener = (function () {
     }
   }
 
-  // ---------- MANUAL SCREENER (SCREENER.IN STYLE) ----------
+  // ---------- MANUAL SCREENER (TWO-WAY QUERY EDITOR + GROUPED RULE BUILDER) ----------
+  const METRIC_QUERY_ALIASES = {
+    price: "cmp", mcap: "marketCapCr", marketcap: "marketCapCr",
+    pe: "pe", pb: "pb", roe: "roePct", roce: "rocePct",
+    opm: "opmPct", npm: "npmPct", salesgrowth: "salesGrowthPct", profitgrowth: "profitGrowthPct",
+    ocf: "ocfCr", fii: "fiiPct", dii: "diiPct", promoter: "promoterPct",
+    debt: "debtToEquity", debtequity: "debtToEquity", de: "debtToEquity",
+    rsi: "rsi14", adx: "adx14", macd: "macdHist", atr: "atrPct",
+    stoch: "stochK", roc: "roc14", bb: "bbPct",
+    dma50: "dma50", dma200: "dma200", sma20: "sma20",
+    ema20: "ema20", ema50: "ema50", ema200: "ema200",
+    delivery: "deliveryPct", volumesurge: "volumeSurge", qvt: "qvtOverall"
+  };
+
+  function resolveMetricKey(rawToken) {
+    const clean = String(rawToken || "").trim();
+    if (!clean) return null;
+    if (SCREENER_METRIC_DEFINITIONS[clean]) return clean;
+    const lower = clean.toLowerCase();
+    for (const k of Object.keys(SCREENER_METRIC_DEFINITIONS)) {
+      if (k.toLowerCase() === lower) return k;
+      const lbl = (SCREENER_METRIC_DEFINITIONS[k].label || "").toLowerCase();
+      if (lbl === lower) return k;
+    }
+    const compact = lower.replace(/[^a-z0-9]/g, "");
+    if (METRIC_QUERY_ALIASES[compact]) return METRIC_QUERY_ALIASES[compact];
+    return null;
+  }
+
+  function syncQueryTextFromRules() {
+    const queryEl = document.getElementById("manual-query-input");
+    const statusEl = document.getElementById("manual-query-status");
+    if (!queryEl) return;
+    queryEl.value = manualRules
+      .map((r) => `${r.field} ${r.operator === "==" ? "=" : r.operator} ${r.value}`)
+      .join(" AND ");
+    if (statusEl) {
+      statusEl.style.color = "#475569";
+      statusEl.textContent = manualRules.length > 0 ? `${manualRules.length} condition(s) ready.` : "";
+    }
+  }
+
+  function parseQueryTextToRules(rawText) {
+    const text = String(rawText || "").trim();
+    if (!text) return { ok: true, rules: [] };
+    const clauses = text.split(/\s+AND\s+|\s*&&\s*|\n+/i).map((c) => c.trim()).filter(Boolean);
+    const parsed = [];
+    for (let i = 0; i < clauses.length; i++) {
+      const m = clauses[i].match(/^(.+?)\s*(>=|<=|==|=|>|<)\s*(.+)$/);
+      if (!m) {
+        return { ok: false, error: `Could not parse condition "${clauses[i]}". Use format like: pe < 20 AND roePct > 15` };
+      }
+      const fieldKey = resolveMetricKey(m[1]);
+      if (!fieldKey) {
+        return { ok: false, error: `Unknown metric "${m[1].trim()}". Check Available Metrics Reference below.` };
+      }
+      const op = m[2] === "=" ? "==" : m[2];
+      const rawVal = m[3].trim().replace(/%$/, "");
+      let val = rawVal;
+      if (rawVal.toLowerCase() === "true") val = true;
+      else if (rawVal.toLowerCase() === "false") val = false;
+      else if (!isNaN(Number(rawVal)) && rawVal !== "") val = parseFloat(rawVal);
+      parsed.push({ field: fieldKey, operator: op, value: val });
+    }
+    return { ok: true, rules: parsed };
+  }
+
+  function renderMetricsReference() {
+    const refEl = document.getElementById("manual-metrics-ref");
+    const queryEl = document.getElementById("manual-query-input");
+    if (!refEl) return;
+    const groups = { valuation: [], fundamental: [], technical: [], price: [], volume: [] };
+    Object.keys(SCREENER_METRIC_DEFINITIONS).forEach((k) => {
+      const cat = SCREENER_METRIC_DEFINITIONS[k].category || "fundamental";
+      if (!groups[cat]) groups[cat] = [];
+      groups[cat].push(k);
+    });
+    const labels = {
+      valuation: "Valuation",
+      fundamental: "Fundamentals",
+      technical: "Technicals",
+      price: "Price",
+      volume: "Volume & Delivery"
+    };
+    refEl.innerHTML = Object.keys(groups)
+      .filter((g) => groups[g].length > 0)
+      .map((g) => `
+        <div>
+          <div style="font-size:0.76rem; font-weight:800; color:#475569; text-transform:uppercase; margin-bottom:4px;">${labels[g] || g}</div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            ${groups[g].map((k) => `<button type="button" class="manual-metric-chip" data-key="${k}" title="${SCREENER_METRIC_DEFINITIONS[k].label}" style="padding:3px 8px; font-size:0.78rem; font-weight:600; background:#ffffff; color:#1e293b; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer;">${k} (${SCREENER_METRIC_DEFINITIONS[k].label})</button>`).join("")}
+          </div>
+        </div>
+      `).join("");
+
+    refEl.querySelectorAll(".manual-metric-chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!queryEl) return;
+        const k = btn.getAttribute("data-key");
+        const cur = queryEl.value.trim();
+        queryEl.value = cur ? `${cur} AND ${k} > ` : `${k} > `;
+        queryEl.focus();
+      });
+    });
+  }
+
   function setupManualScreener() {
     const addRuleBtn = document.getElementById("manual-add-rule-btn");
     const runBtn = document.getElementById("manual-run-btn");
     const saveBtn = document.getElementById("manual-save-btn");
     const clearBtn = document.getElementById("manual-clear-btn");
+    const queryEl = document.getElementById("manual-query-input");
+    const statusEl = document.getElementById("manual-query-status");
+
+    renderMetricsReference();
+
+    if (queryEl) {
+      queryEl.addEventListener("change", () => {
+        const res = parseQueryTextToRules(queryEl.value);
+        if (!res.ok) {
+          if (statusEl) {
+            statusEl.style.color = "#b91c1c";
+            statusEl.textContent = res.error;
+          }
+          return;
+        }
+        manualRules = res.rules;
+        renderManualRuleRows(true);
+        if (statusEl) {
+          statusEl.style.color = "#15803d";
+          statusEl.textContent = `${manualRules.length} condition(s) synced.`;
+        }
+      });
+    }
 
     if (addRuleBtn) {
       addRuleBtn.addEventListener("click", () => addManualRuleRow());
@@ -724,9 +852,25 @@ const StocksScreener = (function () {
 
     if (runBtn) {
       runBtn.addEventListener("click", () => {
+        if (queryEl) {
+          const res = parseQueryTextToRules(queryEl.value);
+          if (!res.ok) {
+            if (statusEl) {
+              statusEl.style.color = "#b91c1c";
+              statusEl.textContent = res.error;
+            }
+            queryEl.focus();
+            return;
+          }
+          manualRules = res.rules;
+          renderManualRuleRows(true);
+        }
         const screenObj = extractManualScreenObj();
         if (screenObj.filters.length === 0) {
-          alert("Please add at least one rule to run the screener.");
+          if (statusEl) {
+            statusEl.style.color = "#b91c1c";
+            statusEl.textContent = "Please add at least one condition to run the screener.";
+          }
           return;
         }
         renderScreenerResults(screenObj);
@@ -737,6 +881,13 @@ const StocksScreener = (function () {
       saveBtn.addEventListener("click", () => {
         if (typeof StocksAuth !== "undefined") {
           StocksAuth.requireAuth(() => {
+            if (queryEl) {
+              const res = parseQueryTextToRules(queryEl.value);
+              if (res.ok) {
+                manualRules = res.rules;
+                renderManualRuleRows(true);
+              }
+            }
             const screenObj = extractManualScreenObj();
             const name = prompt("Enter a name for this screener:", "My Custom Strategy");
             if (!name) return;
@@ -762,25 +913,41 @@ const StocksScreener = (function () {
     renderManualRuleRows();
   }
 
-  function renderManualRuleRows() {
+  function buildGroupedMetricOptions() {
+    const groups = { valuation: [], fundamental: [], technical: [], price: [], volume: [] };
+    Object.keys(SCREENER_METRIC_DEFINITIONS).forEach((key) => {
+      const cat = SCREENER_METRIC_DEFINITIONS[key].category || "fundamental";
+      if (!groups[cat]) groups[cat] = [];
+      groups[cat].push(key);
+    });
+    const labels = {
+      valuation: "Valuation",
+      fundamental: "Fundamentals",
+      technical: "Technicals",
+      price: "Price",
+      volume: "Volume & Delivery"
+    };
+    return Object.keys(groups)
+      .filter((g) => groups[g].length > 0)
+      .map((g) => `<optgroup label="${labels[g] || g}">${groups[g].map((k) => `<option value="${k}">${SCREENER_METRIC_DEFINITIONS[k].label}</option>`).join("")}</optgroup>`)
+      .join("");
+  }
+
+  function renderManualRuleRows(skipQuerySync) {
     const container = document.getElementById("manual-rules-container");
     if (!container) return;
+    if (!skipQuerySync) syncQueryTextFromRules();
 
     if (manualRules.length === 0) {
       container.innerHTML = `
-        <div style="padding: 24px; text-align: center; color: #64748b; background: #f8fafc; border-radius: 8px; border: 1px dashed #cbd5e1;">
-          No filter rules added yet. Click <strong>"Add Condition / Indicator"</strong> below to begin.
+        <div style="padding: 18px; text-align: center; color: #64748b; background: #f8fafc; border-radius: 8px; border: 1px dashed #cbd5e1;">
+          No filter rules added yet. Type a query above or click <strong>Add Condition</strong> below.
         </div>
       `;
       return;
     }
 
-    const metricOptions = Object.keys(SCREENER_METRIC_DEFINITIONS)
-      .map(
-        (key) =>
-          `<option value="${key}">${SCREENER_METRIC_DEFINITIONS[key].label}</option>`
-      )
-      .join("");
+    const metricOptions = buildGroupedMetricOptions();
 
     container.innerHTML = manualRules
       .map((rule, idx) => {
@@ -810,7 +977,7 @@ const StocksScreener = (function () {
             </div>
 
             <button type="button" class="btn-remove-rule" data-index="${idx}" aria-label="Remove this condition" style="background:#fee2e2; color:#dc2626; border:1px solid #fecaca; padding:8px 12px; border-radius:6px; cursor:pointer; font-weight:700;">
-              &times;
+              Remove
             </button>
           </div>
         `;
@@ -825,11 +992,12 @@ const StocksScreener = (function () {
       if (opEl) opEl.value = rule.operator;
     });
 
-    // Wire change handlers
+    // Wire change handlers with two-way sync to query editor
     container.querySelectorAll(".rule-metric-select").forEach((sel) => {
       sel.addEventListener("change", function () {
         const idx = parseInt(this.closest(".manual-rule-row").getAttribute("data-index"), 10);
         manualRules[idx].field = this.value;
+        syncQueryTextFromRules();
       });
     });
 
@@ -837,6 +1005,7 @@ const StocksScreener = (function () {
       sel.addEventListener("change", function () {
         const idx = parseInt(this.closest(".manual-rule-row").getAttribute("data-index"), 10);
         manualRules[idx].operator = this.value;
+        syncQueryTextFromRules();
       });
     });
 
@@ -845,6 +1014,7 @@ const StocksScreener = (function () {
         const idx = parseInt(this.closest(".manual-rule-row").getAttribute("data-index"), 10);
         const val = this.value.trim();
         manualRules[idx].value = isNaN(val) ? val : parseFloat(val);
+        syncQueryTextFromRules();
       });
     });
 
