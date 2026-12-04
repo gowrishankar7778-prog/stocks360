@@ -4129,6 +4129,24 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     });
 
+    function fetchRangeBars(url, attempt) {
+      return fetch(url)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          const bars = data && Array.isArray(data.bars) ? data.bars : [];
+          if (bars.length === 0 && attempt < 1) {
+            return new Promise((r) => setTimeout(r, 300)).then(() => fetchRangeBars(url, attempt + 1));
+          }
+          return bars;
+        })
+        .catch(() => {
+          if (attempt < 1) {
+            return new Promise((r) => setTimeout(r, 300)).then(() => fetchRangeBars(url, attempt + 1));
+          }
+          return [];
+        });
+    }
+
     function loadForExchange(exch) {
       const targetExch = exch === "BSE" ? "BSE" : "NSE";
       const cacheKey = `${stock.symbol}:${targetExch}`;
@@ -4142,20 +4160,13 @@ document.addEventListener("DOMContentLoaded", function () {
       lowEl.textContent = "Loading...";
       const bseParam = stock.bseCode ? `&bseCode=${encodeURIComponent(stock.bseCode)}` : "";
       const url = `https://stocks360-quotes.stocks360-app.workers.dev/api/range-history?symbol=${encodeURIComponent(stock.symbol)}&exchange=${targetExch}${bseParam}`;
-      fetch(url)
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          const bars = data && Array.isArray(data.bars) ? data.bars : [];
-          if (bars.length > 0) {
-            window._stocks360RangeHistoryCache.set(cacheKey, bars);
-          }
-          if (!activeCompanyData || activeCompanyData.symbol !== stock.symbol) return;
-          computeAndRender(bars);
-        })
-        .catch(() => {
-          if (!activeCompanyData || activeCompanyData.symbol !== stock.symbol) return;
-          computeAndRender([]);
-        });
+      fetchRangeBars(url, 0).then((bars) => {
+        if (bars.length > 0) {
+          window._stocks360RangeHistoryCache.set(cacheKey, bars);
+        }
+        if (!activeCompanyData || activeCompanyData.symbol !== stock.symbol) return;
+        computeAndRender(bars);
+      });
     }
 
     window._stocks360RefreshRangeHighLow = loadForExchange;

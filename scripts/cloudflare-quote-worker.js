@@ -1242,6 +1242,24 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         });
       }
 
+      const rangeKvKey = `range:${rawSym}:${exchange}:${bseCode || '-'}`;
+      if (env && env.TTS_AUDIO_KV) {
+        try {
+          const kvCached = await env.TTS_AUDIO_KV.get(rangeKvKey, { type: 'text' });
+          if (kvCached) {
+            return new Response(kvCached, {
+              status: 200,
+              headers: {
+                ...headers,
+                'Content-Type': 'application/json',
+                'Cache-Control': 'public, max-age=21600',
+                'X-Range-Cache': 'KV-HIT'
+              }
+            });
+          }
+        } catch (_) {}
+      }
+
       const candidates = buildTickerCandidates(rawSym, exchange, bseCode);
       if (exchange === 'NSE') {
         if (bseCode && !candidates.includes(`${bseCode}.BO`)) candidates.push(`${bseCode}.BO`);
@@ -1305,17 +1323,23 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         });
       }
 
-      return new Response(JSON.stringify({
+      const payloadStr = JSON.stringify({
         symbol: rawSym,
         exchange,
         ticker: resolvedTicker,
         bars
-      }), {
+      });
+      if (env && env.TTS_AUDIO_KV && ctx && typeof ctx.waitUntil === 'function') {
+        ctx.waitUntil(env.TTS_AUDIO_KV.put(rangeKvKey, payloadStr, { expirationTtl: 86400 }));
+      }
+
+      return new Response(payloadStr, {
         status: 200,
         headers: {
           ...headers,
           'Content-Type': 'application/json',
-          'Cache-Control': 'public, max-age=21600'
+          'Cache-Control': 'public, max-age=21600',
+          'X-Range-Cache': 'MISS'
         }
       });
     }
