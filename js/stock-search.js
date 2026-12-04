@@ -4030,6 +4030,10 @@ document.addEventListener("DOMContentLoaded", function () {
       });
     }
 
+    function formatRangePrice(v) {
+      return Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
     function fmtDisplayDate(iso) {
       if (!iso) return "--";
       const d = new Date(iso + "T00:00:00Z");
@@ -4061,8 +4065,8 @@ document.addEventListener("DOMContentLoaded", function () {
       if (currentBars.length === 0) {
         // Fallback to 52-Week High/Low or Today's High/Low when upstream chart history is unavailable
         if ((mode === "1Y" || mode === "ALL") && typeof stock.high52 === "number" && stock.high52 > 0 && typeof stock.low52 === "number" && stock.low52 > 0) {
-          highEl.textContent = `₹ ${fmtPrice(stock.high52)}`;
-          lowEl.textContent = `₹ ${fmtPrice(stock.low52)}`;
+          highEl.textContent = `₹ ${formatRangePrice(stock.high52)}`;
+          lowEl.textContent = `₹ ${formatRangePrice(stock.low52)}`;
           if (highDateEl) highDateEl.textContent = "52-Week High";
           if (lowDateEl) lowDateEl.textContent = "52-Week Low";
           if (statusEl) statusEl.textContent = "Showing 52-Week High and Low from exchange snapshot.";
@@ -4128,8 +4132,8 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
       }
 
-      highEl.textContent = `₹ ${fmtPrice(maxHi)}`;
-      lowEl.textContent = `₹ ${fmtPrice(minLo)}`;
+      highEl.textContent = `₹ ${formatRangePrice(maxHi)}`;
+      lowEl.textContent = `₹ ${formatRangePrice(minLo)}`;
       if (highDateEl) highDateEl.textContent = fmtDisplayDate(maxHiDate);
       if (lowDateEl) lowDateEl.textContent = fmtDisplayDate(minLoDate);
       if (statusEl) {
