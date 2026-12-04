@@ -13,6 +13,7 @@ const StocksScreener = (function () {
   let currentParsedCriteria = null;
   let manualRules = [];
   let savedScreenersCache = [];
+  let currentSortState = null; // { key: string, dir: 'asc' | 'desc' }
 
   // Default featured community screens for instant discovery
   const FEATURED_SCREENS = [
@@ -549,12 +550,112 @@ const StocksScreener = (function () {
     });
   }
 
-  function renderScreenerResults(screenObj) {
+  function sortScreenerStocks(stocks, sortState) {
+    return stocks.slice().sort((a, b) => {
+      if (!sortState || !sortState.key) {
+        const mDiff = (Number(b.marketCapCr) || 0) - (Number(a.marketCapCr) || 0);
+        if (mDiff !== 0) return mDiff;
+        return ((Number(b.cmp) || 0) * (Number(b.volume) || 0)) - ((Number(a.cmp) || 0) * (Number(a.volume) || 0));
+      }
+
+      const { key, dir } = sortState;
+      const mult = dir === "asc" ? 1 : -1;
+
+      if (key === "symbol") {
+        const aName = String(a.name || a.symbol || "");
+        const bName = String(b.name || b.symbol || "");
+        return aName.localeCompare(bName) * mult;
+      }
+
+      const aVal = a[key];
+      const bVal = b[key];
+      const aMissing = aVal === undefined || aVal === null || aVal === "" || (typeof aVal === "number" && Number.isNaN(aVal));
+      const bMissing = bVal === undefined || bVal === null || bVal === "" || (typeof bVal === "number" && Number.isNaN(bVal));
+      if (aMissing && bMissing) return 0;
+      if (aMissing) return 1;
+      if (bMissing) return -1;
+
+      if (typeof aVal === "boolean" || typeof bVal === "boolean") {
+        return ((aVal ? 1 : 0) - (bVal ? 1 : 0)) * mult;
+      }
+      if (typeof aVal === "number" && typeof bVal === "number") {
+        return (aVal - bVal) * mult;
+      }
+      return String(aVal).localeCompare(String(bVal)) * mult;
+    });
+  }
+
+  function escapeCsvCell(val) {
+    const str = val === undefined || val === null ? "" : String(val);
+    if (/[",\r\n]/.test(str)) {
+      return '"' + str.replace(/"/g, '""') + '"';
+    }
+    return str;
+  }
+
+  function exportScreenerCsv(screenObj, activeCols, stocks) {
+    if (!stocks || stocks.length === 0) {
+      alert("No matching stocks to export.");
+      return;
+    }
+
+    const headers = [];
+    activeCols.forEach((col) => {
+      if (col.key === "symbol") {
+        headers.push("Symbol", "Company Name");
+      } else {
+        headers.push(col.label);
+      }
+    });
+
+    const rows = [headers.map(escapeCsvCell).join(",")];
+    stocks.forEach((st) => {
+      const line = [];
+      activeCols.forEach((col) => {
+        if (col.key === "symbol") {
+          line.push(escapeCsvCell(st.symbol || ""), escapeCsvCell(st.name || ""));
+        } else if (col.key === "goldenCross") {
+          line.push(escapeCsvCell(st.goldenCross ? "Active Bullish" : "Inactive"));
+        } else {
+          const val = st[col.key];
+          line.push(escapeCsvCell(val === undefined || val === null ? "" : val));
+        }
+      });
+      rows.push(line.join(","));
+    });
+
+    const csvContent = "\uFEFF" + rows.join("\r\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const slug = String((screenObj && screenObj.name) || "screener-results")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 48) || "screener-results";
+    const dateTag = new Date().toISOString().slice(0, 10);
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `stocks360-${slug}-${dateTag}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function renderScreenerResults(screenObj, options) {
+    const opts = options || {};
+    if (!opts.preserveSort) {
+      currentSortState = null;
+    }
+
     const resultsContainer = document.getElementById("screener-results-section");
     if (!resultsContainer) return;
 
     resultsContainer.hidden = false;
-    resultsContainer.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (!opts.skipScroll) {
+      resultsContainer.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
 
     const dataset = (typeof window !== "undefined" && Array.isArray(window.STOCKS_SCREENER_DATASET) && window.STOCKS_SCREENER_DATASET.length > 0)
       ? window.STOCKS_SCREENER_DATASET
@@ -564,14 +665,10 @@ const StocksScreener = (function () {
       const reParsed = parseQueryTextToRules(screenObj.queryText);
       if (reParsed && reParsed.ok && reParsed.ast) activeAst = reParsed.ast;
     }
-    const matchedStocks = (activeAst
+    const filteredStocks = activeAst
       ? dataset.filter((stock) => evalAstNode(activeAst, stock))
-      : executeFilters(dataset, screenObj.filters)
-    ).slice().sort((a, b) => {
-      const mDiff = (Number(b.marketCapCr) || 0) - (Number(a.marketCapCr) || 0);
-      if (mDiff !== 0) return mDiff;
-      return ((Number(b.cmp) || 0) * (Number(b.volume) || 0)) - ((Number(a.cmp) || 0) * (Number(a.volume) || 0));
-    });
+      : executeFilters(dataset, screenObj.filters);
+    const matchedStocks = sortScreenerStocks(filteredStocks, currentSortState);
 
     // Dynamic Columns:
     // User Requirement: "fetch only the filters the user asked and along with that it has to fetch the current market price which was last updated"
@@ -694,7 +791,10 @@ const StocksScreener = (function () {
             ${screenObj.description ? `<p style="color:#475569; font-size:0.95rem; margin-top:4px;">${escapeHtml(screenObj.description)}</p>` : ""}
           </div>
           
-          <div style="display:flex; gap:8px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-secondary" id="btn-export-csv" aria-label="Export matching screener results to CSV" ${matchedStocks.length === 0 ? "disabled" : ""}>
+              Export CSV
+            </button>
             <button type="button" class="btn-secondary" id="btn-audio-read-results" aria-label="Listen to screener results summary">
               Read Results Aloud
             </button>
@@ -710,7 +810,7 @@ const StocksScreener = (function () {
         </div>
 
         <div style="margin-top: 10px; font-size: 0.95rem; font-weight: 600; color: #1e293b;">
-          Found <span style="color:#2563eb;">${matchedStocks.length}</span> companies matching your criteria out of ${dataset.length} stocks.
+          Found <span style="color:#2563eb;">${matchedStocks.length}</span> companies matching your criteria out of ${dataset.length} stocks.${matchedStocks.length > displayLimit ? ` <span style="font-weight:400; color:#64748b; font-size:0.85rem;">(Showing top ${displayLimit}; Export CSV includes all ${matchedStocks.length}.)</span>` : ""}
         </div>
       </div>
 
@@ -721,12 +821,21 @@ const StocksScreener = (function () {
           <thead>
             <tr style="background:#f8fafc; border-bottom:2px solid #cbd5e1; text-align:left;">
               ${activeCols
-                .map(
-                  (c) =>
-                    `<th scope="col" style="padding:12px 14px; font-weight:700; color:#334155; white-space:nowrap;">${escapeHtml(
-                      c.label
-                    )}</th>`
-                )
+                .map((c) => {
+                  const isSorted = currentSortState && currentSortState.key === c.key;
+                  const ariaSort = isSorted
+                    ? (currentSortState.dir === "asc" ? "ascending" : "descending")
+                    : "none";
+                  const arrow = isSorted
+                    ? (currentSortState.dir === "asc" ? "▲" : "▼")
+                    : "⇅";
+                  return `<th scope="col" aria-sort="${ariaSort}" style="padding:12px 14px; font-weight:700; color:#334155; white-space:nowrap;">
+                    <button type="button" class="screener-sort-btn" data-sort-key="${escapeHtml(c.key)}" style="background:none; border:none; padding:0; font:inherit; color:inherit; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                      <span>${escapeHtml(c.label)}</span>
+                      <span aria-hidden="true" style="font-size:0.78rem; color:${isSorted ? "#2563eb" : "#94a3b8"};">${arrow}</span>
+                    </button>
+                  </th>`;
+                })
                 .join("")}
             </tr>
           </thead>
@@ -736,6 +845,29 @@ const StocksScreener = (function () {
         </table>
       </div>
     `;
+
+    // Clickable column sorting
+    resultsContainer.querySelectorAll(".screener-sort-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-sort-key");
+        if (!key) return;
+        if (currentSortState && currentSortState.key === key) {
+          currentSortState = { key, dir: currentSortState.dir === "desc" ? "asc" : "desc" };
+        } else {
+          const defaultAsc = key === "symbol" || key === "sector" || key === "fibZone" || key === "techRating";
+          currentSortState = { key, dir: defaultAsc ? "asc" : "desc" };
+        }
+        renderScreenerResults(screenObj, { preserveSort: true, skipScroll: true });
+      });
+    });
+
+    // Export CSV
+    const exportCsvBtn = document.getElementById("btn-export-csv");
+    if (exportCsvBtn) {
+      exportCsvBtn.addEventListener("click", () => {
+        exportScreenerCsv(screenObj, activeCols, matchedStocks);
+      });
+    }
 
     // Audio read aloud for accessibility
     const audioBtn = document.getElementById("btn-audio-read-results");
