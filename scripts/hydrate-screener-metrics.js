@@ -124,7 +124,21 @@ function main() {
     hydrated++;
   }
 
-  const lastUpdatedLabel = (stocks[0] && stocks[0].lastUpdated) || "Latest EOD";
+  let lastUpdatedLabel = (stocks[0] && stocks[0].lastUpdated) || "Latest EOD";
+  try {
+    const head = fs.readFileSync(store.INDEX_FILE_PATH, "utf8").slice(0, 600);
+    const syncMatch = head.match(/bhav=(\d{4}-\d{2}-\d{2})/);
+    if (syncMatch) {
+      const dt = new Date(syncMatch[1] + "T00:00:00Z");
+      if (!isNaN(dt.getTime())) {
+        const formatted = dt.toLocaleDateString("en-IN", { timeZone: "UTC", day: "2-digit", month: "short", year: "numeric" });
+        lastUpdatedLabel = `EOD (${formatted})`;
+        for (const s of stocks) {
+          s.lastUpdated = lastUpdatedLabel;
+        }
+      }
+    }
+  } catch (_) {}
   const nextDefs = `const SCREENER_METRIC_DEFINITIONS = ${JSON.stringify(store.SCREENER_METRIC_DEFINITIONS, null, 2)};`;
   store.writeScreenerIndex(stocks, nextDefs, lastUpdatedLabel);
   console.log(`Hydrated ${hydrated} stocks. TCS sample:`, {
