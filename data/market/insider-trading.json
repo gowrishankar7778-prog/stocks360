@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-04T12:35:20.659Z",
+  "updatedAt": "2026-12-04T12:49:53.620Z",
   "source": "Official NSE SEBI PIT V2.0 Insider Trading Disclosures (XBRL)",
   "latestTradeDate": "04-DEC-2026",
   "availableDates": [
@@ -934,7 +934,7 @@
     "22-FEB-2016",
     "22-DEC-2015"
   ],
-  "totalDeals": 3733,
+  "totalDeals": 3734,
   "deals": [
     {
       "date": "04-DEC-2026",
@@ -1467,6 +1467,20 @@
       "price": 96.55,
       "valueCr": 0.11,
       "postPct": 14.01
+    },
+    {
+      "date": "04-DEC-2026",
+      "symbol": "EMMVEE",
+      "companyName": "Emmvee Photovoltaic Power Limited",
+      "clientName": "PAWAN KUMAR JAIN",
+      "category": "Designated Person",
+      "mode": "Market Purchase",
+      "dealType": "Designated Person • Market Purchase",
+      "side": "BUY",
+      "quantity": 4500,
+      "price": 249.32,
+      "valueCr": 0.11,
+      "postPct": 0
     },
     {
       "date": "04-DEC-2026",

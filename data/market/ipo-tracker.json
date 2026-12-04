@@ -1,341 +1,7 @@
 {
-  "updatedAt": "2026-12-04T12:36:12.780Z",
+  "updatedAt": "2026-12-04T12:50:44.676Z",
   "source": "Official NSE Mainboard & SME IPO Disclosures",
   "openIpos": [
-    {
-      "symbol": "MATANGI",
-      "companyName": "Matangi Rubber Limited",
-      "series": "EQ",
-      "issueStartDate": "01-Dec-2026",
-      "issueEndDate": "03-Dec-2026",
-      "issuePrice": "Rs.163 to Rs.172",
-      "issueSizeText": "50.94 L Shares",
-      "status": "Active",
-      "issueShares": 5093891,
-      "upperPrice": 172,
-      "issueSizeCr": 87.61,
-      "sharesOffered": 5093891,
-      "sharesBid": 91512081,
-      "totalSubscriptionTimes": 17.97,
-      "lotSize": 87,
-      "minInvestment": 14964,
-      "research": {
-        "issueType": "Book Building",
-        "issueStructure": "Initial Public Offering comprising of Fresh Issue up to 57,61,831 Equity shares and Offer for Sale upto 15,15,150 Equity Shares (Including Anchor Allocation portion of 21,83,090 Equity Shares)",
-        "faceValue": "Rs. 10 per Equity Share",
-        "tickSize": "Re. 1",
-        "bidLotText": "87 Equity Shares and in multiples thereof",
-        "lotSize": 87,
-        "minInvestment": 14964,
-        "discount": "",
-        "maxRetailAmount": "Rs. 2,00,000",
-        "maxEmployeeAmount": "",
-        "maxShareholderAmount": "",
-        "marketTimings": "10.00 a.m. to 5.00 p.m.",
-        "upiCutoff": "03-Dec-2026 (upto 5:00 PM) The new cut-off time for UPI mandate acceptance is 05:00 PM on last day of IPO bidding",
-        "leadManagers": "Sarthi Capital Advisors Private Limited",
-        "sponsorBank": "HDFC Bank Limited",
-        "registrarName": "Bigshare Services Private Limited",
-        "registrarAddress": "Office No. S6-2, 6th Floor, Pinnacle Business Park, Next to Ahura Center, Mahakali Caves Road, Andheri (East), Mumbai  400093",
-        "registrarContact": "Mr. Babu Raphael, +91 22 6263 8200, ipo@bigshareonline.com",
-        "documents": [
-          {
-            "label": "Red Herring Prospectus (RHP)",
-            "url": "https://nsearchives.nseindia.com/content/ipo/RHP_MATANGI.zip"
-          },
-          {
-            "label": "Ratios / Basis of Issue Price",
-            "url": "https://nsearchives.nseindia.com/content/ipo/RATIOS_MATANGI.zip"
-          },
-          {
-            "label": "Pre-Anchor Parameters",
-            "url": "https://nsearchives.nseindia.com/content/ipo/PREANCHOR_PARAMETERS_MATANGI.zip"
-          },
-          {
-            "label": "Post-Anchor Parameters",
-            "url": "https://nsearchives.nseindia.com/content/ipo/POSTANCHOR_PARAMETERS_MATANGI.zip"
-          },
-          {
-            "label": "Sample Application Forms",
-            "url": "https://nsearchives.nseindia.com/content/ipo/FORMS_MATANGI.zip"
-          }
-        ],
-        "subscription": [
-          {
-            "srNo": "1",
-            "category": "Qualified Institutional Buyers(QIBs)",
-            "offeredShares": 1455395,
-            "bidShares": 5105769,
-            "times": 3.51
-          },
-          {
-            "srNo": "1(a)",
-            "category": "Foreign Institutional Investors(FIIs)",
-            "offeredShares": null,
-            "bidShares": 0,
-            "times": null
-          },
-          {
-            "srNo": "1(b)",
-            "category": "Domestic Financial Institutions(Banks/ Financial Institutions(FIs)/ Insurance Companies)",
-            "offeredShares": null,
-            "bidShares": 0,
-            "times": null
-          },
-          {
-            "srNo": "1(c)",
-            "category": "Mutual funds",
-            "offeredShares": null,
-            "bidShares": 0,
-            "times": null
-          },
-          {
-            "srNo": "1(d)",
-            "category": "Others",
-            "offeredShares": null,
-            "bidShares": 5105769,
-            "times": null
-          },
-          {
-            "srNo": "2",
-            "category": "Non Institutional Investors",
-            "offeredShares": 1091550,
-            "bidShares": 6775560,
-            "times": 6.21
-          },
-          {
-            "srNo": "2.1",
-            "category": "Non Institutional Investors(Bid amount of more than Ten Lakh Rupees)",
-            "offeredShares": 727700,
-            "bidShares": 3423624,
-            "times": 4.7
-          },
-          {
-            "srNo": "2.1(a)",
-            "category": "Corporates",
-            "offeredShares": null,
-            "bidShares": 46632,
-            "times": null
-          },
-          {
-            "srNo": "2.1(b)",
-            "category": "Individuals(Other than RIIs)",
-            "offeredShares": null,
-            "bidShares": 3219609,
-            "times": null
-          },
-          {
-            "srNo": "2.1(c)",
-            "category": "Others",
-            "offeredShares": null,
-            "bidShares": 157383,
-            "times": null
-          },
-          {
-            "srNo": "2.2",
-            "category": "Non Institutional Investors(Bid amount of more than Two Lakh Rupees upto Ten Lakh Rupees)",
-            "offeredShares": 363850,
-            "bidShares": 3351936,
-            "times": 9.21
-          },
-          {
-            "srNo": "2.2(a)",
-            "category": "Corporates",
-            "offeredShares": null,
-            "bidShares": 7830,
-            "times": null
-          },
-          {
-            "srNo": "2.2(b)",
-            "category": "Individuals(Other than RIIs)",
-            "offeredShares": null,
-            "bidShares": 3308610,
-            "times": null
-          },
-          {
-            "srNo": "2.2(c)",
-            "category": "Others",
-            "offeredShares": null,
-            "bidShares": 35496,
-            "times": null
-          },
-          {
-            "srNo": "3",
-            "category": "Retail Individual Investors(RIIs)",
-            "offeredShares": 2546946,
-            "bidShares": 13312479,
-            "times": 5.23
-          },
-          {
-            "srNo": "3(a)",
-            "category": "Cut Off",
-            "offeredShares": null,
-            "bidShares": 11319396,
-            "times": null
-          },
-          {
-            "srNo": "3(b)",
-            "category": "Price bids",
-            "offeredShares": null,
-            "bidShares": 1993083,
-            "times": null
-          },
-          {
-            "srNo": "",
-            "category": "Total",
-            "offeredShares": 5093891,
-            "bidShares": 25193808,
-            "times": 4.95
-          }
-        ]
-      }
-    },
-    {
-      "symbol": "AJPACK",
-      "companyName": "A J Packaging Limited",
-      "series": "SME",
-      "issueStartDate": "01-Dec-2026",
-      "issueEndDate": "03-Dec-2026",
-      "issuePrice": "Rs.175 to Rs.180",
-      "issueSizeText": "21.60 L Shares",
-      "status": "Active",
-      "issueShares": 2160000,
-      "upperPrice": 180,
-      "issueSizeCr": 38.88,
-      "sharesOffered": 2160000,
-      "sharesBid": 16819200,
-      "totalSubscriptionTimes": 7.79,
-      "lotSize": null,
-      "minInvestment": null,
-      "research": {
-        "issueType": "",
-        "issueStructure": "",
-        "faceValue": "",
-        "tickSize": "",
-        "bidLotText": "",
-        "lotSize": null,
-        "minInvestment": null,
-        "discount": "",
-        "maxRetailAmount": "",
-        "maxEmployeeAmount": "",
-        "maxShareholderAmount": "",
-        "marketTimings": "",
-        "upiCutoff": "",
-        "leadManagers": "",
-        "sponsorBank": "",
-        "registrarName": "",
-        "registrarAddress": "",
-        "registrarContact": "",
-        "documents": [],
-        "subscription": [
-          {
-            "srNo": "1",
-            "category": "Qualified Institutional Buyers(QIBs)",
-            "offeredShares": 0,
-            "bidShares": 6598400,
-            "times": 0
-          },
-          {
-            "srNo": "1(a)",
-            "category": "Foreign Institutional Investors(FIIs)",
-            "offeredShares": null,
-            "bidShares": 0,
-            "times": null
-          },
-          {
-            "srNo": "1(b)",
-            "category": "Domestic Financial Institutions(Banks/ Financial Institutions(FIs)/ Insurance Companies)",
-            "offeredShares": null,
-            "bidShares": 0,
-            "times": null
-          },
-          {
-            "srNo": "1(c)",
-            "category": "Mutual funds",
-            "offeredShares": null,
-            "bidShares": 0,
-            "times": null
-          },
-          {
-            "srNo": "1(d)",
-            "category": "Others",
-            "offeredShares": null,
-            "bidShares": 6598400,
-            "times": null
-          },
-          {
-            "srNo": "2",
-            "category": "Non Institutional Investors",
-            "offeredShares": 0,
-            "bidShares": 862400,
-            "times": 0
-          },
-          {
-            "srNo": "2.1",
-            "category": "Non Institutional Investors(Bid amount of more than Ten Lakh Rupees)",
-            "offeredShares": 0,
-            "bidShares": 655200,
-            "times": 0
-          },
-          {
-            "srNo": "2.1(a)",
-            "category": "Corporates",
-            "offeredShares": null,
-            "bidShares": 16800,
-            "times": null
-          },
-          {
-            "srNo": "2.1(b)",
-            "category": "Individuals(Other than RIIs)",
-            "offeredShares": null,
-            "bidShares": 638400,
-            "times": null
-          },
-          {
-            "srNo": "2.1(c)",
-            "category": "Others",
-            "offeredShares": null,
-            "bidShares": 0,
-            "times": null
-          },
-          {
-            "srNo": "2.2",
-            "category": "Non Institutional Investors(Bid amount of more than Two Lakh Rupees upto Ten Lakh Rupees)",
-            "offeredShares": 0,
-            "bidShares": 207200,
-            "times": 0
-          },
-          {
-            "srNo": "2.2(a)",
-            "category": "Corporates",
-            "offeredShares": null,
-            "bidShares": 19200,
-            "times": null
-          },
-          {
-            "srNo": "2.2(b)",
-            "category": "Individuals(Other than RIIs)",
-            "offeredShares": null,
-            "bidShares": 188000,
-            "times": null
-          },
-          {
-            "srNo": "2.2(c)",
-            "category": "Others",
-            "offeredShares": null,
-            "bidShares": 0,
-            "times": null
-          },
-          {
-            "srNo": "",
-            "category": "Total",
-            "offeredShares": 0,
-            "bidShares": 7460800,
-            "times": 0
-          }
-        ]
-      }
-    },
     {
       "symbol": "MONOMARK",
       "companyName": "Monomark Engineering (India) Limited",
@@ -349,11 +15,180 @@
       "upperPrice": 65,
       "issueSizeCr": 122.91,
       "sharesOffered": 18909900,
-      "sharesBid": 86714100,
-      "totalSubscriptionTimes": 4.59,
-      "lotSize": null,
-      "minInvestment": null,
-      "research": null
+      "sharesBid": 1591724475,
+      "totalSubscriptionTimes": 84.17,
+      "lotSize": 225,
+      "minInvestment": 14625,
+      "research": {
+        "issueType": "Book Building",
+        "issueStructure": "Initial Public Offer comprising Fresh Issue of up to 2,70,00,000 equity shares (Including Anchor Allocation portion of 80,90,100 Equity Shares)",
+        "faceValue": "Rs. 10 per Equity Share",
+        "tickSize": "Re. 1",
+        "bidLotText": "225 Equity Shares and in multiples thereof",
+        "lotSize": 225,
+        "minInvestment": 14625,
+        "discount": "",
+        "maxRetailAmount": "Rs. 2,00,000",
+        "maxEmployeeAmount": "",
+        "maxShareholderAmount": "",
+        "marketTimings": "10.00 a.m. to 5.00 p.m.",
+        "upiCutoff": "04-Dec-2026 (upto 5:00 PM) The new cut-off time for UPI mandate acceptance is 05:00 PM on last day of IPO bidding",
+        "leadManagers": "Holani Consultants Private Limited",
+        "sponsorBank": "HDFC Bank Limited and ICICI Bank Limited",
+        "registrarName": "Bigshare Services Private Limited",
+        "registrarAddress": "Office No. S6-2, 6th Floor, Pinnacle Business Park, Next to Ahura Center, Mahakali Caves Road, Andheri (East), Mumbai - 400093",
+        "registrarContact": "Mr. Sagar Pathare, +91 22-6263 8200, ipo@bigshareonline.com",
+        "documents": [
+          {
+            "label": "Red Herring Prospectus (RHP)",
+            "url": "https://nsearchives.nseindia.com/content/ipo/RHP_MONOMARK.zip"
+          },
+          {
+            "label": "Ratios / Basis of Issue Price",
+            "url": "https://nsearchives.nseindia.com/content/ipo/RATIOS_MONOMARK.zip"
+          },
+          {
+            "label": "Pre-Anchor Parameters",
+            "url": "https://nsearchives.nseindia.com/content/ipo/PREANCHOR_PARAMETERS_MONOMARK.zip"
+          },
+          {
+            "label": "Post-Anchor Parameters",
+            "url": "https://nsearchives.nseindia.com/content/ipo/POSTANCHOR_PARAMETER_MONOMARK.zip"
+          },
+          {
+            "label": "Sample Application Forms",
+            "url": "https://nsearchives.nseindia.com/content/ipo/FORMS_MONOMARK.zip"
+          }
+        ],
+        "subscription": [
+          {
+            "srNo": "1",
+            "category": "Qualified Institutional Buyers(QIBs)",
+            "offeredShares": 5394600,
+            "bidShares": 387465075,
+            "times": 71.82
+          },
+          {
+            "srNo": "1(a)",
+            "category": "Foreign Institutional Investors(FIIs)",
+            "offeredShares": null,
+            "bidShares": 58522500,
+            "times": null
+          },
+          {
+            "srNo": "1(b)",
+            "category": "Domestic Financial Institutions(Banks/ Financial Institutions(FIs)/ Insurance Companies)",
+            "offeredShares": null,
+            "bidShares": 216921825,
+            "times": null
+          },
+          {
+            "srNo": "1(c)",
+            "category": "Mutual funds",
+            "offeredShares": null,
+            "bidShares": 11138175,
+            "times": null
+          },
+          {
+            "srNo": "1(d)",
+            "category": "Others",
+            "offeredShares": null,
+            "bidShares": 100882575,
+            "times": null
+          },
+          {
+            "srNo": "2",
+            "category": "Non Institutional Investors",
+            "offeredShares": 4060800,
+            "bidShares": 758233350,
+            "times": 186.72
+          },
+          {
+            "srNo": "2.1",
+            "category": "Non Institutional Investors(Bid amount of more than Ten Lakh Rupees)",
+            "offeredShares": 2707200,
+            "bidShares": 533842200,
+            "times": 197.19
+          },
+          {
+            "srNo": "2.1(a)",
+            "category": "Corporates",
+            "offeredShares": null,
+            "bidShares": 5405400,
+            "times": null
+          },
+          {
+            "srNo": "2.1(b)",
+            "category": "Individuals(Other than RIIs)",
+            "offeredShares": null,
+            "bidShares": 511407900,
+            "times": null
+          },
+          {
+            "srNo": "2.1(c)",
+            "category": "Others",
+            "offeredShares": null,
+            "bidShares": 17028900,
+            "times": null
+          },
+          {
+            "srNo": "2.2",
+            "category": "Non Institutional Investors(Bid amount of more than Two Lakh Rupees upto Ten Lakh Rupees)",
+            "offeredShares": 1353600,
+            "bidShares": 224391150,
+            "times": 165.77
+          },
+          {
+            "srNo": "2.2(a)",
+            "category": "Corporates",
+            "offeredShares": null,
+            "bidShares": 724950,
+            "times": null
+          },
+          {
+            "srNo": "2.2(b)",
+            "category": "Individuals(Other than RIIs)",
+            "offeredShares": null,
+            "bidShares": 217662525,
+            "times": null
+          },
+          {
+            "srNo": "2.2(c)",
+            "category": "Others",
+            "offeredShares": null,
+            "bidShares": 6003675,
+            "times": null
+          },
+          {
+            "srNo": "3",
+            "category": "Retail Individual Investors(RIIs)",
+            "offeredShares": 9454500,
+            "bidShares": 446026050,
+            "times": 47.18
+          },
+          {
+            "srNo": "3(a)",
+            "category": "Cut Off",
+            "offeredShares": null,
+            "bidShares": 377564175,
+            "times": null
+          },
+          {
+            "srNo": "3(b)",
+            "category": "Price bids",
+            "offeredShares": null,
+            "bidShares": 68461875,
+            "times": null
+          },
+          {
+            "srNo": "",
+            "category": "Total",
+            "offeredShares": 18909900,
+            "bidShares": 1591724475,
+            "times": 84.17
+          }
+        ]
+      }
     },
     {
       "symbol": "SWARA",
@@ -368,8 +203,293 @@
       "upperPrice": 111,
       "issueSizeCr": 592.54,
       "sharesOffered": 53381578,
-      "sharesBid": 8030070,
-      "totalSubscriptionTimes": 0.15,
+      "sharesBid": 20551860,
+      "totalSubscriptionTimes": 0.38,
+      "lotSize": 135,
+      "minInvestment": 14985,
+      "research": {
+        "issueType": "Book Building",
+        "issueStructure": "Initial Public offer comprising of Fresh issue aggregating up to Rs. 5,000 million and Offer for Sale of up to Rs. 3,000 million (Including Eligible Employee Reservation portion aggregating up to Rs. 12.50 million and Anchor Allocation portion of 2,15,87,837 Equity Shares)",
+        "faceValue": "Rs. 2 per Equity Share",
+        "tickSize": "Re. 1",
+        "bidLotText": "135 Equity Shares and in multiples thereof",
+        "lotSize": 135,
+        "minInvestment": 14985,
+        "discount": "Rs. 10 per equity share to Eligible Employees",
+        "maxRetailAmount": "Rs. 2,00,000",
+        "maxEmployeeAmount": "",
+        "maxShareholderAmount": "",
+        "marketTimings": "10.00 a.m. to 5.00 p.m.",
+        "upiCutoff": "04-Dec-2026 (upto 5:00 PM) The new cut-off time for UPI mandate acceptance is 05:00 PM on last day of IPO bidding",
+        "leadManagers": "JM Financial Limited and Avendus Capital Private Limited",
+        "sponsorBank": "HDFC Bank Limited and Kotak Mahindra Bank Limited",
+        "registrarName": "MUFG Intime India Private Limited",
+        "registrarAddress": "C 101, Embassy 247, LBS Marg, Vikhroli (West) Mumbai 400 083 Maharashtra, India",
+        "registrarContact": "Shanti Gopalkrishnan, +91 81081 14949, swarababy.ipo@in.mpms.mufg.com",
+        "documents": [
+          {
+            "label": "Red Herring Prospectus (RHP)",
+            "url": "https://nsearchives.nseindia.com/content/ipo/RHP_SWARA.zip"
+          },
+          {
+            "label": "Ratios / Basis of Issue Price",
+            "url": "https://nsearchives.nseindia.com/content/ipo/RATIOS_SWARA.zip"
+          },
+          {
+            "label": "Pre-Anchor Parameters",
+            "url": "https://nsearchives.nseindia.com/content/ipo/PREANCHOR_PARAMETERS_SWARA.zip"
+          },
+          {
+            "label": "Post-Anchor Parameters",
+            "url": "https://nsearchives.nseindia.com/content/ipo/POSTANCHOR_PARAMETERS_SWARA.zip"
+          },
+          {
+            "label": "Sample Application Forms",
+            "url": "https://nsearchives.nseindia.com/content/ipo/FORMS_SWARA.zip"
+          }
+        ],
+        "subscription": [
+          {
+            "srNo": "1",
+            "category": "Qualified Institutional Buyers(QIBs)",
+            "offeredShares": 15214285,
+            "bidShares": 12957300,
+            "times": 0.85
+          },
+          {
+            "srNo": "1(a)",
+            "category": "Foreign Institutional Investors(FIIs)",
+            "offeredShares": null,
+            "bidShares": 6425730,
+            "times": null
+          },
+          {
+            "srNo": "1(b)",
+            "category": "Domestic Financial Institutions(Banks/ Financial Institutions(FIs)/ Insurance Companies)",
+            "offeredShares": null,
+            "bidShares": 1801845,
+            "times": null
+          },
+          {
+            "srNo": "1(c)",
+            "category": "Mutual funds",
+            "offeredShares": null,
+            "bidShares": 135270,
+            "times": null
+          },
+          {
+            "srNo": "1(d)",
+            "category": "Others",
+            "offeredShares": null,
+            "bidShares": 4594455,
+            "times": null
+          },
+          {
+            "srNo": "2",
+            "category": "Non Institutional Investors",
+            "offeredShares": 11410715,
+            "bidShares": 2969730,
+            "times": 0.26
+          },
+          {
+            "srNo": "2.1",
+            "category": "Non Institutional Investors(Bid amount of more than Ten Lakh Rupees)",
+            "offeredShares": 7607144,
+            "bidShares": 2127465,
+            "times": 0.28
+          },
+          {
+            "srNo": "2.1(a)",
+            "category": "Corporates",
+            "offeredShares": null,
+            "bidShares": 1108350,
+            "times": null
+          },
+          {
+            "srNo": "2.1(b)",
+            "category": "Individuals(Other than RIIs)",
+            "offeredShares": null,
+            "bidShares": 1019115,
+            "times": null
+          },
+          {
+            "srNo": "2.1(c)",
+            "category": "Others",
+            "offeredShares": null,
+            "bidShares": 0,
+            "times": null
+          },
+          {
+            "srNo": "2.2",
+            "category": "Non Institutional Investors(Bid amount of more than Two Lakh Rupees upto Ten Lakh Rupees)",
+            "offeredShares": 3803571,
+            "bidShares": 842265,
+            "times": 0.22
+          },
+          {
+            "srNo": "2.2(a)",
+            "category": "Corporates",
+            "offeredShares": null,
+            "bidShares": 3780,
+            "times": null
+          },
+          {
+            "srNo": "2.2(b)",
+            "category": "Individuals(Other than RIIs)",
+            "offeredShares": null,
+            "bidShares": 815805,
+            "times": null
+          },
+          {
+            "srNo": "2.2(c)",
+            "category": "Others",
+            "offeredShares": null,
+            "bidShares": 22680,
+            "times": null
+          },
+          {
+            "srNo": "3",
+            "category": "Retail Individual Investors(RIIs)",
+            "offeredShares": 26625000,
+            "bidShares": 4511970,
+            "times": 0.17
+          },
+          {
+            "srNo": "3(a)",
+            "category": "Cut Off",
+            "offeredShares": null,
+            "bidShares": 3989790,
+            "times": null
+          },
+          {
+            "srNo": "3(b)",
+            "category": "Price bids",
+            "offeredShares": null,
+            "bidShares": 522180,
+            "times": null
+          },
+          {
+            "srNo": "4",
+            "category": "Employees",
+            "offeredShares": 131578,
+            "bidShares": 112860,
+            "times": 0.86
+          },
+          {
+            "srNo": "4(a)",
+            "category": "Cut Off",
+            "offeredShares": null,
+            "bidShares": 93015,
+            "times": null
+          },
+          {
+            "srNo": "4(b)",
+            "category": "Price Bids",
+            "offeredShares": null,
+            "bidShares": 19845,
+            "times": null
+          },
+          {
+            "srNo": "",
+            "category": "Total",
+            "offeredShares": 53381578,
+            "bidShares": 20551860,
+            "times": 0.38
+          }
+        ]
+      }
+    },
+    {
+      "symbol": "ENCUBE",
+      "companyName": "Encube Ethicals Limited",
+      "series": "EQ",
+      "issueStartDate": "03-Dec-2026",
+      "issueEndDate": "07-Dec-2026",
+      "issuePrice": "Rs.625 to Rs.657",
+      "issueSizeText": "3.17 Cr Shares",
+      "status": "Active",
+      "issueShares": 31747742,
+      "upperPrice": 657,
+      "issueSizeCr": 2085.83,
+      "sharesOffered": 31747742,
+      "sharesBid": 51425308,
+      "totalSubscriptionTimes": 1.62,
+      "lotSize": null,
+      "minInvestment": null,
+      "research": null
+    },
+    {
+      "symbol": "INTEGRIS",
+      "companyName": "Integris Medtech Limited",
+      "series": "EQ",
+      "issueStartDate": "04-Dec-2026",
+      "issueEndDate": "08-Dec-2026",
+      "issuePrice": "Rs.450 to Rs.473",
+      "issueSizeText": "1.30 Cr Shares",
+      "status": "Active",
+      "issueShares": 13044572,
+      "upperPrice": 473,
+      "issueSizeCr": 617.01,
+      "sharesOffered": 13044572,
+      "sharesBid": 713186,
+      "totalSubscriptionTimes": 0.05,
+      "lotSize": null,
+      "minInvestment": null,
+      "research": null
+    },
+    {
+      "symbol": "TMCINDIA",
+      "companyName": "TMC Transformers (India) Limited",
+      "series": "EQ",
+      "issueStartDate": "04-Dec-2026",
+      "issueEndDate": "08-Dec-2026",
+      "issuePrice": "Rs.611 to Rs.642",
+      "issueSizeText": "49.69 L Shares",
+      "status": "Active",
+      "issueShares": 4969258,
+      "upperPrice": 642,
+      "issueSizeCr": 319.03,
+      "sharesOffered": 4969258,
+      "sharesBid": 417795,
+      "totalSubscriptionTimes": 0.08,
+      "lotSize": null,
+      "minInvestment": null,
+      "research": null
+    },
+    {
+      "symbol": "TRAVELPLUS",
+      "companyName": "Travelstack Tech Limited",
+      "series": "EQ",
+      "issueStartDate": "04-Dec-2026",
+      "issueEndDate": "08-Dec-2026",
+      "issuePrice": "Rs.166 to Rs.175",
+      "issueSizeText": "2.08 Cr Shares",
+      "status": "Active",
+      "issueShares": 20826194,
+      "upperPrice": 175,
+      "issueSizeCr": 364.46,
+      "sharesOffered": 20826194,
+      "sharesBid": 236810,
+      "totalSubscriptionTimes": 0.01,
+      "lotSize": null,
+      "minInvestment": null,
+      "research": null
+    },
+    {
+      "symbol": "SBTAPES",
+      "companyName": "Shree Balajee Tapes and Packaging Limited",
+      "series": "SME",
+      "issueStartDate": "04-Dec-2026",
+      "issueEndDate": "08-Dec-2026",
+      "issuePrice": "Rs.114",
+      "issueSizeText": "14.51 L Shares",
+      "status": "Active",
+      "issueShares": 1450800,
+      "upperPrice": 114,
+      "issueSizeCr": 16.54,
+      "sharesOffered": 1450800,
+      "sharesBid": 350400,
+      "totalSubscriptionTimes": 0.24,
       "lotSize": null,
       "minInvestment": null,
       "research": null

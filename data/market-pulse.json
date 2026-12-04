@@ -1,22 +1,37 @@
 {
-  "updatedAt": "2026-12-04T12:35:24.176Z",
+  "updatedAt": "2026-12-04T12:49:56.614Z",
   "source": "Official NSE & BSE Market Data, FII/DII, Indices, Price Bands, and Derivatives Records",
   "fiiDiiLatest": {
-    "date": "2026-12-03",
-    "dateDisplay": "03-Dec-2026",
+    "date": "2026-12-04",
+    "dateDisplay": "04-Dec-2026",
     "fii": {
-      "buyCr": 12994.81,
-      "sellCr": 14090.89,
-      "netCr": -1096.08
+      "buyCr": 12452.48,
+      "sellCr": 12908.79,
+      "netCr": -456.31
     },
     "dii": {
-      "buyCr": 16532.23,
-      "sellCr": 16514.2,
-      "netCr": 18.03
+      "buyCr": 16147.01,
+      "sellCr": 15403.82,
+      "netCr": 743.19
     },
-    "combinedNetCr": -1078.05
+    "combinedNetCr": 286.88
   },
   "fiiDiiHistory": [
+    {
+      "date": "2026-12-04",
+      "dateDisplay": "04-Dec-2026",
+      "fii": {
+        "buyCr": 12452.48,
+        "sellCr": 12908.79,
+        "netCr": -456.31
+      },
+      "dii": {
+        "buyCr": 16147.01,
+        "sellCr": 15403.82,
+        "netCr": 743.19
+      },
+      "combinedNetCr": 286.88
+    },
     {
       "date": "2026-12-03",
       "dateDisplay": "03-Dec-2026",
@@ -146,9 +161,9 @@
     "adRatio": 0.84,
     "nearHigh52": 655,
     "nearLow52": 885,
-    "goldenCrossCount": 1551,
+    "goldenCrossCount": 1562,
     "aboveDma200": 2314,
-    "sessionLabel": "Today (4 Dec), 6:05 pm IST",
+    "sessionLabel": "Today (4 Dec), 6:19 pm IST",
     "topSectors": [
       {
         "sector": "Banking & Financial Services",
@@ -359,7 +374,7 @@
       "low": 11695.8,
       "previousClose": 11823.8,
       "yearHigh": 13931.35,
-      "yearLow": 9968.4,
+      "yearLow": 10331.5,
       "pe": 13.96,
       "pb": 2.51,
       "dy": 1.54
@@ -681,7 +696,7 @@
       "high": 29370.05,
       "low": 29026.5,
       "previousClose": 29332.3,
-      "yearHigh": 31895.45,
+      "yearHigh": 31026.95,
       "yearLow": 24851.65,
       "pe": 42.12,
       "pb": 3.84,
@@ -1158,7 +1173,7 @@
       "low": 1603.65,
       "previousClose": 1616.85,
       "yearHigh": 1644.2,
-      "yearLow": 1346.5,
+      "yearLow": 1389.55,
       "pe": 22.1,
       "pb": 3.47,
       "dy": 1.26
@@ -1175,7 +1190,7 @@
       "low": 11715.3,
       "previousClose": 11866.3,
       "yearHigh": 12549.95,
-      "yearLow": 9210.4,
+      "yearLow": 10128.55,
       "pe": 26.72,
       "pb": 3.87,
       "dy": 0.98
@@ -1192,7 +1207,7 @@
       "low": 1441.6,
       "previousClose": 1464.75,
       "yearHigh": 1507.95,
-      "yearLow": 1056.45,
+      "yearLow": 1068.1,
       "pe": 128.15,
       "pb": 6.85,
       "dy": 0.22
@@ -1276,7 +1291,7 @@
       "high": 8521.7,
       "low": 8389.85,
       "previousClose": 8471,
-      "yearHigh": 8753.6,
+      "yearHigh": 8691.4,
       "yearLow": 6502.65,
       "pe": 86.99,
       "pb": 9.97,
@@ -1565,7 +1580,7 @@
       "high": 10130.3,
       "low": 10010.9,
       "previousClose": 10058.4,
-      "yearHigh": 10591.6,
+      "yearHigh": 10533.9,
       "yearLow": 7748.35,
       "pe": 29.82,
       "pb": 5.74,
@@ -1701,7 +1716,7 @@
       "high": 15784.5,
       "low": 15590.8,
       "previousClose": 15705.25,
-      "yearHigh": 16173.05,
+      "yearHigh": 16071.95,
       "yearLow": 13311.1,
       "pe": 46.19,
       "pb": 9.94,
@@ -1905,7 +1920,7 @@
       "high": 8182.6,
       "low": 8113.55,
       "previousClose": 8130.7,
-      "yearHigh": 8562.1,
+      "yearHigh": 8556.4,
       "yearLow": 7196.6,
       "pe": 26.08,
       "pb": 4.61,
@@ -2024,7 +2039,7 @@
       "high": 14228.85,
       "low": 14185.9,
       "previousClose": 14201.65,
-      "yearHigh": 17223.65,
+      "yearHigh": 15661.15,
       "yearLow": 11015.55,
       "pe": 21.58,
       "pb": 2.74,
@@ -2177,7 +2192,7 @@
       "high": 1846.85,
       "low": 1831.1,
       "previousClose": 1839.7,
-      "yearHigh": 2789.8,
+      "yearHigh": 2114.7,
       "yearLow": 1581.05,
       "pe": null,
       "pb": 2.51,
@@ -2449,7 +2464,7 @@
       "high": 210.7,
       "low": 207.85,
       "previousClose": 209.1,
-      "yearHigh": 240.75,
+      "yearHigh": 21223,
       "yearLow": 198.3,
       "pe": null,
       "pb": null,
@@ -2466,8 +2481,8 @@
       "high": 13376.5,
       "low": 13020.65,
       "previousClose": 13219.95,
-      "yearHigh": 14963.8,
-      "yearLow": 10016.1,
+      "yearHigh": 21223,
+      "yearLow": 1632.55,
       "pe": null,
       "pb": null,
       "dy": null
@@ -2500,7 +2515,7 @@
       "high": 170.75,
       "low": 168.45,
       "previousClose": 169.45,
-      "yearHigh": 195.3,
+      "yearHigh": 21223,
       "yearLow": 162.25,
       "pe": null,
       "pb": null,
@@ -2518,7 +2533,7 @@
       "low": 19884,
       "previousClose": 20188.4,
       "yearHigh": 22391.2,
-      "yearLow": 15270.8,
+      "yearLow": 1632.55,
       "pe": null,
       "pb": null,
       "dy": null
@@ -2620,7 +2635,7 @@
       "low": 23629,
       "previousClose": 23833.5,
       "yearHigh": 23907.05,
-      "yearLow": 16294.6,
+      "yearLow": 17164.05,
       "pe": 52.05,
       "pb": 6.29,
       "dy": 0.41
