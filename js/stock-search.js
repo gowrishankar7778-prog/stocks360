@@ -1964,9 +1964,10 @@ document.addEventListener("DOMContentLoaded", function () {
       return "Low Delivery";
     };
 
+    const isIntradaySession = typeof shouldUseDelayedQuotesToday === "function" && shouldUseDelayedQuotesToday();
     const dvTrendRows = [
       {
-        period: "Today",
+        period: isIntradaySession ? "Today (15m Vol / Last EOD Deliv)" : "Latest EOD",
         vol: todayVolNum !== null ? `${todayVolNum.toLocaleString("en-IN")}${todayVolChg !== null ? ` (${fmtSignedPct(todayVolChg)})` : ""}` : "--",
         deliv: deliv !== null ? `${deliv.toFixed(2)}%${todayDelivChg !== null ? ` (${fmtSignedPct(todayDelivChg)})` : ""}` : "--",
         verdict: getTodayDvVerdict()
@@ -2543,6 +2544,16 @@ document.addEventListener("DOMContentLoaded", function () {
     const deliv10dText = typeof stock.deliveryAvg10d === "number" && stock.deliveryAvg10d > 0 ? Number(stock.deliveryAvg10d).toFixed(2) + "%" : "--";
     const deliv20dText = typeof stock.deliveryAvg20d === "number" && stock.deliveryAvg20d > 0 ? Number(stock.deliveryAvg20d).toFixed(2) + "%" : "--";
 
+    const isDelayedSession = typeof shouldUseDelayedQuotesToday === "function" && shouldUseDelayedQuotesToday();
+    const freshnessNoteText = isDelayedSession
+      ? "Note: Price & Volume are 15-minute delayed; Delivery %, Technicals, Fundamentals & Financials reflect the latest official EOD & exchange filings."
+      : "All prices, delivery, technicals & filings reflect the latest official EOD session.";
+    const ppOpenLabel = isDelayedSession ? "Today's Open" : "Open";
+    const ppHighLabel = isDelayedSession ? "Today's High" : "High";
+    const ppLowLabel = isDelayedSession ? "Today's Low" : "Low";
+    const dvVolLabel = isDelayedSession ? "Today's Volume (15m delayed)" : "Volume";
+    const dvDelivLabel = isDelayedSession ? "Last EOD Delivery %" : "Delivery %";
+
     stockResult.innerHTML = `
       <div class="company-detail-card" style="background:#ffffff; border-radius:14px; border:1px solid #e2e8f0; padding:24px; box-shadow:0 2px 12px rgba(0,0,0,0.06); font-family:inherit;">
         
@@ -2589,6 +2600,9 @@ document.addEventListener("DOMContentLoaded", function () {
               </div>
             </div>
           </div>
+          <p id="company-data-freshness-note" role="note" style="margin:12px 0 0 0; font-size:0.8rem; color:${isDelayedSession ? '#92400e' : '#475569'}; background:${isDelayedSession ? '#fffbeb' : '#f8fafc'}; border:1px solid ${isDelayedSession ? '#fde68a' : '#e2e8f0'}; border-radius:6px; padding:7px 11px;">
+            ${freshnessNoteText}
+          </p>
         </div>
 
         ${!isBseOnly ? `<div id="company-institutional-holdings-modal" class="stocks360-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="institutional-holdings-modal-heading" hidden></div>` : ''}
@@ -2627,15 +2641,15 @@ document.addEventListener("DOMContentLoaded", function () {
             <h3 style="font-size:1.25rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Price Performance</h3>
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px;">
               <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center;">
-                <span style="font-size:0.88rem; color:#475569;">Today Open</span>
+                <span id="pp-open-label" style="font-size:0.88rem; color:#475569;">${ppOpenLabel}</span>
                 <strong id="pp-open" style="font-size:0.92rem; color:#0f172a;">₹ ${fmtPrice(dayOpen)}</strong>
               </div>
               <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center;">
-                <span style="font-size:0.88rem; color:#475569;">Today High</span>
+                <span id="pp-high-label" style="font-size:0.88rem; color:#475569;">${ppHighLabel}</span>
                 <strong id="pp-high" style="font-size:0.92rem; color:#16a34a;">₹ ${fmtPrice(dayHigh)}</strong>
               </div>
               <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center;">
-                <span style="font-size:0.88rem; color:#475569;">Today Low</span>
+                <span id="pp-low-label" style="font-size:0.88rem; color:#475569;">${ppLowLabel}</span>
                 <strong id="pp-low" style="font-size:0.92rem; color:#dc2626;">₹ ${fmtPrice(dayLow)}</strong>
               </div>
               <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center;">
@@ -2661,11 +2675,11 @@ document.addEventListener("DOMContentLoaded", function () {
             <h3 style="font-size:1.25rem; color:#0f172a; margin-bottom:14px; font-weight:700;">Delivery &amp; Volume</h3>
             <div style="display:flex; flex-direction:column; gap:8px;">
               <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                <span style="font-size:0.9rem; color:#475569;">Today's Volume</span>
+                <span id="dv-vol-label" style="font-size:0.9rem; color:#475569;">${dvVolLabel}</span>
                 <strong id="dv-today-vol" style="font-size:0.94rem; color:#0f172a;">${todayVolText}</strong>
               </div>
               <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                <span style="font-size:0.9rem; color:#475569;">Today's Delivery %</span>
+                <span id="dv-deliv-label" style="font-size:0.9rem; color:#475569;">${dvDelivLabel}</span>
                 <strong id="pp-deliv-pct" style="font-size:0.94rem; color:#2563eb;">${delivPctText}</strong>
               </div>
               <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
@@ -2693,6 +2707,9 @@ document.addEventListener("DOMContentLoaded", function () {
                 <strong style="font-size:0.94rem; color:#2563eb;">${deliv20dText}</strong>
               </div>
             </div>
+            <p id="dv-delayed-note" role="note" ${isDelayedSession ? "" : "hidden"} style="margin:10px 0 0 0; font-size:0.78rem; color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:7px 11px;">
+              <strong>Note:</strong> Volume is 15-minute delayed during market hours. Official Delivery % settles post-market (~6:25 PM IST); until then, Delivery % reflects the last completed EOD session.
+            </p>
           </section>
 
           <!-- HIGH AND LOW ACROSS THE TIME FRAME -->
@@ -3249,6 +3266,32 @@ document.addEventListener("DOMContentLoaded", function () {
       if (delivVolEl) delivVolEl.textContent = typeof q.deliveryVolume === "number" && q.deliveryVolume > 0 ? q.deliveryVolume.toLocaleString("en-IN") : "--";
       if (delivPctEl && typeof q.deliveryPct === "number" && q.deliveryPct > 0 && typeof q.deliveryChangePct !== "number") {
         delivPctEl.textContent = Number(q.deliveryPct).toFixed(2) + "%";
+      }
+      const dvTodayVolEl = document.getElementById("dv-today-vol");
+      const isDelayedLiveNow = Boolean(q && q._isDelayedLive && shouldUseDelayedQuotesToday());
+      if (dvTodayVolEl && isDelayedLiveNow && typeof q.volume === "number" && q.volume > 0) {
+        dvTodayVolEl.textContent = q.volume.toLocaleString("en-IN");
+      }
+      const ppOpenLblEl = document.getElementById("pp-open-label");
+      const ppHighLblEl = document.getElementById("pp-high-label");
+      const ppLowLblEl = document.getElementById("pp-low-label");
+      const dvVolLblEl = document.getElementById("dv-vol-label");
+      const dvDelivLblEl = document.getElementById("dv-deliv-label");
+      const dvNoteEl = document.getElementById("dv-delayed-note");
+      const freshNoteEl = document.getElementById("company-data-freshness-note");
+      if (ppOpenLblEl) ppOpenLblEl.textContent = isDelayedLiveNow ? "Today's Open" : "Open";
+      if (ppHighLblEl) ppHighLblEl.textContent = isDelayedLiveNow ? "Today's High" : "High";
+      if (ppLowLblEl) ppLowLblEl.textContent = isDelayedLiveNow ? "Today's Low" : "Low";
+      if (dvVolLblEl) dvVolLblEl.textContent = isDelayedLiveNow ? "Today's Volume (15m delayed)" : "Volume";
+      if (dvDelivLblEl) dvDelivLblEl.textContent = isDelayedLiveNow ? "Last EOD Delivery %" : "Delivery %";
+      if (dvNoteEl) {
+        dvNoteEl.hidden = !isDelayedLiveNow;
+        if (isDelayedLiveNow && typeof dvNoteEl.removeAttribute === "function") dvNoteEl.removeAttribute("hidden");
+      }
+      if (freshNoteEl) {
+        freshNoteEl.textContent = isDelayedLiveNow
+          ? "Note: Price & Volume are 15-minute delayed; Delivery %, Technicals, Fundamentals & Financials reflect the latest official EOD & exchange filings."
+          : "All prices, delivery, technicals & filings reflect the latest official EOD session.";
       }
       if (fundContainer) {
         fundContainer.innerHTML = buildFundamentalsGridHtml(stock, Object.assign({ exchangeLabel: exch, high52, low52 }, q));
