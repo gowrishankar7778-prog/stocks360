@@ -32,8 +32,11 @@
       const sign = q > 0 ? "+" : "";
       return `<span style="color:${color}; font-weight:700;">${sign}${q.toFixed(2)}%</span>`;
     }
-    if (h && h.activeInLatest) {
+    if (h && h.activeInLatest && h.isNewEntry) {
       return `<span style="display:inline-block; padding:1px 6px; border-radius:4px; background:#eff6ff; color:#1d4ed8; font-size:0.74rem; font-weight:700;">New</span>`;
+    }
+    if (h && h.activeInLatest) {
+      return `<span style="color:#64748b; font-weight:600;" title="Prior quarter shareholding history unavailable">--</span>`;
     }
     return `<span style="display:inline-block; padding:1px 6px; border-radius:4px; background:#fef3c7; color:#92400e; font-size:0.74rem; font-weight:700;">&lt;1%</span>`;
   }

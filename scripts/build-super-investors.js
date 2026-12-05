@@ -316,6 +316,9 @@ function main() {
       }
 
       const publicHolders = Array.isArray(shp.holders.public) ? shp.holders.public : [];
+      const prevQuarterAvailable = publicHolders.some(
+        (ph) => Array.isArray(ph.history) && ph.history.length === rawQuarters.length && toFiniteNumber(ph.history[rawQuarters.length - 2]) !== null
+      );
       for (const h of publicHolders) {
         if (!h || !h.name) continue;
         const matched = matchFamousInvestor(h.name);
@@ -363,6 +366,7 @@ function main() {
           existing.prevStakePct = ePrev;
           existing.asOfQuarter = eActive ? rollingQuarters[qLen - 1] : (eLastNonNull ? eLastNonNull.q : existing.asOfQuarter);
           existing.qoqChange = eActive && ePrev !== null ? Number((eLatest - ePrev).toFixed(2)) : null;
+          existing.isNewEntry = Boolean(eActive && ePrev === null && prevQuarterAvailable);
           existing.estValueCr = eActive && meta.marketCapCr && eLatest ? Number(((eLatest / 100) * meta.marketCapCr).toFixed(2)) : null;
           existing.approxShares = eActive && meta.sharesCr && eLatest
             ? Math.round((eLatest / 100) * meta.sharesCr * 1e7)
@@ -387,6 +391,7 @@ function main() {
           lastDisclosedPct: latestNonNull.pct,
           prevStakePct: prevVal,
           qoqChange,
+          isNewEntry: Boolean(activeInLatest && prevVal === null && prevQuarterAvailable),
           activeInLatest,
           asOfQuarter: activeInLatest ? rollingQuarters[qLen - 1] : latestNonNull.q,
           estValueCr,
