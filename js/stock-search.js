@@ -2397,28 +2397,52 @@ document.addEventListener("DOMContentLoaded", function () {
   // ---------------- VERIFIED REAL COMPANY PROFILES & STATEMENTS ----------------
   // Official company descriptions, websites, and audited multi-year financials
   // fetched from official exchange data feeds into data/profiles/<first-letter>.json (Rs 0 cost).
-  const profileShardCache = {};
-
-  function loadVerifiedProfile(symbol) {
-    const key = newsShardKey(symbol);
-    if (!profileShardCache[key]) {
-      profileShardCache[key] = fetch("data/profiles/" + encodeURIComponent(key) + ".json?t=" + Date.now(), { cache: "no-store" })
+  let syncManifestPromise = null;
+  function getSyncManifest() {
+    if (!syncManifestPromise) {
+      syncManifestPromise = fetch("data/sync-manifest.json?t=" + Date.now(), { cache: "no-store" })
         .then((res) => (res.ok ? res.json() : {}))
         .catch(() => ({}));
     }
-    return profileShardCache[key].then((shard) => (shard && shard[String(symbol).toUpperCase()]) || null);
+    return syncManifestPromise;
+  }
+
+  function fetchDatasetShard(folder, symbol, cache) {
+    const key = newsShardKey(symbol);
+    if (!cache[key]) {
+      const relPath = folder + "/" + encodeURIComponent(key) + ".json";
+      cache[key] = getSyncManifest()
+        .then((manifest) => {
+          const bust = manifest && manifest.stamp ? "v=" + encodeURIComponent(manifest.stamp) : "t=" + Date.now();
+          const r2Base = manifest && manifest.r2PublicBaseUrl ? String(manifest.r2PublicBaseUrl).replace(/\/+$/, "") : "";
+          const primaryUrl = (r2Base ? r2Base + "/" + relPath : relPath) + "?" + bust;
+          return fetch(primaryUrl, { cache: "no-store" }).then((res) => {
+            if (res.ok) return res.json();
+            if (r2Base) {
+              return fetch(relPath + "?t=" + Date.now(), { cache: "no-store" }).then((fb) => (fb.ok ? fb.json() : {}));
+            }
+            return {};
+          });
+        })
+        .catch(() => ({}));
+    }
+    return cache[key];
+  }
+
+  const profileShardCache = {};
+
+  function loadVerifiedProfile(symbol) {
+    return fetchDatasetShard("data/profiles", symbol, profileShardCache).then(
+      (shard) => (shard && shard[String(symbol).toUpperCase()]) || null
+    );
   }
 
   const bseShardCache = {};
 
   function loadBseQuote(symbol) {
-    const key = newsShardKey(symbol);
-    if (!bseShardCache[key]) {
-      bseShardCache[key] = fetch("data/bse/" + encodeURIComponent(key) + ".json?t=" + Date.now(), { cache: "no-store" })
-        .then((res) => (res.ok ? res.json() : {}))
-        .catch(() => ({}));
-    }
-    return bseShardCache[key].then((shard) => (shard && shard[String(symbol).toUpperCase()]) || null);
+    return fetchDatasetShard("data/bse", symbol, bseShardCache).then(
+      (shard) => (shard && shard[String(symbol).toUpperCase()]) || null
+    );
   }
 
   // ---------------- REAL CORPORATE NEWS & ANNOUNCEMENTS ----------------
@@ -2432,13 +2456,9 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function loadCompanyNews(symbol) {
-    const key = newsShardKey(symbol);
-    if (!newsShardCache[key]) {
-      newsShardCache[key] = fetch("data/news/" + encodeURIComponent(key) + ".json?t=" + Date.now(), { cache: "no-store" })
-        .then((res) => (res.ok ? res.json() : {}))
-        .catch(() => ({}));
-    }
-    return newsShardCache[key].then((shard) => (shard && shard[String(symbol).toUpperCase()]) || []);
+    return fetchDatasetShard("data/news", symbol, newsShardCache).then(
+      (shard) => (shard && shard[String(symbol).toUpperCase()]) || []
+    );
   }
 
   function renderNewsItems(items, stock) {

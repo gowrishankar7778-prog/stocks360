@@ -66,6 +66,8 @@ jobs:
 
       - name: Rebuild Super Investors Portfolios & Radar (Rolling 10Q + Latest EOD CMP)
         if: steps.market_check.outputs.is_open == 'true'
+        env:
+          R2_PUBLIC_BASE_URL: ${{ secrets.R2_PUBLIC_BASE_URL }}
         run: |
           node scripts/hydrate-screener-metrics.js
           node scripts/build-super-investors.js
@@ -88,7 +90,7 @@ jobs:
         run: |
           git config user.name "Stocks 360 Market Bot"
           git config user.email "bot@stocks360.local"
-          git add index.html screener.html market-snapshot.html ipo.html ask.html newsletter.html js/screener-index.js js/market-pulse-data.js js/ipo-data.js data/market-pulse.json data/market/ipo-tracker.json data/market/nse-holidays.json data/market/nse-ohlcv-history.json.gz data/market/nse-delivery-history.json.gz data/bse/ data/news/ data/profiles/ data/mutual-funds/ data/superstar-portfolios.json data/daily-radar.json
+          git add index.html screener.html market-snapshot.html ipo.html ask.html newsletter.html sw.js js/screener-index.js js/market-pulse-data.js js/ipo-data.js data/sync-manifest.json data/market-pulse.json data/market/ipo-tracker.json data/market/nse-holidays.json data/market/nse-ohlcv-history.json.gz data/market/nse-delivery-history.json.gz data/bse/ data/news/ data/profiles/ data/mutual-funds/ data/superstar-portfolios.json data/daily-radar.json
           if git diff --staged --quiet; then
             echo "pushed=false" >> "$GITHUB_OUTPUT"
             echo "No price, indicator, or corporate filing changes detected today."
@@ -122,3 +124,26 @@ jobs:
         if: steps.market_check.outputs.is_open == 'true' && steps.git_push.outputs.pushed == 'true'
         run: |
           npx --yes firebase-tools deploy --only hosting --project project-b005dc8f-09b3-4af6-b2b --non-interactive
+
+      - name: Upload Daily Datasets to Cloudflare R2 (Decoupled Storage)
+        if: steps.market_check.outputs.is_open == 'true' && steps.git_push.outputs.pushed == 'true'
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          node scripts/upload-to-r2.js
+
+      - name: Purge Cloudflare Edge Cache
+        if: steps.market_check.outputs.is_open == 'true' && steps.git_push.outputs.pushed == 'true'
+        env:
+          CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          node scripts/purge-cloudflare-cache.js
+
+      - name: Verify Live Freshness Gate (stocks360.in & stocks360.web.app)
+        if: steps.market_check.outputs.is_open == 'true' && steps.git_push.outputs.pushed == 'true'
+        run: |
+          node scripts/verify-live-freshness.js --timeout=240 --interval=15
