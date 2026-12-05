@@ -242,11 +242,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // 4. Homepage 3-Indices Strip (NIFTY 50, SENSEX, BANK NIFTY) - 15-Minute Delayed Quotes
   (function initHomeIndicesStrip() {
+    const stripEl = document.getElementById("home-indices-strip");
     const listEl = document.getElementById("home-indices-list");
+    const detailEl = document.getElementById("home-indices-detail");
     const metaEl = document.getElementById("home-indices-meta");
     if (!listEl) return;
 
-    const CACHE_KEY = "stocks360_home_indices_cache_v4";
+    const CACHE_KEY = "stocks360_home_indices_cache_v5";
     const REFRESH_MS = 15 * 60 * 1000; // 15 minutes
     const PROXY_BASE = "https://stocks360-quotes.stocks360-app.workers.dev/quote";
 
@@ -255,6 +257,9 @@ document.addEventListener("DOMContentLoaded", function () {
       { label: "SENSEX", symbol: "^BSESN" },
       { label: "BANK NIFTY", symbol: "^NSEBANK" }
     ];
+    let giftNiftyItem = null;
+    let isGiftDetailOpen = false;
+    let lastGiftSlotStart = 0;
 
     const SLOT_MS = 15 * 60 * 1000; // Exact 15-min clock slots (IST = UTC+5:30 = 22 * 15m, so UTC & IST 15m boundaries match)
 
@@ -281,6 +286,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const sec = parseInt(getVal("second"), 10) || 0;
         if (!Number.isFinite(hr) || !Number.isFinite(min)) return null;
         return {
+          wd: wd,
           isWeekend: wd === "Sat" || wd === "Sun",
           totalMins: hr * 60 + min,
           sec: sec
@@ -288,6 +294,20 @@ document.addEventListener("DOMContentLoaded", function () {
       } catch (_) {
         return null;
       }
+    }
+
+    // GIFT Nifty (NSE IX) hours: Mon-Fri 06:30-15:40 & 16:35-23:59 IST, Tue-Sat 00:00-02:45 IST
+    function getTargetGiftNiftySlotMs(nowMs) {
+      const ts = typeof nowMs === "number" ? nowMs : Date.now();
+      const clk = getIstClockParts(ts);
+      if (!clk) return null;
+      const isTueToSat = clk.wd === "Tue" || clk.wd === "Wed" || clk.wd === "Thu" || clk.wd === "Fri" || clk.wd === "Sat";
+      const isTrading =
+        (!clk.isWeekend && clk.totalMins >= 390 && clk.totalMins <= 940) ||
+        (!clk.isWeekend && clk.totalMins >= 995) ||
+        (isTueToSat && clk.totalMins >= 0 && clk.totalMins <= 165);
+      if (!isTrading) return null;
+      return Math.floor(ts / SLOT_MS) * SLOT_MS;
     }
 
     // Returns the active 15-min IST slot start timestamp (09:15, 09:30, 09:45, ..., 15:45 IST),
@@ -358,10 +378,115 @@ document.addEventListener("DOMContentLoaded", function () {
       return Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
+    function collapseGiftDetail(restoreFocus) {
+      if (!isGiftDetailOpen) return;
+      isGiftDetailOpen = false;
+      if (detailEl) {
+        detailEl.hidden = true;
+        detailEl.innerHTML = "";
+      }
+      const btn = document.getElementById("index-btn-giftnifty");
+      if (btn) {
+        btn.setAttribute("aria-expanded", "false");
+        btn.style.borderColor = "#ddd6fe";
+        if (restoreFocus && typeof btn.focus === "function") btn.focus();
+      }
+    }
+
+    function renderGiftDetail() {
+      if (!detailEl) return;
+      if (!isGiftDetailOpen) {
+        detailEl.hidden = true;
+        detailEl.innerHTML = "";
+        return;
+      }
+      const g = giftNiftyItem;
+      if (!g || typeof g.cmp !== "number") {
+        detailEl.hidden = false;
+        detailEl.innerHTML = `<p style="margin:0; font-size:0.85rem; color:#64748b;">Loading GIFT Nifty details...</p>`;
+        return;
+      }
+      const isUp = (typeof g.dayChange === "number" ? g.dayChange : 0) >= 0;
+      const pillBg = isUp ? "#f0fdf4" : "#fef2f2";
+      const pillColor = isUp ? "#15803d" : "#b91c1c";
+      const pillBorder = isUp ? "#bbf7d0" : "#fecaca";
+      const sign = isUp ? "+" : "-";
+      const cards = [
+        { label: "Previous Close", val: typeof g.prevClose === "number" ? fmtNum(g.prevClose) : "--" },
+        { label: "Today's Open", val: typeof g.dayOpen === "number" ? fmtNum(g.dayOpen) : "--" },
+        { label: "Today's High", val: typeof g.dayHigh === "number" ? fmtNum(g.dayHigh) : "--", color: "#15803d" },
+        { label: "Today's Low", val: typeof g.dayLow === "number" ? fmtNum(g.dayLow) : "--", color: "#b91c1c" }
+      ];
+
+      detailEl.hidden = false;
+      detailEl.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid #e2e8f0;">
+          <div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong style="font-size:0.96rem; color:#0f172a;">GIFT Nifty 50 Index Futures (NSE IX)</strong>
+              <span style="font-size:0.82rem; font-weight:700; padding:2px 8px; border-radius:999px; background:${pillBg}; color:${pillColor}; border:1px solid ${pillBorder};">
+                ${sign}${fmtNum(Math.abs(g.dayChange || 0))} (${isUp ? "+" : ""}${(g.dayChangePct || 0).toFixed(2)}%)
+              </span>
+            </div>
+            <div style="font-size:0.75rem; color:#64748b; margin-top:3px;">
+              NSE IX (GIFT City) &bull; Mon&ndash;Fri 06:30&ndash;15:40 &amp; 16:35&ndash;02:45 IST &bull; 15-min delayed
+            </div>
+          </div>
+          <button type="button" id="home-indices-close-btn" aria-label="Close GIFT Nifty details" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:3px 9px; font-size:0.78rem; font-weight:700; color:#475569; cursor:pointer;">Close</button>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px;">
+          ${cards.map(function (c) {
+            return `
+              <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px;">
+                <div style="font-size:0.72rem; color:#64748b; font-weight:600;">${c.label}</div>
+                <div style="font-size:0.9rem; font-weight:800; color:${c.color || "#0f172a"}; margin-top:2px;">${c.val}</div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+
+      const closeBtn = document.getElementById("home-indices-close-btn");
+      if (closeBtn) {
+        closeBtn.addEventListener("click", function () {
+          collapseGiftDetail(true);
+        });
+      }
+    }
+
+    function buildGiftNiftyButtonHtml() {
+      const g = giftNiftyItem;
+      const hasVal = g && typeof g.cmp === "number" && Number.isFinite(g.cmp);
+      const chg = hasVal && typeof g.dayChange === "number" ? g.dayChange : 0;
+      const chgPct = hasVal && typeof g.dayChangePct === "number" ? g.dayChangePct : 0;
+      const isUp = chg >= 0;
+      const color = !hasVal ? "#64748b" : isUp ? "#15803d" : "#b91c1c";
+      const border = isGiftDetailOpen ? "#2563eb" : "#ddd6fe";
+      const sign = isUp ? "+" : "";
+      const priceTxt = hasVal ? fmtNum(g.cmp) : "--";
+      const chgTxt = hasVal ? `${sign}${chg.toFixed(2)} (${sign}${chgPct.toFixed(2)}%)` : "--";
+      const a11yText = hasVal
+        ? `GIFT NIFTY: ${priceTxt}, ${isUp ? "up" : "down"} ${Math.abs(chg).toFixed(2)} points or ${Math.abs(chgPct).toFixed(2)} percent`
+        : "GIFT NIFTY: loading";
+
+      return `
+        <button type="button" id="index-btn-giftnifty" aria-expanded="${isGiftDetailOpen ? "true" : "false"}" aria-controls="home-indices-detail" aria-label="${a11yText}" style="display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; padding:7px 11px; background:#f5f3ff; border:1px solid ${border}; border-radius:8px; font-size:0.86rem; white-space:nowrap; overflow:hidden; cursor:pointer; text-align:left; font-family:inherit;">
+          <strong style="color:#5b21b6; font-weight:800; letter-spacing:0.2px;">GIFT NIFTY</strong>
+          <span style="display:inline-flex; align-items:center; gap:6px;">
+            <span style="font-weight:800; color:#0f172a;">${priceTxt}</span>
+            <span style="font-weight:700; color:${color}; font-size:0.8rem;">${chgTxt}</span>
+            <span aria-hidden="true" style="font-size:0.7rem; color:#64748b;">${isGiftDetailOpen ? "&#9650;" : "&#9660;"}</span>
+          </span>
+        </button>
+      `;
+    }
+
     function renderIndices(items, updatedTs) {
       if (!Array.isArray(items) || items.length === 0) return;
+      lastRenderedItems = items;
+      lastRenderedTs = updatedTs;
 
-      listEl.innerHTML = items.map(function (item) {
+      const cardsHtml = items.map(function (item) {
         const hasVal = typeof item.cmp === "number" && Number.isFinite(item.cmp);
         const chg = typeof item.dayChange === "number" ? item.dayChange : 0;
         const chgPct = typeof item.dayChangePct === "number" ? item.dayChangePct : 0;
@@ -386,6 +511,23 @@ document.addEventListener("DOMContentLoaded", function () {
           </div>
         `;
       }).join("");
+
+      listEl.innerHTML = cardsHtml + buildGiftNiftyButtonHtml();
+      const giftBtn = document.getElementById("index-btn-giftnifty");
+      if (giftBtn) {
+        giftBtn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          isGiftDetailOpen = !isGiftDetailOpen;
+          renderGiftDetail();
+          const curBtn = document.getElementById("index-btn-giftnifty");
+          if (curBtn) {
+            curBtn.setAttribute("aria-expanded", isGiftDetailOpen ? "true" : "false");
+            curBtn.style.borderColor = isGiftDetailOpen ? "#2563eb" : "#ddd6fe";
+          }
+          renderIndices(items, updatedTs);
+        });
+      }
+      renderGiftDetail();
 
       if (metaEl && updatedTs) {
         try {
@@ -541,7 +683,45 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     }
 
+    async function fetchGiftNifty() {
+      const now = Date.now();
+      const targetGiftSlot = getTargetGiftNiftySlotMs(now);
+      if (giftNiftyItem && targetGiftSlot && lastGiftSlotStart === targetGiftSlot) return;
+      if (giftNiftyItem && !targetGiftSlot) return;
+      const giftSlotParam = targetGiftSlot ? `&slot=${targetGiftSlot}` : "";
+      try {
+        const res = await fetch(`${PROXY_BASE}?symbol=GIFTNIFTY&exchange=NSEIX${giftSlotParam}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (typeof data.cmp === "number" && Number.isFinite(data.cmp)) {
+          giftNiftyItem = {
+            label: "GIFT NIFTY",
+            symbol: "GIFTNIFTY",
+            cmp: data.cmp,
+            dayChange: data.dayChange,
+            dayChangePct: data.dayChangePct,
+            dayOpen: data.dayOpen,
+            dayHigh: data.dayHigh,
+            dayLow: data.dayLow,
+            prevClose: data.prevClose
+          };
+          if (targetGiftSlot) lastGiftSlotStart = targetGiftSlot;
+          try {
+            const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null") || {};
+            cached.giftNiftyItem = giftNiftyItem;
+            cached.giftSlotStart = lastGiftSlotStart;
+            localStorage.setItem(CACHE_KEY, JSON.stringify(cached));
+          } catch (_) {}
+          if (lastRenderedItems) renderIndices(lastRenderedItems, lastRenderedTs);
+        }
+      } catch (_) {}
+    }
+
+    let lastRenderedItems = null;
+    let lastRenderedTs = 0;
+
     async function fetchAllIndices() {
+      fetchGiftNifty();
       const clkNow = getIstClockParts(Date.now());
       const preOpenOrWeekend = !clkNow || clkNow.isWeekend || clkNow.totalMins < 555;
       if (isEodSyncedForToday() || preOpenOrWeekend) {
@@ -618,27 +798,63 @@ document.addEventListener("DOMContentLoaded", function () {
       scheduleNextRefresh();
     }
 
+    // Collapse GIFT Nifty detail on outside click, focusout, mouseleave, or Escape
+    if (stripEl) {
+      document.addEventListener("click", function (e) {
+        if (isGiftDetailOpen && !stripEl.contains(e.target)) {
+          collapseGiftDetail(false);
+        }
+      });
+      stripEl.addEventListener("focusout", function (e) {
+        if (isGiftDetailOpen && e.relatedTarget && !stripEl.contains(e.relatedTarget)) {
+          collapseGiftDetail(false);
+        }
+      });
+      let giftHoverTimer = null;
+      stripEl.addEventListener("mouseenter", function () {
+        if (giftHoverTimer) { clearTimeout(giftHoverTimer); giftHoverTimer = null; }
+      });
+      stripEl.addEventListener("mouseleave", function () {
+        if (!isGiftDetailOpen) return;
+        giftHoverTimer = setTimeout(function () {
+          if (isGiftDetailOpen) collapseGiftDetail(false);
+        }, 150);
+      });
+      document.addEventListener("keydown", function (e) {
+        if ((e.key === "Escape" || e.key === "Esc") && isGiftDetailOpen) {
+          collapseGiftDetail(true);
+        }
+      });
+    }
+
     // 1. Render cached values immediately if available
     let hasCachedItems = false;
     let cachedTs = 0;
     let cachedIsEod = false;
     try {
       const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+      if (cached && cached.giftNiftyItem) {
+        giftNiftyItem = cached.giftNiftyItem;
+        lastGiftSlotStart = Number(cached.giftSlotStart || 0);
+      }
       if (cached && Array.isArray(cached.items) && cached.items.length === 3) {
         hasCachedItems = true;
         lastSlotStart = Number(cached.slotStart || 0);
         cachedTs = Number(cached.timestamp || 0);
         cachedIsEod = Boolean(cached.isEod);
         lastLoadedIsEod = cachedIsEod;
-        renderIndices(cached.items, cached.slotStart || cached.timestamp);
+        lastRenderedItems = cached.items;
+        lastRenderedTs = cached.slotStart || cached.timestamp;
+        renderIndices(cached.items, lastRenderedTs);
       }
     } catch (_) {}
 
     // 2. Fetch if current 15-min IST slot hasn't been fetched yet, if EOD is synced and cache isn't EOD, if no cache exists, or if off-hours cache is >6h stale
     const initialTargetSlot = getTargetIndexSlotMs(Date.now());
+    const initialGiftSlot = getTargetGiftNiftySlotMs(Date.now());
     const needsEodUpgrade = isEodSyncedForToday() && !cachedIsEod;
     const isStaleOffHours = !initialTargetSlot && hasCachedItems && (Date.now() - cachedTs > 6 * 3600 * 1000);
-    if ((initialTargetSlot && lastSlotStart !== initialTargetSlot) || needsEodUpgrade || !hasCachedItems || isStaleOffHours) {
+    if ((initialTargetSlot && lastSlotStart !== initialTargetSlot) || (initialGiftSlot && lastGiftSlotStart !== initialGiftSlot) || needsEodUpgrade || !hasCachedItems || isStaleOffHours || !giftNiftyItem) {
       fetchAllIndices();
     } else {
       scheduleNextRefresh();
@@ -648,7 +864,8 @@ document.addEventListener("DOMContentLoaded", function () {
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) return;
       const currentTargetSlot = getTargetIndexSlotMs(Date.now());
-      if (currentTargetSlot && lastSlotStart !== currentTargetSlot) {
+      const currentGiftSlot = getTargetGiftNiftySlotMs(Date.now());
+      if ((currentTargetSlot && lastSlotStart !== currentTargetSlot) || (currentGiftSlot && lastGiftSlotStart !== currentGiftSlot)) {
         fetchAllIndices();
       } else {
         scheduleNextRefresh();
@@ -664,14 +881,13 @@ document.addEventListener("DOMContentLoaded", function () {
     const metaEl = document.getElementById("home-metals-meta");
     if (!stripEl || !listEl || !detailEl) return;
 
-    const CACHE_KEY = "stocks360_home_metals_cache_v4";
+    const CACHE_KEY = "stocks360_home_metals_cache_v3";
     const SLOT_MS = 15 * 60 * 1000;
     const PROXY_BASE = "https://stocks360-quotes.stocks360-app.workers.dev/quote";
 
-    let metalsState = { gold: null, silver: null, usdinr: null, giftnifty: null, updatedTs: 0 };
+    let metalsState = { gold: null, silver: null, usdinr: null, updatedTs: 0 };
     let activeMetalKey = null;
     let lastSlotStart = 0;
-    let lastGiftSlotStart = 0;
     let refreshTimerId = null;
     let metalRetryCount = 0;
 
@@ -697,7 +913,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const min = parseInt(getVal("minute"), 10);
         const sec = parseInt(getVal("second"), 10) || 0;
         if (!Number.isFinite(hr) || !Number.isFinite(min)) return null;
-        return { wd: wd, isWeekend: wd === "Sat" || wd === "Sun", totalMins: hr * 60 + min, sec: sec };
+        return { isWeekend: wd === "Sat" || wd === "Sun", totalMins: hr * 60 + min, sec: sec };
       } catch (_) {
         return null;
       }
@@ -712,20 +928,6 @@ document.addEventListener("DOMContentLoaded", function () {
       return Math.floor(ts / SLOT_MS) * SLOT_MS;
     }
 
-    // GIFT Nifty (NSE IX) hours: Mon-Fri 06:30-15:40 & 16:35-23:59 IST, Tue-Sat 00:00-02:45 IST
-    function getTargetGiftNiftySlotMs(nowMs) {
-      const ts = typeof nowMs === "number" ? nowMs : Date.now();
-      const clk = getIstClock(ts);
-      if (!clk) return null;
-      const isTueToSat = clk.wd === "Tue" || clk.wd === "Wed" || clk.wd === "Thu" || clk.wd === "Fri" || clk.wd === "Sat";
-      const isTrading =
-        (!clk.isWeekend && clk.totalMins >= 390 && clk.totalMins <= 940) ||
-        (!clk.isWeekend && clk.totalMins >= 995) ||
-        (isTueToSat && clk.totalMins >= 0 && clk.totalMins <= 165);
-      if (!isTrading) return null;
-      return Math.floor(ts / SLOT_MS) * SLOT_MS;
-    }
-
     function fmtUsd(v) {
       if (typeof v !== "number" || !Number.isFinite(v)) return "--";
       return "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -736,15 +938,8 @@ document.addEventListener("DOMContentLoaded", function () {
       return "₹" + v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
-    function fmtPoints(v) {
-      if (typeof v !== "number" || !Number.isFinite(v)) return "--";
-      return v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    }
-
     function fmtStripVal(key, v) {
-      if (key === "usdinr") return fmtInrRate(v);
-      if (key === "giftnifty") return fmtPoints(v);
-      return fmtUsd(v);
+      return key === "usdinr" ? fmtInrRate(v) : fmtUsd(v);
     }
 
     function buildMetalQuote(raw, label, subLabel) {
@@ -768,7 +963,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function collapseMetalDetail(restoreFocus) {
       if (!activeMetalKey) return;
-      const btnIdMap = { gold: "metal-btn-gold", silver: "metal-btn-silver", usdinr: "metal-btn-usdinr", giftnifty: "metal-btn-giftnifty" };
+      const btnIdMap = { gold: "metal-btn-gold", silver: "metal-btn-silver", usdinr: "metal-btn-usdinr" };
       const prevBtn = document.getElementById(btnIdMap[activeMetalKey] || "metal-btn-gold");
       activeMetalKey = null;
       detailEl.hidden = true;
@@ -784,7 +979,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function renderMetalDetail(key) {
       const m = metalsState[key];
-      const nameMap = { gold: "Gold", silver: "Silver", usdinr: "USD / INR", giftnifty: "GIFT Nifty" };
+      const nameMap = { gold: "Gold", silver: "Silver", usdinr: "USD / INR" };
       if (!m) {
         detailEl.hidden = false;
         detailEl.innerHTML = `<p style="margin:0; font-size:0.85rem; color:#64748b;">Loading ${nameMap[key] || "quote"} details...</p>`;
@@ -795,26 +990,17 @@ document.addEventListener("DOMContentLoaded", function () {
       const pillColor = isUp ? "#15803d" : "#b91c1c";
       const pillBorder = isUp ? "#bbf7d0" : "#fecaca";
       const sign = isUp ? "+" : "-";
-      const cards = key === "giftnifty"
-        ? [
-            { label: "Previous Close", val: fmtStripVal(key, m.prevClose) },
-            { label: "Today's Open", val: fmtStripVal(key, m.dayOpen) },
-            { label: "Today's High", val: fmtStripVal(key, m.dayHigh), color: "#15803d" },
-            { label: "Today's Low", val: fmtStripVal(key, m.dayLow), color: "#b91c1c" }
-          ]
-        : [
-            { label: "Today's Open", val: fmtStripVal(key, m.dayOpen) },
-            { label: "Today's High", val: fmtStripVal(key, m.dayHigh), color: "#15803d" },
-            { label: "Today's Low", val: fmtStripVal(key, m.dayLow), color: "#b91c1c" },
-            { label: "Previous Close", val: fmtStripVal(key, m.prevClose) },
-            { label: "52-Week High", val: fmtStripVal(key, m.high52), color: "#15803d" },
-            { label: "52-Week Low", val: fmtStripVal(key, m.low52), color: "#b91c1c" }
-          ];
-      const sourceNote = key === "giftnifty"
-        ? "GIFT Nifty 50 Index Futures (NSE IX) &bull; 15-min delayed"
-        : (key === "usdinr"
-          ? "Global Interbank Spot Rate (INR per 1 USD) &bull; 15-min delayed"
-          : "International COMEX Futures (USD per troy ounce) &bull; 15-min delayed");
+      const cards = [
+        { label: "Today's Open", val: fmtStripVal(key, m.dayOpen) },
+        { label: "Today's High", val: fmtStripVal(key, m.dayHigh), color: "#15803d" },
+        { label: "Today's Low", val: fmtStripVal(key, m.dayLow), color: "#b91c1c" },
+        { label: "Previous Close", val: fmtStripVal(key, m.prevClose) },
+        { label: "52-Week High", val: fmtStripVal(key, m.high52), color: "#15803d" },
+        { label: "52-Week Low", val: fmtStripVal(key, m.low52), color: "#b91c1c" }
+      ];
+      const sourceNote = key === "usdinr"
+        ? "Global Interbank Spot Rate (INR per 1 USD) &bull; 15-min delayed"
+        : "International COMEX Futures (USD per troy ounce) &bull; 15-min delayed";
 
       detailEl.hidden = false;
       detailEl.innerHTML = `
@@ -856,8 +1042,7 @@ document.addEventListener("DOMContentLoaded", function () {
       [
         { key: "gold", btnId: "metal-btn-gold", title: "Gold (oz)", baseBg: "#fffbeb", baseBorder: "#fde68a", titleColor: "#92400e", unitAria: "per ounce" },
         { key: "silver", btnId: "metal-btn-silver", title: "Silver (oz)", baseBg: "#f8fafc", baseBorder: "#e2e8f0", titleColor: "#334155", unitAria: "per ounce" },
-        { key: "usdinr", btnId: "metal-btn-usdinr", title: "USD / INR", baseBg: "#f0f9ff", baseBorder: "#bae6fd", titleColor: "#0369a1", unitAria: "per US dollar" },
-        { key: "giftnifty", btnId: "metal-btn-giftnifty", title: "GIFT Nifty", baseBg: "#f5f3ff", baseBorder: "#ddd6fe", titleColor: "#5b21b6", unitAria: "points" }
+        { key: "usdinr", btnId: "metal-btn-usdinr", title: "USD / INR", baseBg: "#f0f9ff", baseBorder: "#bae6fd", titleColor: "#0369a1", unitAria: "per US dollar" }
       ].forEach(function (cfg) {
         const btn = document.getElementById(cfg.btnId);
         if (!btn) return;
@@ -887,7 +1072,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
       if (metaEl && metalsState.updatedTs) {
         try {
-          const isLiveSlot = Boolean(getTargetMetalSlotMs(Date.now()) || getTargetGiftNiftySlotMs(Date.now()));
+          const isLiveSlot = Boolean(getTargetMetalSlotMs(Date.now()));
           const tStr = new Date(metalsState.updatedTs).toLocaleTimeString("en-IN", {
             timeZone: "Asia/Kolkata",
             hour: "2-digit",
@@ -918,62 +1103,50 @@ document.addEventListener("DOMContentLoaded", function () {
         refreshTimerId = null;
       }
       const now = Date.now();
-      const metalSlot = getTargetMetalSlotMs(now);
-      const giftSlot = getTargetGiftNiftySlotMs(now);
-      if (metalSlot || giftSlot) {
-        const nextBoundaryMs = (Math.floor(now / SLOT_MS) + 1) * SLOT_MS;
-        refreshTimerId = setTimeout(fetchMetals, Math.max(2000, nextBoundaryMs - now + 2000));
+      const clk = getIstClock(now);
+      if (!clk || clk.isWeekend || clk.totalMins > 1435) return;
+      if (clk.totalMins < 540) {
+        const secsTo0900 = (540 - clk.totalMins) * 60 - clk.sec;
+        refreshTimerId = setTimeout(fetchMetals, Math.max(2000, secsTo0900 * 1000 + 2000));
         return;
       }
-      const clk = getIstClock(now);
-      if (clk && !clk.isWeekend && clk.totalMins < 390) {
-        const secsTo0630 = (390 - clk.totalMins) * 60 - clk.sec;
-        refreshTimerId = setTimeout(fetchMetals, Math.max(2000, secsTo0630 * 1000 + 2000));
-      }
+      const nextBoundaryMs = (Math.floor(now / SLOT_MS) + 1) * SLOT_MS;
+      refreshTimerId = setTimeout(fetchMetals, Math.max(2000, nextBoundaryMs - now + 2000));
     }
 
     async function fetchMetals() {
       const now = Date.now();
       const targetSlot = getTargetMetalSlotMs(now);
-      const targetGiftSlot = getTargetGiftNiftySlotMs(now);
       const slotParam = targetSlot ? `&slot=${targetSlot}` : "";
-      const giftSlotParam = targetGiftSlot ? `&slot=${targetGiftSlot}` : "";
-      const shouldFetchMetals = !metalsState.gold || !metalsState.silver || !metalsState.usdinr || (targetSlot && lastSlotStart !== targetSlot);
-      const shouldFetchGift = !metalsState.giftnifty || (targetGiftSlot && lastGiftSlotStart !== targetGiftSlot);
       try {
-        const [goldRes, silverRes, fxRes, giftRes] = await Promise.all([
-          shouldFetchMetals ? fetch(`${PROXY_BASE}?symbol=GC%3DF&exchange=COMMODITY${slotParam}`, { cache: "no-store" }) : Promise.resolve(null),
-          shouldFetchMetals ? fetch(`${PROXY_BASE}?symbol=SI%3DF&exchange=COMMODITY${slotParam}`, { cache: "no-store" }) : Promise.resolve(null),
-          shouldFetchMetals ? fetch(`${PROXY_BASE}?symbol=INR%3DX&exchange=FX${slotParam}`, { cache: "no-store" }) : Promise.resolve(null),
-          shouldFetchGift ? fetch(`${PROXY_BASE}?symbol=GIFTNIFTY&exchange=NSEIX${giftSlotParam}`, { cache: "no-store" }) : Promise.resolve(null)
+        const [goldRes, silverRes, fxRes] = await Promise.all([
+          fetch(`${PROXY_BASE}?symbol=GC%3DF&exchange=COMMODITY${slotParam}`, { cache: "no-store" }),
+          fetch(`${PROXY_BASE}?symbol=SI%3DF&exchange=COMMODITY${slotParam}`, { cache: "no-store" }),
+          fetch(`${PROXY_BASE}?symbol=INR%3DX&exchange=FX${slotParam}`, { cache: "no-store" })
         ]);
-        const [goldRaw, silverRaw, fxRaw, giftRaw] = await Promise.all([
-          goldRes && goldRes.ok ? goldRes.json() : null,
-          silverRes && silverRes.ok ? silverRes.json() : null,
-          fxRes && fxRes.ok ? fxRes.json() : null,
-          giftRes && giftRes.ok ? giftRes.json() : null
+        const [goldRaw, silverRaw, fxRaw] = await Promise.all([
+          goldRes.ok ? goldRes.json() : null,
+          silverRes.ok ? silverRes.json() : null,
+          fxRes.ok ? fxRes.json() : null
         ]);
-        if (goldRaw || silverRaw || fxRaw || giftRaw) {
+        if (goldRaw || silverRaw || fxRaw) {
           metalRetryCount = 0;
           const rawMktSec = Math.max(
             (goldRaw && typeof goldRaw.marketTime === "number") ? goldRaw.marketTime : 0,
             (silverRaw && typeof silverRaw.marketTime === "number") ? silverRaw.marketTime : 0,
-            (fxRaw && typeof fxRaw.marketTime === "number") ? fxRaw.marketTime : 0,
-            (giftRaw && typeof giftRaw.marketTime === "number") ? giftRaw.marketTime : 0
+            (fxRaw && typeof fxRaw.marketTime === "number") ? fxRaw.marketTime : 0
           );
-          const displayTs = targetSlot || targetGiftSlot || (rawMktSec > 0 ? rawMktSec * 1000 : now);
+          const displayTs = targetSlot || (rawMktSec > 0 ? rawMktSec * 1000 : now);
           metalsState = {
-            gold: goldRaw ? buildMetalQuote(goldRaw, "Gold (oz)", "Gold (Global Spot • per troy oz)") : metalsState.gold,
-            silver: silverRaw ? buildMetalQuote(silverRaw, "Silver (oz)", "Silver (Global Spot • per troy oz)") : metalsState.silver,
-            usdinr: fxRaw ? buildMetalQuote(fxRaw, "USD / INR", "USD / INR (Global Spot Rate)") : metalsState.usdinr,
-            giftnifty: giftRaw ? buildMetalQuote(giftRaw, "GIFT Nifty", "GIFT Nifty 50 Index Futures (NSE IX)") : metalsState.giftnifty,
+            gold: buildMetalQuote(goldRaw, "Gold (oz)", "Gold (Global Spot • per troy oz)"),
+            silver: buildMetalQuote(silverRaw, "Silver (oz)", "Silver (Global Spot • per troy oz)"),
+            usdinr: buildMetalQuote(fxRaw, "USD / INR", "USD / INR (Global Spot Rate)"),
             updatedTs: displayTs
           };
           if (targetSlot) lastSlotStart = targetSlot;
-          if (targetGiftSlot) lastGiftSlotStart = targetGiftSlot;
           renderMetalButtons();
           try {
-            localStorage.setItem(CACHE_KEY, JSON.stringify({ slotStart: lastSlotStart, giftSlotStart: lastGiftSlotStart, state: metalsState }));
+            localStorage.setItem(CACHE_KEY, JSON.stringify({ slotStart: targetSlot || 0, state: metalsState }));
           } catch (_) {}
           scheduleNextMetalRefresh();
           return;
@@ -1046,22 +1219,20 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     });
 
-    // Load cached metals & GIFT Nifty immediately
+    // Load cached metals immediately
     let hasCache = false;
     try {
       const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
-      if (cached && cached.state && (cached.state.gold || cached.state.silver || cached.state.giftnifty)) {
+      if (cached && cached.state && (cached.state.gold || cached.state.silver)) {
         hasCache = true;
         lastSlotStart = Number(cached.slotStart || 0);
-        lastGiftSlotStart = Number(cached.giftSlotStart || 0);
         metalsState = cached.state;
         renderMetalButtons();
       }
     } catch (_) {}
 
     const initialSlot = getTargetMetalSlotMs(Date.now());
-    const initialGiftSlot = getTargetGiftNiftySlotMs(Date.now());
-    if ((initialSlot && lastSlotStart !== initialSlot) || (initialGiftSlot && lastGiftSlotStart !== initialGiftSlot) || !hasCache || !metalsState.giftnifty) {
+    if ((initialSlot && lastSlotStart !== initialSlot) || !hasCache) {
       fetchMetals();
     } else {
       scheduleNextMetalRefresh();
@@ -1070,8 +1241,7 @@ document.addEventListener("DOMContentLoaded", function () {
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) return;
       const currentSlot = getTargetMetalSlotMs(Date.now());
-      const currentGiftSlot = getTargetGiftNiftySlotMs(Date.now());
-      if ((currentSlot && lastSlotStart !== currentSlot) || (currentGiftSlot && lastGiftSlotStart !== currentGiftSlot)) {
+      if (currentSlot && lastSlotStart !== currentSlot) {
         fetchMetals();
       } else {
         scheduleNextMetalRefresh();
