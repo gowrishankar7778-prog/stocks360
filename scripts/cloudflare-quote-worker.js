@@ -644,7 +644,67 @@ export default {
       }
     }
 
+async function tryFetchGiftNiftyQuote() {
+  try {
+    const res = await fetch('https://scanner.tradingview.com/global/scan', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+      },
+      body: JSON.stringify({
+        symbols: { tickers: ['NSEIX:NIFTY1!'], query: { types: [] } },
+        columns: ['close', 'change', 'change_abs', 'open', 'high', 'low', 'description', 'exchange']
+      })
+    });
+    if (!res.ok) return { ok: false };
+    const data = await res.json();
+    const row = data && Array.isArray(data.data) && data.data[0] && Array.isArray(data.data[0].d) ? data.data[0].d : null;
+    if (!row || typeof row[0] !== 'number' || !Number.isFinite(row[0])) {
+      return { ok: false };
+    }
+    const cmp = Number(row[0].toFixed(2));
+    const changeAbsRaw = typeof row[2] === 'number' && Number.isFinite(row[2]) ? row[2] : 0;
+    const prevClose = Number((cmp - changeAbsRaw).toFixed(2));
+    const dayOpen = typeof row[3] === 'number' && Number.isFinite(row[3]) ? Number(row[3].toFixed(2)) : cmp;
+    const dayHigh = typeof row[4] === 'number' && Number.isFinite(row[4]) ? Number(row[4].toFixed(2)) : cmp;
+    const dayLow = typeof row[5] === 'number' && Number.isFinite(row[5]) ? Number(row[5].toFixed(2)) : cmp;
+    const dayChange = Number((cmp - prevClose).toFixed(2));
+    const dayChangePct = typeof row[1] === 'number' && Number.isFinite(row[1])
+      ? Number(row[1].toFixed(2))
+      : (prevClose > 0 ? Number(((dayChange / prevClose) * 100).toFixed(2)) : 0);
+
+    return {
+      ok: true,
+      payload: {
+        symbol: 'GIFTNIFTY',
+        exchange: 'NSEIX',
+        cmp,
+        dayOpen,
+        dayHigh,
+        dayLow,
+        prevClose,
+        high52: null,
+        low52: null,
+        dayChange,
+        dayChangePct,
+        isGain: dayChange >= 0,
+        delayedMinutes: 15,
+        marketTime: Math.floor(Date.now() / 1000),
+        timestamp: Date.now()
+      }
+    };
+  } catch (_) {
+    return { ok: false };
+  }
+}
+
 async function resolveQuotePayload(rawSym, exchange, bseCode) {
+  if (rawSym === 'GIFTNIFTY' || rawSym === 'NSEIX:NIFTY1!') {
+    const giftAttempt = await tryFetchGiftNiftyQuote();
+    return giftAttempt.ok ? giftAttempt : { ok: false, saw404Equivalent: false };
+  }
+
   const tickerCandidates = buildTickerCandidates(rawSym, exchange, bseCode);
   let matched = null;
   let saw404Equivalent = false;
@@ -1546,9 +1606,11 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
     }
   },
 
-  // Automated 15-minute cron warmer for key indices (09:15-15:45 IST) & metals (09:00-23:55 IST), Mon-Fri only
+  // Automated 15-minute cron warmer for key indices (09:15-15:45 IST), metals (09:00-23:55 IST),
+  // and GIFT Nifty (Mon-Fri 06:30-15:40 & 16:35-23:59 IST, Tue-Sat 00:00-02:45 IST)
   async scheduled(event, env, ctx) {
     const now = Date.now();
+    let wd = '';
     let isWeekend = false;
     let totalMins = -1;
     try {
@@ -1561,7 +1623,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         hourCycle: 'h23'
       }).formatToParts(new Date(now));
       const getVal = (t) => (parts.find((p) => p.type === t) || {}).value || '';
-      const wd = getVal('weekday');
+      wd = getVal('weekday');
       isWeekend = wd === 'Sat' || wd === 'Sun';
       const hrRaw = parseInt(getVal('hour'), 10);
       const hr = hrRaw === 24 ? 0 : hrRaw;
@@ -1573,6 +1635,15 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
 
     const slot = Math.floor(now / (EDGE_CACHE_SECONDS * 1000)) * (EDGE_CACHE_SECONDS * 1000);
     const warmList = [];
+
+    const isTueToSat = wd === 'Tue' || wd === 'Wed' || wd === 'Thu' || wd === 'Fri' || wd === 'Sat';
+    const isGiftTrading =
+      (!isWeekend && totalMins >= 390 && totalMins <= 940) || // Mon-Fri 06:30 - 15:40 IST
+      (!isWeekend && totalMins >= 995) ||                     // Mon-Fri 16:35 - 23:59 IST
+      (isTueToSat && totalMins >= 0 && totalMins <= 165);     // Tue-Sat 00:00 - 02:45 IST
+    if (isGiftTrading) {
+      warmList.push({ symbol: 'GIFTNIFTY', exchange: 'NSEIX' });
+    }
 
     if (!isWeekend && totalMins >= 540 && totalMins <= 1435) {
       warmList.push(

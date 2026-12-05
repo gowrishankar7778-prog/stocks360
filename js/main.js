@@ -664,13 +664,14 @@ document.addEventListener("DOMContentLoaded", function () {
     const metaEl = document.getElementById("home-metals-meta");
     if (!stripEl || !listEl || !detailEl) return;
 
-    const CACHE_KEY = "stocks360_home_metals_cache_v3";
+    const CACHE_KEY = "stocks360_home_metals_cache_v4";
     const SLOT_MS = 15 * 60 * 1000;
     const PROXY_BASE = "https://stocks360-quotes.stocks360-app.workers.dev/quote";
 
-    let metalsState = { gold: null, silver: null, usdinr: null, updatedTs: 0 };
+    let metalsState = { gold: null, silver: null, usdinr: null, giftnifty: null, updatedTs: 0 };
     let activeMetalKey = null;
     let lastSlotStart = 0;
+    let lastGiftSlotStart = 0;
     let refreshTimerId = null;
     let metalRetryCount = 0;
 
@@ -696,7 +697,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const min = parseInt(getVal("minute"), 10);
         const sec = parseInt(getVal("second"), 10) || 0;
         if (!Number.isFinite(hr) || !Number.isFinite(min)) return null;
-        return { isWeekend: wd === "Sat" || wd === "Sun", totalMins: hr * 60 + min, sec: sec };
+        return { wd: wd, isWeekend: wd === "Sat" || wd === "Sun", totalMins: hr * 60 + min, sec: sec };
       } catch (_) {
         return null;
       }
@@ -711,6 +712,20 @@ document.addEventListener("DOMContentLoaded", function () {
       return Math.floor(ts / SLOT_MS) * SLOT_MS;
     }
 
+    // GIFT Nifty (NSE IX) hours: Mon-Fri 06:30-15:40 & 16:35-23:59 IST, Tue-Sat 00:00-02:45 IST
+    function getTargetGiftNiftySlotMs(nowMs) {
+      const ts = typeof nowMs === "number" ? nowMs : Date.now();
+      const clk = getIstClock(ts);
+      if (!clk) return null;
+      const isTueToSat = clk.wd === "Tue" || clk.wd === "Wed" || clk.wd === "Thu" || clk.wd === "Fri" || clk.wd === "Sat";
+      const isTrading =
+        (!clk.isWeekend && clk.totalMins >= 390 && clk.totalMins <= 940) ||
+        (!clk.isWeekend && clk.totalMins >= 995) ||
+        (isTueToSat && clk.totalMins >= 0 && clk.totalMins <= 165);
+      if (!isTrading) return null;
+      return Math.floor(ts / SLOT_MS) * SLOT_MS;
+    }
+
     function fmtUsd(v) {
       if (typeof v !== "number" || !Number.isFinite(v)) return "--";
       return "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -721,8 +736,15 @@ document.addEventListener("DOMContentLoaded", function () {
       return "₹" + v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
+    function fmtPoints(v) {
+      if (typeof v !== "number" || !Number.isFinite(v)) return "--";
+      return v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
     function fmtStripVal(key, v) {
-      return key === "usdinr" ? fmtInrRate(v) : fmtUsd(v);
+      if (key === "usdinr") return fmtInrRate(v);
+      if (key === "giftnifty") return fmtPoints(v);
+      return fmtUsd(v);
     }
 
     function buildMetalQuote(raw, label, subLabel) {
@@ -746,7 +768,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function collapseMetalDetail(restoreFocus) {
       if (!activeMetalKey) return;
-      const btnIdMap = { gold: "metal-btn-gold", silver: "metal-btn-silver", usdinr: "metal-btn-usdinr" };
+      const btnIdMap = { gold: "metal-btn-gold", silver: "metal-btn-silver", usdinr: "metal-btn-usdinr", giftnifty: "metal-btn-giftnifty" };
       const prevBtn = document.getElementById(btnIdMap[activeMetalKey] || "metal-btn-gold");
       activeMetalKey = null;
       detailEl.hidden = true;
@@ -762,7 +784,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function renderMetalDetail(key) {
       const m = metalsState[key];
-      const nameMap = { gold: "Gold", silver: "Silver", usdinr: "USD / INR" };
+      const nameMap = { gold: "Gold", silver: "Silver", usdinr: "USD / INR", giftnifty: "GIFT Nifty" };
       if (!m) {
         detailEl.hidden = false;
         detailEl.innerHTML = `<p style="margin:0; font-size:0.85rem; color:#64748b;">Loading ${nameMap[key] || "quote"} details...</p>`;
@@ -773,17 +795,26 @@ document.addEventListener("DOMContentLoaded", function () {
       const pillColor = isUp ? "#15803d" : "#b91c1c";
       const pillBorder = isUp ? "#bbf7d0" : "#fecaca";
       const sign = isUp ? "+" : "-";
-      const cards = [
-        { label: "Today's Open", val: fmtStripVal(key, m.dayOpen) },
-        { label: "Today's High", val: fmtStripVal(key, m.dayHigh), color: "#15803d" },
-        { label: "Today's Low", val: fmtStripVal(key, m.dayLow), color: "#b91c1c" },
-        { label: "Previous Close", val: fmtStripVal(key, m.prevClose) },
-        { label: "52-Week High", val: fmtStripVal(key, m.high52), color: "#15803d" },
-        { label: "52-Week Low", val: fmtStripVal(key, m.low52), color: "#b91c1c" }
-      ];
-      const sourceNote = key === "usdinr"
-        ? "Global Interbank Spot Rate (INR per 1 USD) &bull; 15-min delayed"
-        : "International COMEX Futures (USD per troy ounce) &bull; 15-min delayed";
+      const cards = key === "giftnifty"
+        ? [
+            { label: "Previous Close", val: fmtStripVal(key, m.prevClose) },
+            { label: "Today's Open", val: fmtStripVal(key, m.dayOpen) },
+            { label: "Today's High", val: fmtStripVal(key, m.dayHigh), color: "#15803d" },
+            { label: "Today's Low", val: fmtStripVal(key, m.dayLow), color: "#b91c1c" }
+          ]
+        : [
+            { label: "Today's Open", val: fmtStripVal(key, m.dayOpen) },
+            { label: "Today's High", val: fmtStripVal(key, m.dayHigh), color: "#15803d" },
+            { label: "Today's Low", val: fmtStripVal(key, m.dayLow), color: "#b91c1c" },
+            { label: "Previous Close", val: fmtStripVal(key, m.prevClose) },
+            { label: "52-Week High", val: fmtStripVal(key, m.high52), color: "#15803d" },
+            { label: "52-Week Low", val: fmtStripVal(key, m.low52), color: "#b91c1c" }
+          ];
+      const sourceNote = key === "giftnifty"
+        ? "GIFT Nifty 50 Index Futures (NSE IX) &bull; 15-min delayed"
+        : (key === "usdinr"
+          ? "Global Interbank Spot Rate (INR per 1 USD) &bull; 15-min delayed"
+          : "International COMEX Futures (USD per troy ounce) &bull; 15-min delayed");
 
       detailEl.hidden = false;
       detailEl.innerHTML = `
@@ -825,7 +856,8 @@ document.addEventListener("DOMContentLoaded", function () {
       [
         { key: "gold", btnId: "metal-btn-gold", title: "Gold (oz)", baseBg: "#fffbeb", baseBorder: "#fde68a", titleColor: "#92400e", unitAria: "per ounce" },
         { key: "silver", btnId: "metal-btn-silver", title: "Silver (oz)", baseBg: "#f8fafc", baseBorder: "#e2e8f0", titleColor: "#334155", unitAria: "per ounce" },
-        { key: "usdinr", btnId: "metal-btn-usdinr", title: "USD / INR", baseBg: "#f0f9ff", baseBorder: "#bae6fd", titleColor: "#0369a1", unitAria: "per US dollar" }
+        { key: "usdinr", btnId: "metal-btn-usdinr", title: "USD / INR", baseBg: "#f0f9ff", baseBorder: "#bae6fd", titleColor: "#0369a1", unitAria: "per US dollar" },
+        { key: "giftnifty", btnId: "metal-btn-giftnifty", title: "GIFT Nifty", baseBg: "#f5f3ff", baseBorder: "#ddd6fe", titleColor: "#5b21b6", unitAria: "points" }
       ].forEach(function (cfg) {
         const btn = document.getElementById(cfg.btnId);
         if (!btn) return;
@@ -855,7 +887,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
       if (metaEl && metalsState.updatedTs) {
         try {
-          const isLiveSlot = Boolean(getTargetMetalSlotMs(Date.now()));
+          const isLiveSlot = Boolean(getTargetMetalSlotMs(Date.now()) || getTargetGiftNiftySlotMs(Date.now()));
           const tStr = new Date(metalsState.updatedTs).toLocaleTimeString("en-IN", {
             timeZone: "Asia/Kolkata",
             hour: "2-digit",
@@ -886,50 +918,62 @@ document.addEventListener("DOMContentLoaded", function () {
         refreshTimerId = null;
       }
       const now = Date.now();
-      const clk = getIstClock(now);
-      if (!clk || clk.isWeekend || clk.totalMins > 1435) return;
-      if (clk.totalMins < 540) {
-        const secsTo0900 = (540 - clk.totalMins) * 60 - clk.sec;
-        refreshTimerId = setTimeout(fetchMetals, Math.max(2000, secsTo0900 * 1000 + 2000));
+      const metalSlot = getTargetMetalSlotMs(now);
+      const giftSlot = getTargetGiftNiftySlotMs(now);
+      if (metalSlot || giftSlot) {
+        const nextBoundaryMs = (Math.floor(now / SLOT_MS) + 1) * SLOT_MS;
+        refreshTimerId = setTimeout(fetchMetals, Math.max(2000, nextBoundaryMs - now + 2000));
         return;
       }
-      const nextBoundaryMs = (Math.floor(now / SLOT_MS) + 1) * SLOT_MS;
-      refreshTimerId = setTimeout(fetchMetals, Math.max(2000, nextBoundaryMs - now + 2000));
+      const clk = getIstClock(now);
+      if (clk && !clk.isWeekend && clk.totalMins < 390) {
+        const secsTo0630 = (390 - clk.totalMins) * 60 - clk.sec;
+        refreshTimerId = setTimeout(fetchMetals, Math.max(2000, secsTo0630 * 1000 + 2000));
+      }
     }
 
     async function fetchMetals() {
       const now = Date.now();
       const targetSlot = getTargetMetalSlotMs(now);
+      const targetGiftSlot = getTargetGiftNiftySlotMs(now);
       const slotParam = targetSlot ? `&slot=${targetSlot}` : "";
+      const giftSlotParam = targetGiftSlot ? `&slot=${targetGiftSlot}` : "";
+      const shouldFetchMetals = !metalsState.gold || !metalsState.silver || !metalsState.usdinr || (targetSlot && lastSlotStart !== targetSlot);
+      const shouldFetchGift = !metalsState.giftnifty || (targetGiftSlot && lastGiftSlotStart !== targetGiftSlot);
       try {
-        const [goldRes, silverRes, fxRes] = await Promise.all([
-          fetch(`${PROXY_BASE}?symbol=GC%3DF&exchange=COMMODITY${slotParam}`, { cache: "no-store" }),
-          fetch(`${PROXY_BASE}?symbol=SI%3DF&exchange=COMMODITY${slotParam}`, { cache: "no-store" }),
-          fetch(`${PROXY_BASE}?symbol=INR%3DX&exchange=FX${slotParam}`, { cache: "no-store" })
+        const [goldRes, silverRes, fxRes, giftRes] = await Promise.all([
+          shouldFetchMetals ? fetch(`${PROXY_BASE}?symbol=GC%3DF&exchange=COMMODITY${slotParam}`, { cache: "no-store" }) : Promise.resolve(null),
+          shouldFetchMetals ? fetch(`${PROXY_BASE}?symbol=SI%3DF&exchange=COMMODITY${slotParam}`, { cache: "no-store" }) : Promise.resolve(null),
+          shouldFetchMetals ? fetch(`${PROXY_BASE}?symbol=INR%3DX&exchange=FX${slotParam}`, { cache: "no-store" }) : Promise.resolve(null),
+          shouldFetchGift ? fetch(`${PROXY_BASE}?symbol=GIFTNIFTY&exchange=NSEIX${giftSlotParam}`, { cache: "no-store" }) : Promise.resolve(null)
         ]);
-        const [goldRaw, silverRaw, fxRaw] = await Promise.all([
-          goldRes.ok ? goldRes.json() : null,
-          silverRes.ok ? silverRes.json() : null,
-          fxRes.ok ? fxRes.json() : null
+        const [goldRaw, silverRaw, fxRaw, giftRaw] = await Promise.all([
+          goldRes && goldRes.ok ? goldRes.json() : null,
+          silverRes && silverRes.ok ? silverRes.json() : null,
+          fxRes && fxRes.ok ? fxRes.json() : null,
+          giftRes && giftRes.ok ? giftRes.json() : null
         ]);
-        if (goldRaw || silverRaw || fxRaw) {
+        if (goldRaw || silverRaw || fxRaw || giftRaw) {
           metalRetryCount = 0;
           const rawMktSec = Math.max(
             (goldRaw && typeof goldRaw.marketTime === "number") ? goldRaw.marketTime : 0,
             (silverRaw && typeof silverRaw.marketTime === "number") ? silverRaw.marketTime : 0,
-            (fxRaw && typeof fxRaw.marketTime === "number") ? fxRaw.marketTime : 0
+            (fxRaw && typeof fxRaw.marketTime === "number") ? fxRaw.marketTime : 0,
+            (giftRaw && typeof giftRaw.marketTime === "number") ? giftRaw.marketTime : 0
           );
-          const displayTs = targetSlot || (rawMktSec > 0 ? rawMktSec * 1000 : now);
+          const displayTs = targetSlot || targetGiftSlot || (rawMktSec > 0 ? rawMktSec * 1000 : now);
           metalsState = {
-            gold: buildMetalQuote(goldRaw, "Gold (oz)", "Gold (Global Spot • per troy oz)"),
-            silver: buildMetalQuote(silverRaw, "Silver (oz)", "Silver (Global Spot • per troy oz)"),
-            usdinr: buildMetalQuote(fxRaw, "USD / INR", "USD / INR (Global Spot Rate)"),
+            gold: goldRaw ? buildMetalQuote(goldRaw, "Gold (oz)", "Gold (Global Spot • per troy oz)") : metalsState.gold,
+            silver: silverRaw ? buildMetalQuote(silverRaw, "Silver (oz)", "Silver (Global Spot • per troy oz)") : metalsState.silver,
+            usdinr: fxRaw ? buildMetalQuote(fxRaw, "USD / INR", "USD / INR (Global Spot Rate)") : metalsState.usdinr,
+            giftnifty: giftRaw ? buildMetalQuote(giftRaw, "GIFT Nifty", "GIFT Nifty 50 Index Futures (NSE IX)") : metalsState.giftnifty,
             updatedTs: displayTs
           };
           if (targetSlot) lastSlotStart = targetSlot;
+          if (targetGiftSlot) lastGiftSlotStart = targetGiftSlot;
           renderMetalButtons();
           try {
-            localStorage.setItem(CACHE_KEY, JSON.stringify({ slotStart: targetSlot || 0, state: metalsState }));
+            localStorage.setItem(CACHE_KEY, JSON.stringify({ slotStart: lastSlotStart, giftSlotStart: lastGiftSlotStart, state: metalsState }));
           } catch (_) {}
           scheduleNextMetalRefresh();
           return;
@@ -1002,20 +1046,22 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     });
 
-    // Load cached metals immediately
+    // Load cached metals & GIFT Nifty immediately
     let hasCache = false;
     try {
       const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
-      if (cached && cached.state && (cached.state.gold || cached.state.silver)) {
+      if (cached && cached.state && (cached.state.gold || cached.state.silver || cached.state.giftnifty)) {
         hasCache = true;
         lastSlotStart = Number(cached.slotStart || 0);
+        lastGiftSlotStart = Number(cached.giftSlotStart || 0);
         metalsState = cached.state;
         renderMetalButtons();
       }
     } catch (_) {}
 
     const initialSlot = getTargetMetalSlotMs(Date.now());
-    if ((initialSlot && lastSlotStart !== initialSlot) || !hasCache) {
+    const initialGiftSlot = getTargetGiftNiftySlotMs(Date.now());
+    if ((initialSlot && lastSlotStart !== initialSlot) || (initialGiftSlot && lastGiftSlotStart !== initialGiftSlot) || !hasCache || !metalsState.giftnifty) {
       fetchMetals();
     } else {
       scheduleNextMetalRefresh();
@@ -1024,7 +1070,8 @@ document.addEventListener("DOMContentLoaded", function () {
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) return;
       const currentSlot = getTargetMetalSlotMs(Date.now());
-      if (currentSlot && lastSlotStart !== currentSlot) {
+      const currentGiftSlot = getTargetGiftNiftySlotMs(Date.now());
+      if ((currentSlot && lastSlotStart !== currentSlot) || (currentGiftSlot && lastGiftSlotStart !== currentGiftSlot)) {
         fetchMetals();
       } else {
         scheduleNextMetalRefresh();
