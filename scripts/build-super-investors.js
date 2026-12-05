@@ -205,18 +205,32 @@ function toFiniteNumber(val) {
   return Number.isFinite(n) ? n : null;
 }
 
+function formatIsoToDisplayDate(isoDate) {
+  const m = String(isoDate || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return "";
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const mon = months[Number(m[2]) - 1] || m[2];
+  return `${m[3]}-${mon}-${m[1]}`;
+}
+
 function loadScreenerStocks() {
   const srcPath = fs.existsSync(SCREENER_INDEX_PATH) ? SCREENER_INDEX_PATH : SCREENER_PATH;
   const code = fs.readFileSync(srcPath, "utf8");
+  let headerEodLabel = "";
+  const bhavMatch = code.slice(0, 600).match(/EOD-Sync:\s*bhav=(\d{4}-\d{2}-\d{2})/);
+  if (bhavMatch) {
+    const disp = formatIsoToDisplayDate(bhavMatch[1]);
+    if (disp) headerEodLabel = `Last Trading Day (${disp})`;
+  }
   const sandbox = { window: {} };
   vm.runInNewContext(
     code + "\n;if (typeof STOCKS_SCREENER_DATASET !== 'undefined') window.STOCKS_SCREENER_DATASET = STOCKS_SCREENER_DATASET;",
     sandbox
   );
   if (Array.isArray(sandbox.window.STOCKS_SCREENER_DATASET)) {
-    return sandbox.window.STOCKS_SCREENER_DATASET;
+    return { stocks: sandbox.window.STOCKS_SCREENER_DATASET, headerEodLabel };
   }
-  return [];
+  return { stocks: [], headerEodLabel };
 }
 
 function main() {
@@ -225,9 +239,9 @@ function main() {
     process.exit(1);
   }
 
-  const screenerList = loadScreenerStocks();
+  const { stocks: screenerList, headerEodLabel } = loadScreenerStocks();
   const stockMetaMap = new Map();
-  let latestEodLabel = "";
+  let latestEodLabel = headerEodLabel || "";
 
   for (const s of screenerList) {
     if (!s || !s.symbol) continue;
