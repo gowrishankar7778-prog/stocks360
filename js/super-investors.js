@@ -36,7 +36,7 @@
       return `<span style="display:inline-block; padding:1px 6px; border-radius:4px; background:#eff6ff; color:#1d4ed8; font-size:0.74rem; font-weight:700;">New</span>`;
     }
     if (h && h.activeInLatest) {
-      return `<span style="color:#64748b; font-weight:600;" title="Prior quarter shareholding history unavailable">--</span>`;
+      return `<span style="color:#64748b; font-weight:600;" title="Prior quarter shareholding history unavailable" aria-label="Prior quarter history unavailable">--</span>`;
     }
     return `<span style="display:inline-block; padding:1px 6px; border-radius:4px; background:#fef3c7; color:#92400e; font-size:0.74rem; font-weight:700;">&lt;1%</span>`;
   }
@@ -88,7 +88,7 @@
         </div>
 
         <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
-          <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:760px;">
+          <table class="stocks360-data-table" aria-label="${escapeHtml(inv.name)} disclosed equity holdings" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:760px;">
             <thead>
               <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
                 <th scope="col" style="padding:10px 12px; text-align:left;">Stock Name</th>
@@ -127,7 +127,7 @@
                     <td style="padding:10px 12px; text-align:right; color:#0f172a; font-weight:700; white-space:nowrap;">${h.estValueCr !== null ? `&#8377; ${fmtInr(h.estValueCr)}` : "--"}</td>
                     <td style="padding:10px 12px; text-align:right; color:#0f172a; font-weight:700; white-space:nowrap;">${h.cmp !== null ? `&#8377; ${fmtInr(h.cmp)}` : "--"}</td>
                     <td style="padding:10px 12px; text-align:center; white-space:nowrap;">
-                      <button type="button" class="si-10q-toggle-btn" data-target="${rowId}" aria-expanded="false" aria-controls="${rowId}" style="padding:5px 10px; font-size:0.76rem; font-weight:700; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; cursor:pointer;">
+                      <button type="button" class="si-10q-toggle-btn" data-target="${rowId}" data-stock-name="${escapeHtml(h.name)}" aria-label="View 10-quarter history for ${escapeHtml(h.name)}" aria-expanded="false" aria-controls="${rowId}" style="padding:5px 10px; font-size:0.76rem; font-weight:700; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; cursor:pointer;">
                         View 10Q
                       </button>
                     </td>
@@ -206,6 +206,14 @@
       toggleBtn.addEventListener("click", () => {
         showAllInvestors = !showAllInvestors;
         renderDirectorySection();
+        const newToggleBtn = document.getElementById("btn-toggle-all-investors");
+        if (newToggleBtn) newToggleBtn.focus();
+        const srEl = document.getElementById("super-investor-sr-status");
+        if (srEl) {
+          srEl.textContent = showAllInvestors
+            ? `Showing all ${all.length} Super Investors.`
+            : `Showing top ${Math.min(INITIAL_VISIBLE_COUNT, all.length)} Super Investors.`;
+        }
       });
     }
   }
@@ -222,12 +230,15 @@
     portEl.querySelectorAll(".si-10q-toggle-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const targetId = btn.getAttribute("data-target");
+        const stockName = btn.getAttribute("data-stock-name") || "this stock";
         const row = targetId ? document.getElementById(targetId) : null;
         if (!row) return;
         const expanded = btn.getAttribute("aria-expanded") === "true";
-        btn.setAttribute("aria-expanded", expanded ? "false" : "true");
-        btn.textContent = expanded ? "View 10Q" : "Hide 10Q";
-        row.hidden = expanded;
+        const nextExpanded = !expanded;
+        btn.setAttribute("aria-expanded", nextExpanded ? "true" : "false");
+        btn.setAttribute("aria-label", `${nextExpanded ? "Hide" : "View"} 10-quarter history for ${stockName}`);
+        btn.textContent = nextExpanded ? "Hide 10Q" : "View 10Q";
+        row.hidden = !nextExpanded;
       });
     });
 
@@ -242,6 +253,11 @@
     setInvestorInUrl(id);
     renderDirectorySection();
     renderPortfolioSection(focusHeading);
+    const srEl = document.getElementById("super-investor-sr-status");
+    const inv = dataset && Array.isArray(dataset.investors) ? dataset.investors.find((i) => i.id === id) : null;
+    if (srEl && inv) {
+      srEl.textContent = `Loaded ${inv.name} portfolio with ${inv.activeCount} active holdings.`;
+    }
   }
 
   function findInvestorMatches(query) {
