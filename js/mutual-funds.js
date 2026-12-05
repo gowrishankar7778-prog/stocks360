@@ -290,10 +290,10 @@
         <div class="focused-nav-bar" role="navigation" aria-label="AMC navigation">
           <div class="focused-nav-group">
             <button type="button" id="mf-amc-back-btn" class="nav-back-btn primary-back" aria-label="Go back to mutual fund search">
-              <span aria-hidden="true">&#8592;</span> Go Back to Mutual Funds Search &amp; All AMCs
+              Go Back to Mutual Funds Search &amp; All AMCs
             </button>
             <a href="index.html" class="nav-back-btn" aria-label="Go back to Stocks 360 homepage">
-              <span aria-hidden="true">&#8592;</span> Go Back to Home
+              Go Back to Home
             </a>
           </div>
           <span class="focused-nav-hint">Press Esc to clear</span>
@@ -422,10 +422,10 @@
         <div class="focused-nav-bar" role="navigation" aria-label="Mutual Fund Overview navigation">
           <div class="focused-nav-group">
             <button type="button" id="mf-back-to-search-btn" class="nav-back-btn primary-back" aria-label="Go back to mutual fund search and AMCs">
-              <span aria-hidden="true">&#8592;</span> Go Back to Mutual Funds Search &amp; AMCs
+              Go Back to Mutual Funds Search &amp; AMCs
             </button>
             <a href="index.html" class="nav-back-btn" aria-label="Go back to Stocks 360 homepage">
-              <span aria-hidden="true">&#8592;</span> Go Back to Home
+              Go Back to Home
             </a>
           </div>
           <span class="focused-nav-hint">Press Esc to return</span>
@@ -883,16 +883,26 @@
   function renderSuggestionsDropdown() {
     const listEl = document.getElementById("mf-search-suggestions");
     const inputEl = document.getElementById("mf-search");
+    const srEl = document.getElementById("mf-sr-status");
     if (!listEl || !inputEl) return;
 
     if (currentSuggestions.length === 0) {
       listEl.hidden = true;
       inputEl.setAttribute("aria-expanded", "false");
+      inputEl.setAttribute("aria-activedescendant", "");
+      if (srEl) srEl.textContent = "";
       return;
     }
 
     listEl.hidden = false;
     inputEl.setAttribute("aria-expanded", "true");
+    inputEl.setAttribute(
+      "aria-activedescendant",
+      activeSuggestionIndex >= 0 ? `mf-sug-item-${activeSuggestionIndex}` : ""
+    );
+    if (srEl) {
+      srEl.textContent = `${currentSuggestions.length} suggestion${currentSuggestions.length === 1 ? "" : "s"} available. Use Up and Down arrows to select.`;
+    }
 
     listEl.innerHTML = currentSuggestions
       .map((item, idx) => {
@@ -954,8 +964,15 @@
   function selectSuggestion(item) {
     const listEl = document.getElementById("mf-search-suggestions");
     const inputEl = document.getElementById("mf-search");
+    const srEl = document.getElementById("mf-sr-status");
     if (listEl) listEl.hidden = true;
-    if (inputEl) inputEl.setAttribute("aria-expanded", "false");
+    if (inputEl) {
+      inputEl.setAttribute("aria-expanded", "false");
+      inputEl.setAttribute("aria-activedescendant", "");
+    }
+    if (srEl && item) {
+      srEl.textContent = `Loaded ${item.title || item.amcName || "selection"}.`;
+    }
     currentSuggestions = [];
     activeSuggestionIndex = -1;
 
@@ -1214,7 +1231,7 @@
   function init() {
     bindEvents();
 
-    fetch("data/mutual-funds/top-mutual-funds.json?v=101")
+    fetch(`data/mutual-funds/top-mutual-funds.json?t=${Date.now()}`, { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : Promise.reject()))
       .then((data) => {
         allFunds = data.funds || [];

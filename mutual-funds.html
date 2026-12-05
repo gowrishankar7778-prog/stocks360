@@ -39,7 +39,7 @@
         <div class="focused-nav-bar" role="navigation" aria-label="Mutual Funds page navigation">
           <div class="focused-nav-group">
             <a href="index.html" class="nav-back-btn" id="mf-page-back-home" aria-label="Go back to Stocks 360 homepage">
-              <span aria-hidden="true">&#8592;</span> Go Back to Home
+              Go Back to Home
             </a>
           </div>
         </div>
@@ -63,9 +63,11 @@
                 id="mf-search"
                 placeholder="Search AMC (e.g. HDFC, SBI, PPFAS, ICICI, Nippon, Kotak) or Mutual Fund..."
                 aria-label="Search AMC or Mutual Fund"
+                role="combobox"
                 aria-autocomplete="list"
                 aria-controls="mf-search-suggestions"
                 aria-expanded="false"
+                aria-activedescendant=""
                 autocomplete="off"
                 style="width:100%; padding:12px 14px; font-size:0.96rem; border:1px solid #cbd5e1; border-radius:8px; color:#0f172a; background:#ffffff;"
               >
@@ -76,6 +78,7 @@
                 hidden
                 style="position:absolute; top:calc(100% + 4px); left:0; right:0; z-index:1000; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 10px 24px rgba(15,23,42,0.12); max-height:340px; overflow-y:auto; list-style:none; margin:0; padding:0;"
               ></ul>
+              <div id="mf-sr-status" class="sr-only" aria-live="polite" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap;"></div>
             </div>
           </div>
 
@@ -89,13 +92,13 @@
         </section>
 
         <!-- STOCK HOLDINGS RESULTS CONTAINER (Shown when navigated from See This Stock in Mutual Funds) -->
-        <section id="mf-stock-holdings-section" aria-live="polite" hidden></section>
+        <section id="mf-stock-holdings-section" hidden></section>
 
         <!-- AMC SCHEMES LIST CONTAINER (Shown when user searches an AMC) -->
-        <section id="mf-amc-results-section" aria-live="polite" hidden></section>
+        <section id="mf-amc-results-section" hidden></section>
 
         <!-- 4-HEADING MUTUAL FUND SCHEME OVERVIEW -->
-        <section id="mf-scheme-overview-section" aria-live="polite" hidden></section>
+        <section id="mf-scheme-overview-section" hidden></section>
 
       </div>
     </div>
@@ -116,7 +119,7 @@
   <script src="js/firebase-config.js?v=101"></script>
   <script src="js/auth.js?v=106"></script>
   <script src="js/accessibility.js?v=102"></script>
-  <script src="js/mutual-funds.js?v=102"></script>
+  <script src="js/mutual-funds.js?v=103"></script>
   <script src="js/smart-assist.js?v=102"></script>
 </body>
 </html>
