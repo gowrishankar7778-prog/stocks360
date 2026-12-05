@@ -433,24 +433,16 @@ document.addEventListener("DOMContentLoaded", function () {
             { label: "Today's Low", val: typeof item.dayLow === "number" ? fmtNum(item.dayLow) : "--", color: "#b91c1c" }
           ];
 
-      const titleText = isVix ? "India VIX (Volatility Index)" : "GIFT Nifty 50 Index Futures (NSE IX)";
-      const subNote = isVix
-        ? "NSE India VIX (Expected 30-Day Annualized Volatility) &bull; Mon&ndash;Fri 09:15&ndash;15:30 IST"
-        : "NSE IX (GIFT City) &bull; Mon&ndash;Fri 06:30&ndash;15:40 &amp; 16:35&ndash;02:45 IST &bull; 15-min delayed";
+      const titleText = isVix ? "India VIX" : "GIFT Nifty";
 
       detailEl.hidden = false;
       detailEl.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid #e2e8f0;">
-          <div>
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <strong style="font-size:0.96rem; color:#0f172a;">${titleText}</strong>
-              <span style="font-size:0.82rem; font-weight:700; padding:2px 8px; border-radius:999px; background:${pillBg}; color:${pillColor}; border:1px solid ${pillBorder};">
-                ${sign}${fmtNum(Math.abs(item.dayChange || 0))} (${isUp ? "+" : ""}${(item.dayChangePct || 0).toFixed(2)}%)
-              </span>
-            </div>
-            <div style="font-size:0.75rem; color:#64748b; margin-top:3px;">
-              ${subNote}
-            </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong style="font-size:0.96rem; color:#0f172a;">${titleText}</strong>
+            <span style="font-size:0.82rem; font-weight:700; padding:2px 8px; border-radius:999px; background:${pillBg}; color:${pillColor}; border:1px solid ${pillBorder};">
+              ${sign}${fmtNum(Math.abs(item.dayChange || 0))} (${isUp ? "+" : ""}${(item.dayChangePct || 0).toFixed(2)}%)
+            </span>
           </div>
           <button type="button" id="home-indices-close-btn" aria-label="Close index details" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:3px 9px; font-size:0.78rem; font-weight:700; color:#475569; cursor:pointer;">Close</button>
         </div>
@@ -496,7 +488,6 @@ document.addEventListener("DOMContentLoaded", function () {
           <span style="display:inline-flex; align-items:center; gap:6px;">
             <span style="font-weight:800; color:#0f172a;">${priceTxt}</span>
             <span style="font-weight:700; color:${color}; font-size:0.8rem;">${chgTxt}</span>
-            <span aria-hidden="true" style="font-size:0.7rem; color:#64748b;">${isOpen ? "&#9650;" : "&#9660;"}</span>
           </span>
         </button>
       `;
@@ -1063,7 +1054,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const sourceNote = key === "usdinr"
         ? "Global Interbank Spot Rate (INR per 1 USD) &bull; 15-min delayed"
         : (key === "brent"
-          ? "ICE Brent Crude Oil Futures (USD per barrel) &bull; 15-min delayed"
+          ? ""
           : "International COMEX Futures (USD per troy ounce) &bull; 15-min delayed");
 
       detailEl.hidden = false;
@@ -1076,9 +1067,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 ${sign}${fmtStripVal(key, Math.abs(m.dayChange))} (${isUp ? "+" : ""}${m.dayChangePct.toFixed(2)}%)
               </span>
             </div>
-            <div style="font-size:0.75rem; color:#64748b; margin-top:3px;">
-              ${sourceNote}
-            </div>
+            ${sourceNote ? `<div style="font-size:0.75rem; color:#64748b; margin-top:3px;">${sourceNote}</div>` : ""}
           </div>
           <button type="button" id="home-metals-close-btn" aria-label="Close rate details" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:3px 9px; font-size:0.78rem; font-weight:700; color:#475569; cursor:pointer;">Close</button>
         </div>
@@ -1220,7 +1209,7 @@ document.addEventListener("DOMContentLoaded", function () {
             gold: goldRaw ? buildMetalQuote(goldRaw, "Gold (oz)", "Gold (Global Spot • per troy oz)") : metalsState.gold,
             silver: silverRaw ? buildMetalQuote(silverRaw, "Silver (oz)", "Silver (Global Spot • per troy oz)") : metalsState.silver,
             usdinr: fxRaw ? buildMetalQuote(fxRaw, "USD / INR", "USD / INR (Global Spot Rate)") : metalsState.usdinr,
-            brent: brentRaw ? buildMetalQuote(brentRaw, "Brent Crude", "ICE Brent Crude Futures (USD / bbl)") : metalsState.brent,
+            brent: brentRaw ? buildMetalQuote(brentRaw, "Brent Crude", "Brent Crude (USD / bbl)") : metalsState.brent,
             updatedTs: displayTs
           };
           if (targetSlot) lastSlotStart = targetSlot;
