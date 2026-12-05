@@ -14,10 +14,21 @@ const path = require('path');
 const https = require('https');
 
 const OUT_DIR = path.join(__dirname, '..', 'data', 'mutual-funds');
+const HISTORY_DIR = path.join(OUT_DIR, 'history');
 const OUT_FILE = path.join(OUT_DIR, 'top-mutual-funds.json');
 
 if (!fs.existsSync(OUT_DIR)) {
   fs.mkdirSync(OUT_DIR, { recursive: true });
+}
+if (!fs.existsSync(HISTORY_DIR)) {
+  fs.mkdirSync(HISTORY_DIR, { recursive: true });
+}
+
+function getAmcSlug(fundHouse) {
+  return String(fundHouse || 'other')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'other';
 }
 
 function fetchAmfiNavs(url = 'https://www.amfiindia.com/spages/NAVAll.txt', redirectsLeft = 5) {
@@ -75,10 +86,10 @@ function parseMfApiDate(ddmmyyyy) {
   return new Date(Date.UTC(yyyy, mm - 1, dd));
 }
 
-async function enrichWithMfApiHistory(schemes) {
+async function enrichWithMfApiHistory(schemes, sipShardsByAmc) {
   if (!Array.isArray(schemes) || schemes.length === 0) return;
   let enriched = 0;
-  const CHUNK = 8;
+  const CHUNK = 16;
   for (let i = 0; i < schemes.length; i += CHUNK) {
     const batch = schemes.slice(i, i + CHUNK);
     await Promise.all(batch.map(async (scheme) => {
@@ -263,12 +274,19 @@ async function enrichWithMfApiHistory(schemes) {
         if (sipNavs.length > 0 && sipNavs[sipNavs.length - 1][0] !== lastPt.ms) {
           sipNavs.push([lastPt.ms, Number(lastPt.nav.toFixed(4))]);
         }
-        if (sipNavs.length >= 6) scheme.sipNavs = sipNavs;
+        if (sipNavs.length >= 6 && sipShardsByAmc) {
+          const slug = getAmcSlug(scheme.fundHouse);
+          if (!sipShardsByAmc[slug]) sipShardsByAmc[slug] = {};
+          sipShardsByAmc[slug][String(scheme.schemeCode)] = sipNavs;
+        }
       }
       enriched++;
     }));
+    if ((i + CHUNK) % 320 === 0 || i + CHUNK >= schemes.length) {
+      console.log(`  ...MFAPI progress: ${Math.min(i + CHUNK, schemes.length)} / ${schemes.length} schemes (${enriched} enriched)`);
+    }
   }
-  console.log(`✓ Enriched ${enriched} flagship schemes with real AMFI historical NAV returns & volatility ratios (via api.mfapi.in).`);
+  console.log(`✓ Enriched ${enriched} schemes with real AMFI historical NAV returns, risk ratios & SIP shards (via api.mfapi.in).`);
 }
 
 const CURATED_SCHEMES = [
@@ -1422,9 +1440,27 @@ async function updateMutualFunds() {
     }
   });
 
-  // Enrich top flagship schemes with real AMFI historical NAV returns & volatility ratios via api.mfapi.in
-  const flagshipTargets = finalFunds.filter(f => f.isTopQuickPill || curatedByName.has(String(f.shortName || '').toLowerCase())).slice(0, 60);
-  await enrichWithMfApiHistory(flagshipTargets);
+  // Enrich all core schemes (or --limit=N if specified) with real AMFI historical NAV returns, risk ratios & per-AMC SIP shards
+  const limitArg = process.argv.find((a) => a.startsWith('--limit='));
+  const maxEnrich = limitArg ? Math.max(1, parseInt(limitArg.split('=')[1], 10) || finalFunds.length) : finalFunds.length;
+  const targets = finalFunds.slice(0, maxEnrich);
+  const sipShardsByAmc = {};
+  await enrichWithMfApiHistory(targets, sipShardsByAmc);
+
+  let shardFilesWritten = 0;
+  for (const [slug, shardObj] of Object.entries(sipShardsByAmc)) {
+    const shardPath = path.join(HISTORY_DIR, `${slug}.json`);
+    let merged = shardObj;
+    if (fs.existsSync(shardPath)) {
+      try {
+        const prevShard = JSON.parse(fs.readFileSync(shardPath, 'utf8'));
+        merged = { ...prevShard, ...shardObj };
+      } catch (_) {}
+    }
+    fs.writeFileSync(shardPath, JSON.stringify(merged), 'utf8');
+    shardFilesWritten++;
+  }
+  console.log(`Saved ${shardFilesWritten} per-AMC SIP history shards to ${HISTORY_DIR}`);
 
   const uniqueAmcsCount = new Set(finalFunds.map(f => f.fundHouse)).size;
   const totalPlansInFeed = finalFunds.reduce((sum, f) => sum + (Array.isArray(f.plans) ? f.plans.length : 1), 0);

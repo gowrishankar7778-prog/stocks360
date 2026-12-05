@@ -86,6 +86,24 @@
   let currentSuggestions = [];
   let activeSuggestionIndex = -1;
   const mfApiCache = new Map();
+  const amcShardCache = new Map();
+
+  function getAmcSlug(fundHouse) {
+    return String(fundHouse || "other")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "other";
+  }
+
+  function fetchAmcSipShard(fundHouse) {
+    const slug = getAmcSlug(fundHouse);
+    if (amcShardCache.has(slug)) return amcShardCache.get(slug);
+    const p = fetch(`data/mutual-funds/history/${encodeURIComponent(slug)}.json?t=${Date.now()}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : {}))
+      .catch(() => ({}));
+    amcShardCache.set(slug, p);
+    return p;
+  }
 
   function fmtNavChangeHtml(obj, compact) {
     if (!obj || typeof obj.navChange !== "number" || typeof obj.navChangePct !== "number") {
@@ -1126,12 +1144,25 @@
     }
     if (precomputedNavPoints.length >= 6) {
       updateSipOutput();
+    } else {
+      fetchAmcSipShard(scheme.fundHouse).then((shard) => {
+        if (!activeScheme || activeScheme.schemeCode !== scheme.schemeCode) return;
+        const raw = shard && shard[String(currentPlanCode)];
+        if (Array.isArray(raw) && raw.length >= 6) {
+          currentNavPoints = raw.map((pair) => ({ ms: Number(pair[0]), nav: Number(pair[1]) })).filter((p) => p.ms > 0 && p.nav > 0);
+          isLoadingPlanData = false;
+          updateSipOutput();
+        }
+      });
     }
     if (currentRisk || precomputedExtra) {
       if (riskGrid) riskGrid.innerHTML = buildRiskCardsHtml(currentRisk, false, currentExtraMetrics);
     }
-    if (!precomputedExtra || precomputedNavPoints.length < 6 || !currentReturns || Object.keys(currentReturns).length === 0) {
+    if (!precomputedExtra || !currentReturns || Object.keys(currentReturns).length === 0) {
       hydrateMfApiForPlan(currentPlanCode);
+    } else {
+      isLoadingPlanData = false;
+      updateSipOutput();
     }
     updateDirectVsRegularGap();
 
