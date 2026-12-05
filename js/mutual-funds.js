@@ -7,7 +7,10 @@
   const RISK_RATIO_DEFINITIONS = {
     "Standard Deviation": "Standard Deviation measures the annualized volatility of the mutual fund's daily NAV returns over the trailing 1-year window. A lower Standard Deviation indicates steadier returns.",
     "Sharpe Ratio": "Sharpe Ratio measures risk-adjusted return — excess annualized NAV return above the 6.5% risk-free rate per unit of annualized Standard Deviation. Higher is better.",
-    "Sortino Ratio": "Sortino Ratio measures excess annualized NAV return per unit of downside deviation (negative daily returns only). A higher Sortino Ratio indicates stronger downside protection."
+    "Sortino Ratio": "Sortino Ratio measures excess annualized NAV return per unit of downside deviation (negative daily returns only). A higher Sortino Ratio indicates stronger downside protection.",
+    "Max Drawdown (3Y)": "Maximum Drawdown measures the largest peak-to-trough percentage drop in daily NAV over the trailing 3 years. Smaller drops indicate stronger capital preservation.",
+    "1Y Rolling Return": "1-Year Rolling Returns measure average, minimum, and maximum 1-year returns across every monthly rolling window in the fund's AMFI NAV history.",
+    "3Y Rolling Return": "3-Year Rolling Returns (CAGR) measure average, minimum, and maximum 3-year annualized returns across monthly rolling windows, showing consistency across market cycles."
   };
 
   const AMC_WEBSITES = {
@@ -201,18 +204,171 @@
           };
         }
 
+        const navPoints = [];
+        for (let k = rows.length - 1; k >= 0; k--) {
+          const dMs = parseMfApiDate(rows[k].date);
+          const v = parseFloat(rows[k].nav);
+          if (dMs !== null && v > 0) navPoints.push({ ms: dMs, nav: v });
+        }
+
+        // 52W High / Low NAV
+        const cutoff52W = latestMs - 365 * 86400000;
+        let nav52WHigh = null;
+        let nav52WLow = null;
+        for (let k = navPoints.length - 1; k >= 0; k--) {
+          if (navPoints[k].ms < cutoff52W) break;
+          const v = navPoints[k].nav;
+          if (nav52WHigh === null || v > nav52WHigh) nav52WHigh = v;
+          if (nav52WLow === null || v < nav52WLow) nav52WLow = v;
+        }
+
+        // Max Drawdown (trailing 3 years or available history)
+        const cutoff3Y = latestMs - 3 * 365.25 * 86400000;
+        let peakNav = 0;
+        let maxDrawdownPct = null;
+        for (let k = 0; k < navPoints.length; k++) {
+          if (navPoints[k].ms < cutoff3Y && navPoints[navPoints.length - 1].ms - navPoints[0].ms >= 365 * 86400000) {
+            continue;
+          }
+          const v = navPoints[k].nav;
+          if (v > peakNav) peakNav = v;
+          if (peakNav > 0) {
+            const dd = ((v - peakNav) / peakNav) * 100;
+            if (maxDrawdownPct === null || dd < maxDrawdownPct) maxDrawdownPct = dd;
+          }
+        }
+        if (maxDrawdownPct !== null) {
+          maxDrawdownPct = Number(maxDrawdownPct.toFixed(1));
+        }
+
+        // Rolling Returns (1Y and 3Y, sampled monthly)
+        const computeRolling = (yearsWindow) => {
+          if (navPoints.length < 30) return null;
+          const winMs = yearsWindow * 365.25 * 86400000;
+          const vals = [];
+          let lastSampleMs = 0;
+          let startIdx = 0;
+          for (let k = 0; k < navPoints.length; k++) {
+            const endPt = navPoints[k];
+            if (endPt.ms - navPoints[0].ms < winMs * 0.92) continue;
+            if (lastSampleMs && endPt.ms - lastSampleMs < 25 * 86400000) continue;
+            const targetStart = endPt.ms - winMs;
+            while (startIdx + 1 < k && navPoints[startIdx + 1].ms <= targetStart) {
+              startIdx++;
+            }
+            const startPt = navPoints[startIdx];
+            const actualYears = (endPt.ms - startPt.ms) / (365.25 * 86400000);
+            if (startPt.nav > 0 && actualYears >= yearsWindow * 0.85) {
+              const ann = yearsWindow === 1
+                ? ((endPt.nav / startPt.nav) - 1) * 100
+                : (Math.pow(endPt.nav / startPt.nav, 1 / actualYears) - 1) * 100;
+              if (Number.isFinite(ann)) {
+                vals.push(ann);
+                lastSampleMs = endPt.ms;
+              }
+            }
+          }
+          if (vals.length < 3) return null;
+          const min = Number(Math.min(...vals).toFixed(1));
+          const max = Number(Math.max(...vals).toFixed(1));
+          const avg = Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1));
+          const posPct = Math.round((vals.filter((v) => v > 0).length / vals.length) * 100);
+          return { min, max, avg, posPct, count: vals.length };
+        };
+
+        const rolling1Y = computeRolling(1);
+        const rolling3Y = computeRolling(3);
+
         return {
           returns,
           riskRatios,
           latestNav,
           latestDate: rows[0].date,
+          nav52WHigh: nav52WHigh !== null ? Number(nav52WHigh.toFixed(2)) : null,
+          nav52WLow: nav52WLow !== null ? Number(nav52WLow.toFixed(2)) : null,
+          maxDrawdownPct,
+          rolling1Y,
+          rolling3Y,
+          navPoints,
           status: "loaded"
         };
       })
-      .catch(() => ({ returns: {}, riskRatios: null, status: "unavailable" }));
+      .catch(() => ({ returns: {}, riskRatios: null, navPoints: [], status: "unavailable" }));
 
     mfApiCache.set(code, promise);
     return promise;
+  }
+
+  function computeHistoricalSipXirr(navPoints, monthlyAmount, years) {
+    if (!Array.isArray(navPoints) || navPoints.length < 20 || !(monthlyAmount > 0)) return null;
+    const latestPt = navPoints[navPoints.length - 1];
+    const startTargetMs = latestPt.ms - years * 365.25 * 86400000;
+    if (navPoints[0].ms > startTargetMs + 45 * 86400000) {
+      return { insufficientHistory: true };
+    }
+
+    const totalMonths = years * 12;
+    const cashflows = [];
+    let totalUnits = 0;
+    let totalInvested = 0;
+    let ptr = 0;
+
+    for (let m = 0; m < totalMonths; m++) {
+      const targetMs = startTargetMs + m * (30.4375 * 86400000);
+      while (ptr < navPoints.length - 1 && navPoints[ptr].ms < targetMs) {
+        ptr++;
+      }
+      const pt = navPoints[ptr];
+      if (!pt || pt.ms > latestPt.ms - 10 * 86400000) break;
+      totalUnits += monthlyAmount / pt.nav;
+      totalInvested += monthlyAmount;
+      cashflows.push({ ms: pt.ms, amount: -monthlyAmount });
+    }
+
+    if (cashflows.length < 6 || totalInvested <= 0) return { insufficientHistory: true };
+    const currentValue = totalUnits * latestPt.nav;
+    cashflows.push({ ms: latestPt.ms, amount: currentValue });
+
+    const t0 = cashflows[0].ms;
+    const npv = (rate) => {
+      let sum = 0;
+      for (let i = 0; i < cashflows.length; i++) {
+        const yrs = (cashflows[i].ms - t0) / (365.25 * 86400000);
+        sum += cashflows[i].amount / Math.pow(1 + rate, yrs);
+      }
+      return sum;
+    };
+    const dNpv = (rate) => {
+      let sum = 0;
+      for (let i = 0; i < cashflows.length; i++) {
+        const yrs = (cashflows[i].ms - t0) / (365.25 * 86400000);
+        if (yrs > 0) sum -= (yrs * cashflows[i].amount) / Math.pow(1 + rate, yrs + 1);
+      }
+      return sum;
+    };
+
+    let rate = 0.12;
+    for (let iter = 0; iter < 40; iter++) {
+      const f = npv(rate);
+      const df = dNpv(rate);
+      if (Math.abs(df) < 1e-9) break;
+      const next = rate - f / df;
+      if (!Number.isFinite(next) || next <= -0.99) break;
+      if (Math.abs(next - rate) < 1e-6) { rate = next; break; }
+      rate = next;
+    }
+
+    const xirrPct = Number.isFinite(rate) && rate > -0.99 ? Number((rate * 100).toFixed(1)) : null;
+    const absGainPct = Number((((currentValue / totalInvested) - 1) * 100).toFixed(1));
+    return {
+      insufficientHistory: false,
+      installments: cashflows.length - 1,
+      totalInvested: Math.round(totalInvested),
+      totalUnits: Number(totalUnits.toFixed(2)),
+      currentValue: Math.round(currentValue),
+      absGainPct,
+      xirrPct
+    };
   }
 
   function getAmcList() {
@@ -237,6 +393,142 @@
     if (visible && typeof sec.removeAttribute === "function") {
       sec.removeAttribute("hidden");
     }
+  }
+
+  const CATEGORY_FILTERS = [
+    { label: "Flexi Cap", match: /flexi\s*cap/i },
+    { label: "Large Cap", match: /large\s*cap/i },
+    { label: "Mid Cap", match: /mid\s*cap/i },
+    { label: "Small Cap", match: /small\s*cap/i },
+    { label: "ELSS", match: /elss/i },
+    { label: "Index / ETF", match: /index|etf/i },
+    { label: "Hybrid", match: /hybrid|balanced|arbitrage|equity savings/i },
+    { label: "Debt", match: /debt|liquid|gilt|corporate bond|short duration|overnight/i }
+  ];
+
+  function renderCategoryPills() {
+    const catContainer = document.getElementById("mf-category-pills");
+    if (!catContainer) return;
+    catContainer.innerHTML = CATEGORY_FILTERS
+      .map(
+        (c) => `<button type="button" class="quick-ticker-pill mf-category-pill-btn" data-category="${escapeHtml(c.label)}" style="cursor:pointer; padding:6px 14px; font-size:0.84rem; font-weight:600; border-radius:20px; background:#f8fafc; color:#1e293b; border:1px solid #cbd5e1; transition:all 0.15s ease;">
+          ${escapeHtml(c.label)}
+        </button>`
+      )
+      .join("");
+    catContainer.querySelectorAll(".mf-category-pill-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const cat = btn.getAttribute("data-category");
+        if (cat) renderCategorySchemesView(cat, "3Y");
+      });
+    });
+  }
+
+  function renderCategorySchemesView(categoryLabel, sortBy) {
+    const filterObj = CATEGORY_FILTERS.find((c) => c.label === categoryLabel);
+    if (!filterObj) return;
+    const amcSection = document.getElementById("mf-amc-results-section");
+    const overviewSection = document.getElementById("mf-scheme-overview-section");
+    if (!amcSection) return;
+
+    const matching = allFunds.filter((f) => filterObj.match.test(String(f.category || "")));
+    const sortKey = sortBy || "3Y";
+    matching.sort((a, b) => {
+      const ra = a.returns || {};
+      const rb = b.returns || {};
+      const ka = a.riskRatios || {};
+      const kb = b.riskRatios || {};
+      if (sortKey === "5Y") return (rb["5Y"] ?? -999) - (ra["5Y"] ?? -999);
+      if (sortKey === "1Y") return (rb["1Y"] ?? -999) - (ra["1Y"] ?? -999);
+      if (sortKey === "sharpe") return (kb.sharpe ?? -999) - (ka.sharpe ?? -999);
+      return (rb["3Y"] ?? -999) - (ra["3Y"] ?? -999);
+    });
+
+    amcSection.hidden = false;
+    if (overviewSection) overviewSection.hidden = true;
+    setMfSearchSectionVisible(false);
+
+    amcSection.innerHTML = `
+      <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:22px; margin-bottom:24px; box-shadow:0 1px 4px rgba(15,23,42,0.04);">
+        <div class="focused-nav-bar" role="navigation" aria-label="Category navigation">
+          <div class="focused-nav-group">
+            <button type="button" id="mf-cat-back-btn" class="nav-back-btn primary-back" aria-label="Go back to mutual fund search">
+              Go Back to Mutual Funds Search &amp; Categories
+            </button>
+            <a href="index.html" class="nav-back-btn" aria-label="Go back to Stocks 360 homepage">
+              Go Back to Home
+            </a>
+          </div>
+          <span class="focused-nav-hint">Press Esc to clear</span>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px; border-bottom:1px solid #e2e8f0; padding-bottom:12px;">
+          <h2 id="mf-cat-heading" tabindex="-1" style="font-size:1.3rem; color:#0f172a; margin:0; font-weight:700;">
+            ${escapeHtml(categoryLabel)} Mutual Funds (${matching.length} Schemes)
+          </h2>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <label for="mf-cat-sort" style="font-size:0.82rem; font-weight:600; color:#475569;">Sort by</label>
+            <select id="mf-cat-sort" style="padding:7px 12px; font-size:0.86rem; font-weight:600; color:#0f172a; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer;">
+              <option value="3Y"${sortKey === "3Y" ? " selected" : ""}>3Y CAGR</option>
+              <option value="5Y"${sortKey === "5Y" ? " selected" : ""}>5Y CAGR</option>
+              <option value="1Y"${sortKey === "1Y" ? " selected" : ""}>1Y Return</option>
+              <option value="sharpe"${sortKey === "sharpe" ? " selected" : ""}>Sharpe Ratio</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+          <table aria-label="${escapeHtml(categoryLabel)} mutual funds list" style="width:100%; border-collapse:collapse; min-width:640px; font-size:0.9rem;">
+            <thead>
+              <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; text-align:left;">
+                <th scope="col" style="padding:11px 14px; color:#1e293b; font-weight:700;">Scheme Name</th>
+                <th scope="col" style="padding:11px 14px; color:#1e293b; font-weight:700; text-align:right;">Latest NAV (&#8377;)</th>
+                <th scope="col" style="padding:11px 14px; color:#1e293b; font-weight:700; text-align:right;">1Y</th>
+                <th scope="col" style="padding:11px 14px; color:#1e293b; font-weight:700; text-align:right;">3Y CAGR</th>
+                <th scope="col" style="padding:11px 14px; color:#1e293b; font-weight:700; text-align:right;">5Y CAGR</th>
+                <th scope="col" style="padding:11px 14px; color:#1e293b; font-weight:700; text-align:right;">Sharpe</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${matching.slice(0, 80).map((s, i) => {
+                const r = s.returns || {};
+                const rk = s.riskRatios || {};
+                return `
+                  <tr class="mf-amc-scheme-row" data-code="${escapeHtml(s.schemeCode)}" tabindex="0" role="button" aria-label="Open ${escapeHtml(s.name)}" style="cursor:pointer; background:${i % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
+                    <td style="padding:12px 14px; font-weight:700; color:#2563eb;">${escapeHtml(s.shortName || s.name)}</td>
+                    <td style="padding:12px 14px; text-align:right; font-weight:600; color:#0f172a;">&#8377; ${Number(s.nav).toFixed(2)}</td>
+                    <td style="padding:12px 14px; text-align:right; color:#0f172a;">${r["1Y"] !== undefined && r["1Y"] !== null ? `${r["1Y"]}%` : "--"}</td>
+                    <td style="padding:12px 14px; text-align:right; font-weight:700; color:#0f172a;">${r["3Y"] !== undefined && r["3Y"] !== null ? `${r["3Y"]}%` : "--"}</td>
+                    <td style="padding:12px 14px; text-align:right; color:#0f172a;">${r["5Y"] !== undefined && r["5Y"] !== null ? `${r["5Y"]}%` : "--"}</td>
+                    <td style="padding:12px 14px; text-align:right; color:#334155;">${rk.sharpe !== undefined && rk.sharpe !== null ? rk.sharpe : "--"}</td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    const backBtn = document.getElementById("mf-cat-back-btn");
+    if (backBtn) backBtn.addEventListener("click", (e) => { e.preventDefault(); closeAmcView(); });
+    const sortSel = document.getElementById("mf-cat-sort");
+    if (sortSel) sortSel.addEventListener("change", () => renderCategorySchemesView(categoryLabel, sortSel.value));
+    amcSection.querySelectorAll(".mf-amc-scheme-row").forEach((row) => {
+      const openScheme = () => {
+        const code = row.getAttribute("data-code");
+        const found = allFunds.find((f) => String(f.schemeCode) === String(code));
+        if (found) renderSchemeOverview(found);
+      };
+      row.addEventListener("click", openScheme);
+      row.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openScheme(); }
+      });
+    });
+    const heading = document.getElementById("mf-cat-heading");
+    scrollToElementHeading(heading);
+    const srEl = document.getElementById("mf-sr-status");
+    if (srEl) srEl.textContent = `Showing ${matching.length} ${categoryLabel} schemes.`;
   }
 
   function renderQuickPills() {
@@ -349,22 +641,49 @@
     }
   }
 
-  function buildRiskCardsHtml(riskRatios, isLoading) {
+  function buildRiskCardsHtml(riskRatios, isLoading, extraMetrics) {
+    const r1 = extraMetrics && extraMetrics.rolling1Y ? extraMetrics.rolling1Y : null;
+    const r3 = extraMetrics && extraMetrics.rolling3Y ? extraMetrics.rolling3Y : null;
+    const mdd = extraMetrics && extraMetrics.maxDrawdownPct !== undefined && extraMetrics.maxDrawdownPct !== null
+      ? extraMetrics.maxDrawdownPct
+      : null;
+
     const riskCardsData = [
       {
         name: "Standard Deviation",
         val: isLoading ? "Loading..." : (riskRatios && riskRatios.stdDev !== undefined && riskRatios.stdDev !== null ? `${riskRatios.stdDev}%` : "--"),
+        sub: "",
         color: "#0f172a"
       },
       {
         name: "Sharpe Ratio",
         val: isLoading ? "Loading..." : (riskRatios && riskRatios.sharpe !== undefined && riskRatios.sharpe !== null ? `${riskRatios.sharpe}` : "--"),
+        sub: "",
         color: riskRatios && riskRatios.sharpe > 0 ? "#16a34a" : "#0f172a"
       },
       {
         name: "Sortino Ratio",
         val: isLoading ? "Loading..." : (riskRatios && riskRatios.sortino !== undefined && riskRatios.sortino !== null ? `${riskRatios.sortino}` : "--"),
+        sub: "",
         color: riskRatios && riskRatios.sortino > 0 ? "#16a34a" : "#0f172a"
+      },
+      {
+        name: "Max Drawdown (3Y)",
+        val: !extraMetrics ? "Loading..." : (mdd !== null ? `${mdd}%` : "--"),
+        sub: mdd !== null ? "Worst peak-to-trough fall" : "",
+        color: mdd !== null && mdd < 0 ? "#dc2626" : "#0f172a"
+      },
+      {
+        name: "1Y Rolling Return",
+        val: !extraMetrics ? "Loading..." : (r1 ? `Avg ${r1.avg}%` : "--"),
+        sub: r1 ? `Min ${r1.min}% | Max ${r1.max}% (${r1.posPct}% positive)` : "",
+        color: r1 && r1.avg > 0 ? "#16a34a" : "#0f172a"
+      },
+      {
+        name: "3Y Rolling Return",
+        val: !extraMetrics ? "Loading..." : (r3 ? `Avg ${r3.avg}% p.a.` : "--"),
+        sub: r3 ? `Min ${r3.min}% | Max ${r3.max}% (${r3.posPct}% positive)` : "",
+        color: r3 && r3.avg > 0 ? "#16a34a" : "#0f172a"
       }
     ];
 
@@ -375,6 +694,7 @@
         <div>
           <span style="display:block; font-size:0.78rem; color:#64748b; font-weight:600; text-transform:uppercase;">${escapeHtml(r.name)}</span>
           <strong style="display:block; font-size:1.25rem; color:${r.color}; margin-top:4px; font-weight:700;">${escapeHtml(r.val)}</strong>
+          ${r.sub ? `<span style="display:block; font-size:0.74rem; color:#475569; margin-top:3px;">${escapeHtml(r.sub)}</span>` : ""}
         </div>
         <div style="margin-top:10px;">
           <button type="button" class="ratio-info-toggle-btn" aria-expanded="false" style="cursor:pointer; font-size:0.75rem; font-weight:600; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; padding:4px 10px;">
@@ -454,6 +774,9 @@
               <strong id="mf-live-nav-val" style="display:block; font-size:1.55rem; font-weight:800; color:#0f172a; margin-top:2px;">
                 ₹ ${Number(plans[0].nav || scheme.nav).toFixed(4)}
               </strong>
+              <div id="mf-hero-nav-stats" style="font-size:0.76rem; color:#475569; font-weight:600; margin-top:4px;">
+                Loading 52W NAV range and Max Drawdown...
+              </div>
             </div>
           </div>
 
@@ -477,6 +800,7 @@
           <div class="company-tabs-track">
             <button type="button" role="tab" id="mf-tab-overview" class="company-tab-btn active" data-tab="overview" aria-selected="true" aria-controls="mf-panel-overview" tabindex="0">Returns &amp; Overview</button>
             <button type="button" role="tab" id="mf-tab-risk" class="company-tab-btn" data-tab="risk" aria-selected="false" aria-controls="mf-panel-risk" tabindex="-1">Risk &amp; Volatility Ratios</button>
+            <button type="button" role="tab" id="mf-tab-compare" class="company-tab-btn" data-tab="compare" aria-selected="false" aria-controls="mf-panel-compare" tabindex="-1">Compare Funds</button>
             <button type="button" role="tab" id="mf-tab-documents" class="company-tab-btn" data-tab="documents" aria-selected="false" aria-controls="mf-panel-documents" tabindex="-1">Official Documents</button>
           </div>
         </div>
@@ -506,6 +830,37 @@
               <div id="mf-period-combo-output" aria-live="polite" style="display:flex; gap:24px; flex-wrap:wrap; align-items:center;"></div>
             </div>
 
+            <div id="mf-direct-reg-gap" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px 16px; margin-bottom:18px; font-size:0.86rem; color:#334155;" hidden></div>
+
+            <div id="mf-sip-tester" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:16px; margin-bottom:18px;">
+              <h4 style="font-size:1rem; color:#0f172a; margin:0 0 10px 0; font-weight:700;">
+                Historical SIP Backtester (Actual AMFI NAV Dates)
+              </h4>
+              <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end; justify-content:space-between;">
+                <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end;">
+                  <div>
+                    <label for="mf-sip-amount" style="display:block; font-size:0.8rem; font-weight:600; color:#475569; margin-bottom:4px;">
+                      Monthly SIP (&#8377;)
+                    </label>
+                    <input type="number" id="mf-sip-amount" min="500" step="500" value="10000" style="width:140px; padding:8px 12px; font-size:0.9rem; font-weight:600; color:#0f172a; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px;">
+                  </div>
+                  <div>
+                    <label for="mf-sip-years" style="display:block; font-size:0.8rem; font-weight:600; color:#475569; margin-bottom:4px;">
+                      SIP Duration
+                    </label>
+                    <select id="mf-sip-years" style="padding:8px 12px; font-size:0.9rem; font-weight:600; color:#0f172a; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer;">
+                      <option value="1">1 Year</option>
+                      <option value="3" selected>3 Years</option>
+                      <option value="5">5 Years</option>
+                    </select>
+                  </div>
+                </div>
+                <div id="mf-sip-output" aria-live="polite" style="display:flex; gap:18px; flex-wrap:wrap; align-items:center; font-size:0.88rem; color:#475569;">
+                  Loading historical NAVs for SIP backtest...
+                </div>
+              </div>
+            </div>
+
             <div>
               <h4 style="font-size:1.05rem; color:#0f172a; margin:0 0 8px 0; font-weight:700;">
                 About the Scheme
@@ -529,7 +884,41 @@
           </section>
         </div>
 
-        <!-- TAB PANEL 3: OFFICIAL DOCUMENTS & LINKS -->
+        <!-- TAB PANEL 3: COMPARE FUNDS -->
+        <div id="mf-panel-compare" class="company-tab-panel" role="tabpanel" aria-labelledby="mf-tab-compare" tabindex="0" hidden>
+          <section id="mf-sec-compare" class="company-section-card" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
+            <h3 style="font-size:1.2rem; color:#0f172a; margin:0 0 14px 0; font-weight:700; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">
+              Compare with Another Mutual Fund
+            </h3>
+            <div style="margin-bottom:16px; max-width:520px;">
+              <label for="mf-compare-select" style="display:block; font-size:0.82rem; font-weight:600; color:#475569; margin-bottom:6px;">
+                Select Peer or Other Scheme to Compare
+              </label>
+              <select id="mf-compare-select" style="padding:9px 14px; font-size:0.9rem; font-weight:600; color:#0f172a; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; width:100%;">
+                <option value="">Choose a scheme to compare...</option>
+                ${allFunds
+                  .filter((f) => String(f.schemeCode) !== String(scheme.schemeCode))
+                  .sort((a, b) => {
+                    const aSame = a.category === scheme.category ? 0 : 1;
+                    const bSame = b.category === scheme.category ? 0 : 1;
+                    if (aSame !== bSame) return aSame - bSame;
+                    return (a.shortName || a.name).localeCompare(b.shortName || b.name);
+                  })
+                  .slice(0, 120)
+                  .map(
+                    (f) =>
+                      `<option value="${escapeHtml(f.schemeCode)}">${escapeHtml(f.shortName || f.name)} (${escapeHtml(f.category || "Equity")})</option>`
+                  )
+                  .join("")}
+              </select>
+            </div>
+            <div id="mf-compare-output" aria-live="polite" style="font-size:0.88rem; color:#475569;">
+              Select a mutual fund above to view a side-by-side comparison of returns, risk ratios, and drawdown.
+            </div>
+          </section>
+        </div>
+
+        <!-- TAB PANEL 4: OFFICIAL DOCUMENTS & LINKS -->
         <div id="mf-panel-documents" class="company-tab-panel" role="tabpanel" aria-labelledby="mf-tab-documents" tabindex="0" hidden>
           <section id="mf-sec-documents" class="company-section-card" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
             <h3 style="font-size:1.2rem; color:#0f172a; margin:0 0 14px 0; font-weight:700; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">
@@ -559,6 +948,65 @@
     const periodCombo = document.getElementById("mf-period-combo");
     const periodOutput = document.getElementById("mf-period-combo-output");
     const riskGrid = document.getElementById("mf-risk-cards-grid");
+    const heroStatsEl = document.getElementById("mf-hero-nav-stats");
+    const directRegGapEl = document.getElementById("mf-direct-reg-gap");
+    const sipAmountInput = document.getElementById("mf-sip-amount");
+    const sipYearsSelect = document.getElementById("mf-sip-years");
+    const sipOutputEl = document.getElementById("mf-sip-output");
+    let currentNavPoints = [];
+    let currentExtraMetrics = null;
+
+    function updateSipOutput() {
+      if (!sipOutputEl) return;
+      const amt = sipAmountInput ? Number(sipAmountInput.value) : 10000;
+      const yrs = sipYearsSelect ? Number(sipYearsSelect.value) : 3;
+      if (!currentNavPoints || currentNavPoints.length === 0) {
+        sipOutputEl.textContent = "Loading historical NAVs for SIP backtest...";
+        return;
+      }
+      if (!(amt >= 100)) {
+        sipOutputEl.textContent = "Enter a monthly SIP of at least Rs 100.";
+        return;
+      }
+      const res = computeHistoricalSipXirr(currentNavPoints, amt, yrs);
+      if (!res || res.insufficientHistory) {
+        sipOutputEl.textContent = `Less than ${yrs} ${yrs === 1 ? "year" : "years"} of AMFI NAV history available for this plan.`;
+        return;
+      }
+      const xirrStr = res.xirrPct !== null ? `${res.xirrPct > 0 ? "+" : ""}${res.xirrPct}% p.a.` : "--";
+      const xirrColor = res.xirrPct !== null && res.xirrPct >= 0 ? "#16a34a" : "#dc2626";
+      sipOutputEl.innerHTML = `
+        <div><span style="display:block; font-size:0.72rem; color:#64748b; font-weight:600; text-transform:uppercase;">Invested (${res.installments} mo)</span><strong style="color:#0f172a;">&#8377; ${res.totalInvested.toLocaleString("en-IN")}</strong></div>
+        <div><span style="display:block; font-size:0.72rem; color:#64748b; font-weight:600; text-transform:uppercase;">Current Value</span><strong style="color:#0f172a;">&#8377; ${res.currentValue.toLocaleString("en-IN")}</strong></div>
+        <div><span style="display:block; font-size:0.72rem; color:#64748b; font-weight:600; text-transform:uppercase;">Actual SIP XIRR</span><strong style="color:${xirrColor}; font-size:1.1rem;">${escapeHtml(xirrStr)}</strong></div>
+      `;
+    }
+
+    async function updateDirectVsRegularGap() {
+      if (!directRegGapEl || !Array.isArray(plans) || plans.length < 2) return;
+      const directPlan = plans.find((p) => /direct/i.test(p.plan) && /growth/i.test(p.plan)) || plans.find((p) => /direct/i.test(p.plan));
+      const regularPlan = plans.find((p) => /regular/i.test(p.plan) && /growth/i.test(p.plan)) || plans.find((p) => /regular/i.test(p.plan));
+      if (!directPlan || !regularPlan || String(directPlan.code) === String(regularPlan.code)) return;
+
+      const [dirRes, regRes] = await Promise.all([
+        fetchAndComputeMfApiMetrics(directPlan.code),
+        fetchAndComputeMfApiMetrics(regularPlan.code)
+      ]);
+      if (!activeScheme || activeScheme.schemeCode !== scheme.schemeCode) return;
+
+      const dir3Y = dirRes && dirRes.returns ? dirRes.returns["3Y"] : null;
+      const reg3Y = regRes && regRes.returns ? regRes.returns["3Y"] : null;
+      const dir1Y = dirRes && dirRes.returns ? dirRes.returns["1Y"] : null;
+      const reg1Y = regRes && regRes.returns ? regRes.returns["1Y"] : null;
+      const label = dir3Y != null && reg3Y != null ? "3Y CAGR" : (dir1Y != null && reg1Y != null ? "1Y Return" : null);
+      const dVal = dir3Y != null && reg3Y != null ? dir3Y : dir1Y;
+      const rVal = dir3Y != null && reg3Y != null ? reg3Y : reg1Y;
+      if (!label || dVal == null || rVal == null) return;
+
+      const diff = Number((dVal - rVal).toFixed(2));
+      directRegGapEl.hidden = false;
+      directRegGapEl.innerHTML = `<strong>Direct vs. Regular Plan Gap (${escapeHtml(label)}):</strong> Direct (${dVal}%) vs Regular (${rVal}%) &mdash; <strong>${diff >= 0 ? "+" : ""}${diff}% per year</strong> difference from official AMFI plan NAVs.`;
+    }
 
     function updatePeriodComboOutput(periodKey, isLoading) {
       if (!periodOutput) return;
@@ -597,6 +1045,8 @@
         return;
       }
       if (result) {
+        currentNavPoints = Array.isArray(result.navPoints) ? result.navPoints : [];
+        currentExtraMetrics = result;
         if (result.returns && Object.keys(result.returns).length > 0) {
           currentReturns = result.returns;
           if (String(code) === String(scheme.schemeCode)) {
@@ -609,16 +1059,90 @@
             scheme.riskRatios = result.riskRatios;
           }
         }
+        if (heroStatsEl) {
+          const parts = [];
+          if (result.nav52WHigh !== null && result.nav52WLow !== null) {
+            parts.push(`52W Range: Rs ${result.nav52WLow.toFixed(2)} - Rs ${result.nav52WHigh.toFixed(2)}`);
+          }
+          if (result.maxDrawdownPct !== null) {
+            parts.push(`Max Drawdown: ${result.maxDrawdownPct}%`);
+          }
+          heroStatsEl.textContent = parts.length > 0 ? parts.join(" | ") : "Official AMFI NAV";
+        }
       }
       updatePeriodComboOutput(periodCombo ? periodCombo.value : pKey, false);
+      updateSipOutput();
       if (riskGrid) {
-        riskGrid.innerHTML = buildRiskCardsHtml(currentRisk, false);
+        riskGrid.innerHTML = buildRiskCardsHtml(currentRisk, false, currentExtraMetrics);
       }
     }
 
     updatePeriodComboOutput(periodCombo ? periodCombo.value : "3Y", !hasInitialMetrics);
-    if (!hasInitialMetrics || !currentReturns || Object.keys(currentReturns).length === 0) {
-      hydrateMfApiForPlan(currentPlanCode);
+    hydrateMfApiForPlan(currentPlanCode);
+    updateDirectVsRegularGap();
+
+    if (sipAmountInput) sipAmountInput.addEventListener("input", updateSipOutput);
+    if (sipYearsSelect) sipYearsSelect.addEventListener("change", updateSipOutput);
+
+    const compareSelect = document.getElementById("mf-compare-select");
+    const compareOutput = document.getElementById("mf-compare-output");
+    if (compareSelect && compareOutput) {
+      compareSelect.addEventListener("change", async function () {
+        const peerCode = this.value;
+        if (!peerCode) {
+          compareOutput.textContent = "Select a mutual fund above to view a side-by-side comparison of returns, risk ratios, and drawdown.";
+          return;
+        }
+        const peer = allFunds.find((f) => String(f.schemeCode) === String(peerCode));
+        if (!peer) return;
+        compareOutput.textContent = `Loading comparison data for ${peer.shortName || peer.name}...`;
+        const [baseRes, peerRes] = await Promise.all([
+          fetchAndComputeMfApiMetrics(currentPlanCode),
+          fetchAndComputeMfApiMetrics(peer.schemeCode)
+        ]);
+        if (!activeScheme || activeScheme.schemeCode !== scheme.schemeCode) return;
+
+        const bRet = (baseRes && baseRes.returns) || currentReturns || {};
+        const pRet = (peerRes && peerRes.returns) || peer.returns || {};
+        const bRisk = (baseRes && baseRes.riskRatios) || currentRisk || {};
+        const pRisk = (peerRes && peerRes.riskRatios) || peer.riskRatios || {};
+        const fmtPct = (v, suffix = "%") => (v !== undefined && v !== null ? `${v > 0 ? "+" : ""}${v}${suffix}` : "--");
+        const fmtNum = (v) => (v !== undefined && v !== null ? `${v}` : "--");
+        const rows = [
+          ["Category", escapeHtml(scheme.category || "--"), escapeHtml(peer.category || "--")],
+          ["Latest NAV", `Rs ${Number((baseRes && baseRes.latestNav) || scheme.nav || 0).toFixed(2)}`, `Rs ${Number((peerRes && peerRes.latestNav) || peer.nav || 0).toFixed(2)}`],
+          ["1Y Return", fmtPct(bRet["1Y"]), fmtPct(pRet["1Y"])],
+          ["3Y CAGR", fmtPct(bRet["3Y"], "% p.a."), fmtPct(pRet["3Y"], "% p.a.")],
+          ["5Y CAGR", fmtPct(bRet["5Y"], "% p.a."), fmtPct(pRet["5Y"], "% p.a.")],
+          ["Max Drawdown (3Y)", baseRes && baseRes.maxDrawdownPct !== null ? `${baseRes.maxDrawdownPct}%` : "--", peerRes && peerRes.maxDrawdownPct !== null ? `${peerRes.maxDrawdownPct}%` : "--"],
+          ["Sharpe Ratio", fmtNum(bRisk.sharpe), fmtNum(pRisk.sharpe)],
+          ["Sortino Ratio", fmtNum(bRisk.sortino), fmtNum(pRisk.sortino)],
+          ["3Y Rolling Avg", baseRes && baseRes.rolling3Y ? `${baseRes.rolling3Y.avg}% p.a.` : "--", peerRes && peerRes.rolling3Y ? `${peerRes.rolling3Y.avg}% p.a.` : "--"]
+        ];
+
+        compareOutput.innerHTML = `
+          <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+            <table aria-label="Side-by-side mutual fund comparison" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:520px;">
+              <thead>
+                <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
+                  <th scope="col" style="padding:10px 12px; text-align:left;">Metric</th>
+                  <th scope="col" style="padding:10px 12px; text-align:right;">${escapeHtml(scheme.shortName || scheme.name)}</th>
+                  <th scope="col" style="padding:10px 12px; text-align:right;">${escapeHtml(peer.shortName || peer.name)}</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.map(([label, v1, v2], idx) => `
+                  <tr style="background:${idx % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
+                    <th scope="row" style="padding:9px 12px; text-align:left; font-weight:700; color:#334155;">${label}</th>
+                    <td style="padding:9px 12px; text-align:right; font-weight:700; color:#0f172a;">${v1}</td>
+                    <td style="padding:9px 12px; text-align:right; font-weight:700; color:#0f172a;">${v2}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      });
     }
 
     if (planCombo) {
@@ -1236,6 +1760,7 @@
       .then((data) => {
         allFunds = data.funds || [];
         renderQuickPills();
+        renderCategoryPills();
 
         const params = new URLSearchParams(window.location.search);
         const amcParam = params.get("amc");
