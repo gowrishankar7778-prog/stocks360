@@ -913,13 +913,14 @@ document.addEventListener("DOMContentLoaded", function () {
     const metaEl = document.getElementById("home-metals-meta");
     if (!stripEl || !listEl || !detailEl) return;
 
-    const CACHE_KEY = "stocks360_home_metals_cache_v3";
+    const CACHE_KEY = "stocks360_home_metals_cache_v5";
     const SLOT_MS = 15 * 60 * 1000;
     const PROXY_BASE = "https://stocks360-quotes.stocks360-app.workers.dev/quote";
 
-    let metalsState = { gold: null, silver: null, usdinr: null, updatedTs: 0 };
+    let metalsState = { gold: null, silver: null, usdinr: null, brent: null, updatedTs: 0 };
     let activeMetalKey = null;
     let lastSlotStart = 0;
+    let lastBrentSlotStart = 0;
     let refreshTimerId = null;
     let metalRetryCount = 0;
 
@@ -960,6 +961,35 @@ document.addEventListener("DOMContentLoaded", function () {
       return Math.floor(ts / SLOT_MS) * SLOT_MS;
     }
 
+    // ICE Brent Crude (BZ=F) hours: 01:00 - 23:00 London time Mon-Fri (DST-aware: 06:30-04:30 IST winter / 05:30-03:30 IST summer)
+    function getTargetBrentSlotMs(nowMs) {
+      const ts = typeof nowMs === "number" ? nowMs : Date.now();
+      try {
+        const parts = new Intl.DateTimeFormat("en-US", {
+          timeZone: "Europe/London",
+          weekday: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+          hourCycle: "h23"
+        }).formatToParts(new Date(ts));
+        const getVal = function (type) {
+          const p = parts.find(function (x) { return x.type === type; });
+          return p ? p.value : "";
+        };
+        const wd = getVal("weekday");
+        if (wd === "Sat" || wd === "Sun") return null;
+        const hrRaw = parseInt(getVal("hour"), 10);
+        const hr = hrRaw === 24 ? 0 : hrRaw;
+        const min = parseInt(getVal("minute"), 10);
+        const totalMins = hr * 60 + min;
+        if (!Number.isFinite(totalMins) || totalMins < 60 || totalMins > 1380) return null;
+        return Math.floor(ts / SLOT_MS) * SLOT_MS;
+      } catch (_) {
+        return null;
+      }
+    }
+
     function fmtUsd(v) {
       if (typeof v !== "number" || !Number.isFinite(v)) return "--";
       return "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -995,7 +1025,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function collapseMetalDetail(restoreFocus) {
       if (!activeMetalKey) return;
-      const btnIdMap = { gold: "metal-btn-gold", silver: "metal-btn-silver", usdinr: "metal-btn-usdinr" };
+      const btnIdMap = { gold: "metal-btn-gold", silver: "metal-btn-silver", usdinr: "metal-btn-usdinr", brent: "metal-btn-brent" };
       const prevBtn = document.getElementById(btnIdMap[activeMetalKey] || "metal-btn-gold");
       activeMetalKey = null;
       detailEl.hidden = true;
@@ -1011,7 +1041,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function renderMetalDetail(key) {
       const m = metalsState[key];
-      const nameMap = { gold: "Gold", silver: "Silver", usdinr: "USD / INR" };
+      const nameMap = { gold: "Gold", silver: "Silver", usdinr: "USD / INR", brent: "Brent Crude" };
       if (!m) {
         detailEl.hidden = false;
         detailEl.innerHTML = `<p style="margin:0; font-size:0.85rem; color:#64748b;">Loading ${nameMap[key] || "quote"} details...</p>`;
@@ -1032,7 +1062,9 @@ document.addEventListener("DOMContentLoaded", function () {
       ];
       const sourceNote = key === "usdinr"
         ? "Global Interbank Spot Rate (INR per 1 USD) &bull; 15-min delayed"
-        : "International COMEX Futures (USD per troy ounce) &bull; 15-min delayed";
+        : (key === "brent"
+          ? "ICE Brent Crude Oil Futures (USD per barrel) &bull; 15-min delayed"
+          : "International COMEX Futures (USD per troy ounce) &bull; 15-min delayed");
 
       detailEl.hidden = false;
       detailEl.innerHTML = `
@@ -1074,7 +1106,8 @@ document.addEventListener("DOMContentLoaded", function () {
       [
         { key: "gold", btnId: "metal-btn-gold", title: "Gold (oz)", baseBg: "#fffbeb", baseBorder: "#fde68a", titleColor: "#92400e", unitAria: "per ounce" },
         { key: "silver", btnId: "metal-btn-silver", title: "Silver (oz)", baseBg: "#f8fafc", baseBorder: "#e2e8f0", titleColor: "#334155", unitAria: "per ounce" },
-        { key: "usdinr", btnId: "metal-btn-usdinr", title: "USD / INR", baseBg: "#f0f9ff", baseBorder: "#bae6fd", titleColor: "#0369a1", unitAria: "per US dollar" }
+        { key: "usdinr", btnId: "metal-btn-usdinr", title: "USD / INR", baseBg: "#f0f9ff", baseBorder: "#bae6fd", titleColor: "#0369a1", unitAria: "per US dollar" },
+        { key: "brent", btnId: "metal-btn-brent", title: "Brent Crude", baseBg: "#fff7ed", baseBorder: "#fed7aa", titleColor: "#9a3412", unitAria: "per barrel" }
       ].forEach(function (cfg) {
         const btn = document.getElementById(cfg.btnId);
         if (!btn) return;
@@ -1104,7 +1137,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
       if (metaEl && metalsState.updatedTs) {
         try {
-          const isLiveSlot = Boolean(getTargetMetalSlotMs(Date.now()));
+          const isLiveSlot = Boolean(getTargetMetalSlotMs(Date.now()) || getTargetBrentSlotMs(Date.now()));
           const tStr = new Date(metalsState.updatedTs).toLocaleTimeString("en-IN", {
             timeZone: "Asia/Kolkata",
             hour: "2-digit",
@@ -1135,50 +1168,66 @@ document.addEventListener("DOMContentLoaded", function () {
         refreshTimerId = null;
       }
       const now = Date.now();
-      const clk = getIstClock(now);
-      if (!clk || clk.isWeekend || clk.totalMins > 1435) return;
-      if (clk.totalMins < 540) {
-        const secsTo0900 = (540 - clk.totalMins) * 60 - clk.sec;
-        refreshTimerId = setTimeout(fetchMetals, Math.max(2000, secsTo0900 * 1000 + 2000));
+      const metalSlot = getTargetMetalSlotMs(now);
+      const brentSlot = getTargetBrentSlotMs(now);
+      if (metalSlot || brentSlot) {
+        const nextBoundaryMs = (Math.floor(now / SLOT_MS) + 1) * SLOT_MS;
+        refreshTimerId = setTimeout(fetchMetals, Math.max(2000, nextBoundaryMs - now + 2000));
         return;
       }
-      const nextBoundaryMs = (Math.floor(now / SLOT_MS) + 1) * SLOT_MS;
-      refreshTimerId = setTimeout(fetchMetals, Math.max(2000, nextBoundaryMs - now + 2000));
+      const clk = getIstClock(now);
+      if (clk && !clk.isWeekend && clk.totalMins < 390) {
+        const secsTo0630 = (390 - clk.totalMins) * 60 - clk.sec;
+        refreshTimerId = setTimeout(fetchMetals, Math.max(2000, secsTo0630 * 1000 + 2000));
+      }
     }
 
     async function fetchMetals() {
       const now = Date.now();
       const targetSlot = getTargetMetalSlotMs(now);
+      const targetBrentSlot = getTargetBrentSlotMs(now);
       const slotParam = targetSlot ? `&slot=${targetSlot}` : "";
+      const brentSlotParam = targetBrentSlot ? `&slot=${targetBrentSlot}` : "";
+      const shouldFetchMetals = !metalsState.gold || !metalsState.silver || !metalsState.usdinr || (targetSlot && lastSlotStart !== targetSlot);
+      const shouldFetchBrent = !metalsState.brent || (targetBrentSlot && lastBrentSlotStart !== targetBrentSlot);
+      if (!shouldFetchMetals && !shouldFetchBrent) {
+        scheduleNextMetalRefresh();
+        return;
+      }
       try {
-        const [goldRes, silverRes, fxRes] = await Promise.all([
-          fetch(`${PROXY_BASE}?symbol=GC%3DF&exchange=COMMODITY${slotParam}`, { cache: "no-store" }),
-          fetch(`${PROXY_BASE}?symbol=SI%3DF&exchange=COMMODITY${slotParam}`, { cache: "no-store" }),
-          fetch(`${PROXY_BASE}?symbol=INR%3DX&exchange=FX${slotParam}`, { cache: "no-store" })
+        const [goldRes, silverRes, fxRes, brentRes] = await Promise.all([
+          shouldFetchMetals ? fetch(`${PROXY_BASE}?symbol=GC%3DF&exchange=COMMODITY${slotParam}`, { cache: "no-store" }) : Promise.resolve(null),
+          shouldFetchMetals ? fetch(`${PROXY_BASE}?symbol=SI%3DF&exchange=COMMODITY${slotParam}`, { cache: "no-store" }) : Promise.resolve(null),
+          shouldFetchMetals ? fetch(`${PROXY_BASE}?symbol=INR%3DX&exchange=FX${slotParam}`, { cache: "no-store" }) : Promise.resolve(null),
+          shouldFetchBrent ? fetch(`${PROXY_BASE}?symbol=BZ%3DF&exchange=COMMODITY${brentSlotParam}`, { cache: "no-store" }) : Promise.resolve(null)
         ]);
-        const [goldRaw, silverRaw, fxRaw] = await Promise.all([
-          goldRes.ok ? goldRes.json() : null,
-          silverRes.ok ? silverRes.json() : null,
-          fxRes.ok ? fxRes.json() : null
+        const [goldRaw, silverRaw, fxRaw, brentRaw] = await Promise.all([
+          goldRes && goldRes.ok ? goldRes.json() : null,
+          silverRes && silverRes.ok ? silverRes.json() : null,
+          fxRes && fxRes.ok ? fxRes.json() : null,
+          brentRes && brentRes.ok ? brentRes.json() : null
         ]);
-        if (goldRaw || silverRaw || fxRaw) {
+        if (goldRaw || silverRaw || fxRaw || brentRaw) {
           metalRetryCount = 0;
           const rawMktSec = Math.max(
             (goldRaw && typeof goldRaw.marketTime === "number") ? goldRaw.marketTime : 0,
             (silverRaw && typeof silverRaw.marketTime === "number") ? silverRaw.marketTime : 0,
-            (fxRaw && typeof fxRaw.marketTime === "number") ? fxRaw.marketTime : 0
+            (fxRaw && typeof fxRaw.marketTime === "number") ? fxRaw.marketTime : 0,
+            (brentRaw && typeof brentRaw.marketTime === "number") ? brentRaw.marketTime : 0
           );
-          const displayTs = targetSlot || (rawMktSec > 0 ? rawMktSec * 1000 : now);
+          const displayTs = targetSlot || targetBrentSlot || (rawMktSec > 0 ? rawMktSec * 1000 : now);
           metalsState = {
-            gold: buildMetalQuote(goldRaw, "Gold (oz)", "Gold (Global Spot • per troy oz)"),
-            silver: buildMetalQuote(silverRaw, "Silver (oz)", "Silver (Global Spot • per troy oz)"),
-            usdinr: buildMetalQuote(fxRaw, "USD / INR", "USD / INR (Global Spot Rate)"),
+            gold: goldRaw ? buildMetalQuote(goldRaw, "Gold (oz)", "Gold (Global Spot • per troy oz)") : metalsState.gold,
+            silver: silverRaw ? buildMetalQuote(silverRaw, "Silver (oz)", "Silver (Global Spot • per troy oz)") : metalsState.silver,
+            usdinr: fxRaw ? buildMetalQuote(fxRaw, "USD / INR", "USD / INR (Global Spot Rate)") : metalsState.usdinr,
+            brent: brentRaw ? buildMetalQuote(brentRaw, "Brent Crude", "ICE Brent Crude Futures (USD / bbl)") : metalsState.brent,
             updatedTs: displayTs
           };
           if (targetSlot) lastSlotStart = targetSlot;
+          if (targetBrentSlot) lastBrentSlotStart = targetBrentSlot;
           renderMetalButtons();
           try {
-            localStorage.setItem(CACHE_KEY, JSON.stringify({ slotStart: targetSlot || 0, state: metalsState }));
+            localStorage.setItem(CACHE_KEY, JSON.stringify({ slotStart: lastSlotStart, brentSlotStart: lastBrentSlotStart, state: metalsState }));
           } catch (_) {}
           scheduleNextMetalRefresh();
           return;
@@ -1255,16 +1304,18 @@ document.addEventListener("DOMContentLoaded", function () {
     let hasCache = false;
     try {
       const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
-      if (cached && cached.state && (cached.state.gold || cached.state.silver)) {
+      if (cached && cached.state && (cached.state.gold || cached.state.silver || cached.state.brent)) {
         hasCache = true;
         lastSlotStart = Number(cached.slotStart || 0);
+        lastBrentSlotStart = Number(cached.brentSlotStart || 0);
         metalsState = cached.state;
         renderMetalButtons();
       }
     } catch (_) {}
 
     const initialSlot = getTargetMetalSlotMs(Date.now());
-    if ((initialSlot && lastSlotStart !== initialSlot) || !hasCache) {
+    const initialBrentSlot = getTargetBrentSlotMs(Date.now());
+    if ((initialSlot && lastSlotStart !== initialSlot) || (initialBrentSlot && lastBrentSlotStart !== initialBrentSlot) || !hasCache || !metalsState.brent) {
       fetchMetals();
     } else {
       scheduleNextMetalRefresh();
@@ -1273,7 +1324,8 @@ document.addEventListener("DOMContentLoaded", function () {
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) return;
       const currentSlot = getTargetMetalSlotMs(Date.now());
-      if (currentSlot && lastSlotStart !== currentSlot) {
+      const currentBrentSlot = getTargetBrentSlotMs(Date.now());
+      if ((currentSlot && lastSlotStart !== currentSlot) || (currentBrentSlot && lastBrentSlotStart !== currentBrentSlot)) {
         fetchMetals();
       } else {
         scheduleNextMetalRefresh();

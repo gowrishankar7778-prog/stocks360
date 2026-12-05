@@ -1662,6 +1662,27 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       );
     }
 
+    // Warm ICE Brent Crude (BZ=F) during London trading hours: 01:00 - 23:00 London, Mon-Fri (DST-aware: 06:30-04:30 IST winter / 05:30-03:30 IST summer)
+    try {
+      const lonParts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Europe/London',
+        weekday: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+        hourCycle: 'h23'
+      }).formatToParts(new Date(now));
+      const getLon = (t) => (lonParts.find((p) => p.type === t) || {}).value || '';
+      const lonWd = getLon('weekday');
+      const lonHrRaw = parseInt(getLon('hour'), 10);
+      const lonHr = lonHrRaw === 24 ? 0 : lonHrRaw;
+      const lonMin = parseInt(getLon('minute'), 10);
+      const lonTotalMins = lonHr * 60 + lonMin;
+      if (lonWd !== 'Sat' && lonWd !== 'Sun' && lonTotalMins >= 60 && lonTotalMins <= 1380) {
+        warmList.push({ symbol: 'BZ=F', exchange: 'COMMODITY' });
+      }
+    } catch (_) {}
+
     // Also warm US Benchmark Indices during US Market Hours (09:30 - 16:15 ET, Mon-Fri, DST-aware)
     try {
       const nyParts = new Intl.DateTimeFormat('en-US', {
