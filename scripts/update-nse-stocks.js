@@ -23,8 +23,10 @@ const {
 const { computeComprehensiveTechnicals } = require('./lib/technicals-engine');
 
 const HISTORY_FILE = path.join(__dirname, '..', 'data', 'market', 'nse-ohlcv-history.json.gz');
+const DELIVERY_HISTORY_FILE = path.join(__dirname, '..', 'data', 'market', 'nse-delivery-history.json.gz');
 const PROFILES_DIR = path.join(__dirname, '..', 'data', 'profiles');
 const MAX_OHLCV_BARS = 220;
+const MAX_DELIVERY_DAYS = 20;
 
 function toIsoDate(ddmmyyyy) {
   const parts = String(ddmmyyyy || '').split('-');
@@ -180,6 +182,106 @@ function parseBhavcopyMap(csvLines) {
   return map;
 }
 
+function parseNseDeliveryCsv(csvText) {
+  const lines = String(csvText || '').split(/\r?\n/).filter(Boolean);
+  if (lines.length < 10) return null;
+
+  const headers = parseCsvLine(lines[0]).map((h) => h.toUpperCase());
+  const symIdx = headers.indexOf('SYMBOL');
+  const serIdx = headers.indexOf('SERIES');
+  const ttlQtyIdx = headers.indexOf('TTL_TRD_QNTY');
+  const delivQtyIdx = headers.indexOf('DELIV_QTY');
+  const delivPctIdx = headers.indexOf('DELIV_PER');
+  if (symIdx === -1 || delivQtyIdx === -1 || delivPctIdx === -1) return null;
+
+  const allowedSeries = new Set(['EQ', 'BE', 'BZ', 'SM', 'ST']);
+  const t2tSeries = new Set(['BE', 'BZ', 'SM', 'ST']);
+  const map = new Map();
+
+  for (let i = 1; i < lines.length; i++) {
+    const cols = parseCsvLine(lines[i]);
+    const symbol = (cols[symIdx] || '').toUpperCase();
+    const series = serIdx !== -1 ? (cols[serIdx] || '').toUpperCase() : 'EQ';
+    if (!symbol || !allowedSeries.has(series)) continue;
+    if (map.has(symbol) && series !== 'EQ') continue;
+
+    let delivQty = Number(cols[delivQtyIdx]);
+    let delivPct = Number(cols[delivPctIdx]);
+
+    if ((!Number.isFinite(delivQty) || delivQty <= 0) && t2tSeries.has(series) && ttlQtyIdx !== -1) {
+      const ttlQty = Number(cols[ttlQtyIdx]);
+      if (Number.isFinite(ttlQty) && ttlQty > 0) {
+        delivQty = ttlQty;
+        delivPct = 100;
+      }
+    }
+
+    if (!Number.isFinite(delivQty) || delivQty <= 0 || !Number.isFinite(delivPct) || delivPct <= 0 || delivPct > 100) {
+      continue;
+    }
+
+    map.set(symbol, {
+      deliveryVolume: Math.round(delivQty),
+      deliveryPct: Number(delivPct.toFixed(2))
+    });
+  }
+
+  return map.size > 50 ? map : null;
+}
+
+function applyRollingDeliveryMetrics(stock, delivArr) {
+  if (!Array.isArray(delivArr) || delivArr.length === 0) return;
+  const latest = delivArr[delivArr.length - 1];
+  const latestPct = Number(latest && latest[1]);
+  if (!Number.isFinite(latestPct) || latestPct <= 0) return;
+
+  stock.deliveryPct = Number(latestPct.toFixed(2));
+
+  if (delivArr.length >= 2) {
+    const prevPct = Number(delivArr[delivArr.length - 2][1]);
+    if (Number.isFinite(prevPct) && prevPct > 0) {
+      stock.prevDeliveryPct = Number(prevPct.toFixed(2));
+      stock.deliveryChangePct = Number((latestPct - prevPct).toFixed(2));
+    }
+  }
+  const avgN = (n) => {
+    const slice = delivArr.slice(-n).map((r) => Number(r[1])).filter((v) => Number.isFinite(v) && v > 0);
+    if (slice.length === 0) return null;
+    return Number((slice.reduce((a, b) => a + b, 0) / slice.length).toFixed(2));
+  };
+  const d5 = avgN(5);
+  const d10 = avgN(10);
+  const d20 = avgN(20);
+  if (d5 !== null) stock.deliveryAvg5d = d5;
+  if (d10 !== null) stock.deliveryAvg10d = d10;
+  if (d20 !== null) stock.deliveryAvg20d = d20;
+}
+
+function applyRollingVolumeMetrics(stock, bars) {
+  if (!Array.isArray(bars) || bars.length === 0) return;
+  const vols = bars.map((b) => Number(b[5]) || 0).filter((v) => v > 0);
+  if (vols.length === 0) return;
+
+  const latestVol = Number(bars[bars.length - 1][5]) || 0;
+  if (latestVol > 0 && bars.length >= 2) {
+    const prevVol = Number(bars[bars.length - 2][5]) || 0;
+    if (prevVol > 0) {
+      stock.volumeChangePct = Number((((latestVol - prevVol) / prevVol) * 100).toFixed(2));
+    }
+  }
+  const avgVolN = (n) => {
+    const slice = bars.slice(-n).map((b) => Number(b[5]) || 0).filter((v) => v > 0);
+    if (slice.length === 0) return null;
+    return Math.round(slice.reduce((a, b) => a + b, 0) / slice.length);
+  };
+  const v5 = avgVolN(5);
+  const v10 = avgVolN(10);
+  const v20 = avgVolN(20);
+  if (v5 !== null) stock.volAvg5d = v5;
+  if (v10 !== null) stock.volAvg10d = v10;
+  if (v20 !== null) stock.volAvg20d = v20;
+}
+
 async function fetchLatestNseDeliveryMap() {
   const nowUtc = Date.now();
   const istNow = new Date(nowUtc + 5.5 * 3600 * 1000);
@@ -193,52 +295,8 @@ async function fetchLatestNseDeliveryMap() {
 
     const res = await fetchBuffer(url);
     if (res.status === 200 && res.buffer && res.buffer.length > 500) {
-      const csvText = res.buffer.toString('utf8');
-      const lines = csvText.split(/\r?\n/).filter(Boolean);
-      if (lines.length < 10) continue;
-
-      const headers = parseCsvLine(lines[0]).map((h) => h.toUpperCase());
-      const symIdx = headers.indexOf('SYMBOL');
-      const serIdx = headers.indexOf('SERIES');
-      const ttlQtyIdx = headers.indexOf('TTL_TRD_QNTY');
-      const delivQtyIdx = headers.indexOf('DELIV_QTY');
-      const delivPctIdx = headers.indexOf('DELIV_PER');
-      if (symIdx === -1 || delivQtyIdx === -1 || delivPctIdx === -1) continue;
-
-      const allowedSeries = new Set(['EQ', 'BE', 'BZ', 'SM', 'ST']);
-      const t2tSeries = new Set(['BE', 'BZ', 'SM', 'ST']);
-      const map = new Map();
-
-      for (let i = 1; i < lines.length; i++) {
-        const cols = parseCsvLine(lines[i]);
-        const symbol = (cols[symIdx] || '').toUpperCase();
-        const series = serIdx !== -1 ? (cols[serIdx] || '').toUpperCase() : 'EQ';
-        if (!symbol || !allowedSeries.has(series)) continue;
-        if (map.has(symbol) && series !== 'EQ') continue;
-
-        let delivQty = Number(cols[delivQtyIdx]);
-        let delivPct = Number(cols[delivPctIdx]);
-
-        // NSE marks Trade-to-Trade (BE, BZ, SM, ST) delivery columns as '-' because 100% of traded quantity is compulsory delivery
-        if ((!Number.isFinite(delivQty) || delivQty <= 0) && t2tSeries.has(series) && ttlQtyIdx !== -1) {
-          const ttlQty = Number(cols[ttlQtyIdx]);
-          if (Number.isFinite(ttlQty) && ttlQty > 0) {
-            delivQty = ttlQty;
-            delivPct = 100;
-          }
-        }
-
-        if (!Number.isFinite(delivQty) || delivQty <= 0 || !Number.isFinite(delivPct) || delivPct <= 0 || delivPct > 100) {
-          continue;
-        }
-
-        map.set(symbol, {
-          deliveryVolume: Math.round(delivQty),
-          deliveryPct: Number(delivPct.toFixed(2))
-        });
-      }
-
-      if (map.size > 50) {
+      const map = parseNseDeliveryCsv(res.buffer.toString('utf8'));
+      if (map) {
         console.log(`✓ Downloaded official NSE Delivery data for ${dd}-${mm}-${yyyy} (${map.size} symbols)`);
         return { map, tradeDate: `${dd}-${mm}-${yyyy}` };
       }
@@ -287,6 +345,15 @@ async function updateAllStocks() {
       console.warn('Warning: Could not read OHLCV history cache:', e.message);
     }
   }
+  let delivHistoryMap = {};
+  if (fs.existsSync(DELIVERY_HISTORY_FILE)) {
+    try {
+      delivHistoryMap = JSON.parse(zlib.gunzipSync(fs.readFileSync(DELIVERY_HISTORY_FILE)).toString('utf8'));
+    } catch (e) {
+      console.warn('Warning: Could not read Delivery history cache:', e.message);
+    }
+  }
+  const delivIsoDate = delivRes && delivRes.tradeDate ? toIsoDate(delivRes.tradeDate) : '';
   const isoTradeDate = toIsoDate(bhav.tradeDate);
   const bhavDisplayDate = new Date(`${isoTradeDate}T12:00:00Z`).toLocaleDateString('en-IN', {
     timeZone: 'UTC',
@@ -314,6 +381,24 @@ async function updateAllStocks() {
     if (deliv && (exactDeliverySynced || !(typeof s.deliveryVolume === 'number' && s.deliveryVolume > 0))) {
       s.deliveryVolume = deliv.deliveryVolume;
       s.deliveryPct = deliv.deliveryPct;
+    }
+
+    if (deliv && delivIsoDate) {
+      if (!Array.isArray(delivHistoryMap[sym])) delivHistoryMap[sym] = [];
+      const dArr = delivHistoryMap[sym];
+      const existingIdx = dArr.findIndex((r) => r && r[0] === delivIsoDate);
+      if (existingIdx >= 0) {
+        dArr[existingIdx] = [delivIsoDate, deliv.deliveryPct];
+      } else {
+        dArr.push([delivIsoDate, deliv.deliveryPct]);
+        dArr.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+      }
+      if (dArr.length > MAX_DELIVERY_DAYS) {
+        delivHistoryMap[sym] = dArr.slice(-MAX_DELIVERY_DAYS);
+      }
+    }
+    if (Array.isArray(delivHistoryMap[sym]) && delivHistoryMap[sym].length > 0) {
+      applyRollingDeliveryMetrics(s, delivHistoryMap[sym]);
     }
 
     if (fresh && fresh.cmp > 0) {
@@ -377,6 +462,7 @@ async function updateAllStocks() {
         s.volume = fresh.volume;
         s.volumeSurge = s.avgVolume > 0 ? Number((fresh.volume / s.avgVolume).toFixed(2)) : 1.0;
       }
+      applyRollingVolumeMetrics(s, recentBars);
 
       if (!isSameDateRerun) {
         if (s.dma50 > 0) {
@@ -438,6 +524,10 @@ async function updateAllStocks() {
     fs.mkdirSync(path.dirname(HISTORY_FILE), { recursive: true });
     fs.writeFileSync(HISTORY_FILE, zlib.gzipSync(JSON.stringify(historyMap)));
   }
+  if (Object.keys(delivHistoryMap).length > 0) {
+    fs.mkdirSync(path.dirname(DELIVERY_HISTORY_FILE), { recursive: true });
+    fs.writeFileSync(DELIVERY_HISTORY_FILE, zlib.gzipSync(JSON.stringify(delivHistoryMap)));
+  }
 
   for (const [shardName, items] of shardUpdates.entries()) {
     const shardPath = path.join(PROFILES_DIR, shardName);
@@ -464,7 +554,17 @@ async function updateAllStocks() {
   await syncMarketSummaryToFirestore(stocks, resolvedLabel);
 }
 
-updateAllStocks().catch((err) => {
-  console.error('Fatal stock sync error:', err.message);
-  process.exit(1);
-});
+if (require.main === module) {
+  updateAllStocks().catch((err) => {
+    console.error('Fatal stock sync error:', err.message);
+    process.exit(1);
+  });
+}
+
+module.exports = {
+  parseNseDeliveryCsv,
+  applyRollingDeliveryMetrics,
+  applyRollingVolumeMetrics,
+  fetchBuffer,
+  toIsoDate
+};

@@ -249,6 +249,60 @@ const SCREENER_METRIC_DEFINITIONS = {
     category: 'volume',
     description: 'Percentage of total traded quantity taken for demat delivery (official NSE sec_bhavdata_full).'
   },
+  prevDeliveryPct: {
+    label: 'Prev Day Delivery %',
+    unit: '%',
+    category: 'volume',
+    description: 'Previous trading session demat delivery percentage.'
+  },
+  deliveryChangePct: {
+    label: 'Delivery % Change (1D)',
+    unit: '%',
+    category: 'volume',
+    description: 'Percentage-point change in delivery % compared with the previous trading session.'
+  },
+  volumeChangePct: {
+    label: 'Volume Change % (1D)',
+    unit: '%',
+    category: 'volume',
+    description: 'Percentage change in trading volume compared with the previous trading session.'
+  },
+  volAvg5d: {
+    label: '5-Day Avg Volume',
+    unit: 'shares',
+    category: 'volume',
+    description: '5-trading-day rolling average daily volume.'
+  },
+  volAvg10d: {
+    label: '10-Day Avg Volume',
+    unit: 'shares',
+    category: 'volume',
+    description: '10-trading-day rolling average daily volume.'
+  },
+  volAvg20d: {
+    label: '20-Day Avg Volume',
+    unit: 'shares',
+    category: 'volume',
+    description: '20-trading-day rolling average daily volume.'
+  },
+  deliveryAvg5d: {
+    label: '5-Day Avg Delivery %',
+    unit: '%',
+    category: 'volume',
+    description: '5-trading-day rolling average demat delivery percentage.'
+  },
+  deliveryAvg10d: {
+    label: '10-Day Avg Delivery %',
+    unit: '%',
+    category: 'volume',
+    description: '10-trading-day rolling average demat delivery percentage.'
+  },
+  deliveryAvg20d: {
+    label: '20-Day Avg Delivery %',
+    unit: '%',
+    category: 'volume',
+    description: '20-trading-day rolling average demat delivery percentage.'
+  },
   qvtOverall: {
     label: 'Stocks 360 QVT Score',
     unit: '/100',
@@ -635,7 +689,8 @@ function buildCompactIndex(stocks, lastUpdatedLabel) {
       'ttmPatCr', 'bookValue', 'roePct', 'rocePct', 'debtToEquity', 'promoterPct',
       'opmPct', 'npmPct', 'salesGrowthPct', 'profitGrowthPct', 'ocfCr',
       'fiiPct', 'diiPct', 'promoterChangeQoq',
-      'deliveryVolume', 'deliveryPct',
+      'deliveryVolume', 'deliveryPct', 'prevDeliveryPct', 'deliveryChangePct', 'volumeChangePct',
+      'volAvg5d', 'volAvg10d', 'volAvg20d', 'deliveryAvg5d', 'deliveryAvg10d', 'deliveryAvg20d',
       'sma20', 'ema20', 'ema50', 'ema200',
       'macdHist', 'adx14', 'bbPct', 'atrPct', 'stochK', 'roc14', 'maBullCount',
       'qvtOverall', 'qvtQuality', 'qvtValue', 'qvtTrend'

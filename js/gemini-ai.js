@@ -1011,6 +1011,15 @@ const StocksGeminiAI = (function () {
       addMetricFilter("deliveryPct", ">=", 50, "High Delivery (>= 50%)", "Delivery % >= 50%");
     }
 
+    const deliv20 = matchMetric("(?:20\\s*(?:d|day)\\s*(?:avg\\s*)?delivery|delivery\\s*avg\\s*20d)", ">=");
+    if (deliv20) {
+      addMetricFilter("deliveryAvg20d", deliv20.op, deliv20.val, `20D Avg Delivery ${deliv20.op} ${deliv20.val}%`, `20-Day Avg Delivery % ${deliv20.op} ${deliv20.val}%`);
+    } else if (raw.includes("above 20 day average delivery") || raw.includes("above 20d delivery")) {
+      filters.push({ field: "deliveryPct", operator: ">", value: "deliveryAvg20d", label: "Delivery % > 20D Avg" });
+      requestedColumns.push("deliveryPct", "deliveryAvg20d");
+      parts.push("Today's Delivery % above 20-Day Average Delivery %");
+    }
+
     // Sector Filter (word-boundary matched so "profit" doesn't match "it")
     const sectors = [
       { key: "it", name: "Information Technology" },

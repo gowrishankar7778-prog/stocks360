@@ -962,7 +962,10 @@ const StocksScreener = (function () {
     stoch: "stochK", roc: "roc14", bb: "bbPct",
     dma50: "dma50", dma200: "dma200", sma20: "sma20",
     ema20: "ema20", ema50: "ema50", ema200: "ema200",
-    delivery: "deliveryPct", volumesurge: "volumeSurge", qvt: "qvtOverall"
+    delivery: "deliveryPct", prevdelivery: "prevDeliveryPct", delivchg: "deliveryChangePct",
+    volchg: "volumeChangePct", vol5d: "volAvg5d", vol10d: "volAvg10d", vol20d: "volAvg20d",
+    deliv5d: "deliveryAvg5d", deliv10d: "deliveryAvg10d", deliv20d: "deliveryAvg20d",
+    volumesurge: "volumeSurge", qvt: "qvtOverall"
   };
 
   function resolveMetricKey(rawToken) {

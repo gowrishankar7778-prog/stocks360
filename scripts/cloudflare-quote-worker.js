@@ -361,6 +361,9 @@ export default {
         "- 'volume' (Day's Trading Volume) " +
         "- 'volumeSurge' (Volume Surge Ratio vs 10D avg, e.g. >= 1.25) " +
         "- 'deliveryPct' (Demat Delivery Percentage, e.g. >= 50 for high accumulation) " +
+        "- 'prevDeliveryPct', 'deliveryChangePct' (1-day change in Delivery %), 'volumeChangePct' (1-day % change in Volume) " +
+        "- 'volAvg5d', 'volAvg10d', 'volAvg20d' (5D/10D/20D average volume) " +
+        "- 'deliveryAvg5d', 'deliveryAvg10d', 'deliveryAvg20d' (5D/10D/20D average delivery %) " +
         "- 'sma20', 'ema20', 'ema50', 'ema200' (Moving Averages in INR) " +
         "- 'cmp_vs_dma50', 'cmp_vs_dma200', 'cmp_vs_ema20', 'cmp_vs_ema50', 'cmp_vs_ema200' (Operator '>' or '<', value: 0) " +
         "- 'ema50_vs_ema200' (Operator '>', value: 0 for Bullish EMA trend) " +

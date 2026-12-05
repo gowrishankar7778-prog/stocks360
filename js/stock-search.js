@@ -1929,6 +1929,82 @@ document.addEventListener("DOMContentLoaded", function () {
       </div>
     ` : "";
 
+    const fmtSignedPct = (v) => {
+      if (typeof v !== "number" || !Number.isFinite(v)) return "";
+      const sign = v >= 0 ? "+" : "";
+      return `${sign}${v.toFixed(2)}%`;
+    };
+
+    const dayChgPctNum = Number(stock.dayChangePct) || 0;
+    const todayVolNum = typeof stock.volume === "number" && stock.volume > 0 ? stock.volume : null;
+    const todayVolChg = typeof stock.volumeChangePct === "number" && Number.isFinite(stock.volumeChangePct) ? stock.volumeChangePct : null;
+    const todayDelivChg = typeof stock.deliveryChangePct === "number" && Number.isFinite(stock.deliveryChangePct) ? stock.deliveryChangePct : null;
+    const v5 = typeof stock.volAvg5d === "number" && stock.volAvg5d > 0 ? stock.volAvg5d : null;
+    const v10 = typeof stock.volAvg10d === "number" && stock.volAvg10d > 0 ? stock.volAvg10d : null;
+    const v20 = typeof stock.volAvg20d === "number" && stock.volAvg20d > 0 ? stock.volAvg20d : null;
+    const d5 = typeof stock.deliveryAvg5d === "number" && stock.deliveryAvg5d > 0 ? stock.deliveryAvg5d : null;
+    const d10 = typeof stock.deliveryAvg10d === "number" && stock.deliveryAvg10d > 0 ? stock.deliveryAvg10d : null;
+    const d20 = typeof stock.deliveryAvg20d === "number" && stock.deliveryAvg20d > 0 ? stock.deliveryAvg20d : null;
+
+    const getTodayDvVerdict = () => {
+      if (deliv === null && todayVolNum === null) return "Insufficient Data";
+      const highDeliv = deliv !== null && (deliv >= 50 || (d20 !== null && deliv > d20));
+      const lowDeliv = deliv !== null && deliv < 35;
+      const highVol = todayVolNum !== null && v20 !== null && todayVolNum >= v20;
+      if (dayChgPctNum > 0 && highDeliv && (highVol || v20 === null)) return "Bullish";
+      if (dayChgPctNum < 0 && highDeliv) return "Dip Accumulation Watch";
+      if (dayChgPctNum < 0 && lowDeliv && highVol) return "Bearish";
+      return "Neutral";
+    };
+
+    const getPeriodDvVerdict = (dAvg) => {
+      if (dAvg === null) return "Insufficient Data";
+      if (dAvg >= 50) return "High Accumulation";
+      if (dAvg >= 35) return "Moderate Delivery";
+      return "Low Delivery";
+    };
+
+    const dvTrendRows = [
+      {
+        period: "Today",
+        vol: todayVolNum !== null ? `${todayVolNum.toLocaleString("en-IN")}${todayVolChg !== null ? ` (${fmtSignedPct(todayVolChg)})` : ""}` : "--",
+        deliv: deliv !== null ? `${deliv.toFixed(2)}%${todayDelivChg !== null ? ` (${fmtSignedPct(todayDelivChg)})` : ""}` : "--",
+        verdict: getTodayDvVerdict()
+      },
+      {
+        period: "5-Day Avg",
+        vol: v5 !== null ? v5.toLocaleString("en-IN") : "--",
+        deliv: d5 !== null ? `${d5.toFixed(2)}%` : "--",
+        verdict: getPeriodDvVerdict(d5)
+      },
+      {
+        period: "10-Day Avg",
+        vol: v10 !== null ? v10.toLocaleString("en-IN") : "--",
+        deliv: d10 !== null ? `${d10.toFixed(2)}%` : "--",
+        verdict: getPeriodDvVerdict(d10)
+      },
+      {
+        period: "20-Day Avg",
+        vol: v20 !== null ? v20.toLocaleString("en-IN") : "--",
+        deliv: d20 !== null ? `${d20.toFixed(2)}%` : "--",
+        verdict: getPeriodDvVerdict(d20)
+      }
+    ];
+
+    const dvTrendRowsHtml = dvTrendRows
+      .map((r, idx) => {
+        const bg = idx % 2 === 0 ? "#ffffff" : "#f8fafc";
+        return `
+          <tr style="background:${bg}; border-bottom:1px solid #f1f5f9;">
+            <td style="padding:9px 12px; font-weight:700; color:#1e293b;">${r.period}</td>
+            <td style="padding:9px 12px; text-align:right; color:#0f172a; font-weight:600;">${r.vol}</td>
+            <td style="padding:9px 12px; text-align:right; color:#2563eb; font-weight:700;">${r.deliv}</td>
+            <td style="padding:9px 12px; text-align:center;">${renderVerdictBadge(r.verdict)}</td>
+          </tr>
+        `;
+      })
+      .join("");
+
     return `
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
         <h3 style="font-size:1.25rem; color:#0f172a; margin:0; font-weight:700;">Technicals</h3>
@@ -1967,6 +2043,23 @@ document.addEventListener("DOMContentLoaded", function () {
           </thead>
           <tbody>
             ${indicatorRowsHtml}
+          </tbody>
+        </table>
+      </div>
+
+      <h4 style="font-size:1.05rem; color:#0f172a; margin:0 0 10px 0; font-weight:800;">Delivery &amp; Volume Trends</h4>
+      <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:20px;">
+        <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:520px;">
+          <thead>
+            <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
+              <th scope="col" style="padding:9px 12px; text-align:left;">Timeframe</th>
+              <th scope="col" style="padding:9px 12px; text-align:right;">Volume</th>
+              <th scope="col" style="padding:9px 12px; text-align:right;">Delivery %</th>
+              <th scope="col" style="padding:9px 12px; text-align:center;">Verdict</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${dvTrendRowsHtml}
           </tbody>
         </table>
       </div>
@@ -2431,12 +2524,24 @@ document.addEventListener("DOMContentLoaded", function () {
     const sectorHeadingLabel = stock.industry && stock.industry !== stock.sector
       ? `${stock.sector} • ${stock.industry}`
       : (stock.sector || "Sector Peers");
-    const delivVolText = typeof stock.deliveryVolume === "number" && stock.deliveryVolume > 0
-      ? stock.deliveryVolume.toLocaleString("en-IN")
+    const fmtOvSignedPct = (v) => {
+      if (typeof v !== "number" || !Number.isFinite(v)) return "";
+      const color = v >= 0 ? "#16a34a" : "#dc2626";
+      const sign = v >= 0 ? "+" : "";
+      return ` <span style="font-size:0.84rem; font-weight:700; color:${color};">(${sign}${v.toFixed(2)}% vs Prev)</span>`;
+    };
+    const todayVolText = typeof stock.volume === "number" && stock.volume > 0
+      ? stock.volume.toLocaleString("en-IN") + fmtOvSignedPct(stock.volumeChangePct)
       : "--";
     const delivPctText = typeof stock.deliveryPct === "number" && stock.deliveryPct > 0
-      ? Number(stock.deliveryPct).toFixed(2) + "%"
+      ? Number(stock.deliveryPct).toFixed(2) + "%" + fmtOvSignedPct(stock.deliveryChangePct)
       : "--";
+    const vol5dText = typeof stock.volAvg5d === "number" && stock.volAvg5d > 0 ? stock.volAvg5d.toLocaleString("en-IN") : "--";
+    const vol10dText = typeof stock.volAvg10d === "number" && stock.volAvg10d > 0 ? stock.volAvg10d.toLocaleString("en-IN") : "--";
+    const vol20dText = typeof stock.volAvg20d === "number" && stock.volAvg20d > 0 ? stock.volAvg20d.toLocaleString("en-IN") : "--";
+    const deliv5dText = typeof stock.deliveryAvg5d === "number" && stock.deliveryAvg5d > 0 ? Number(stock.deliveryAvg5d).toFixed(2) + "%" : "--";
+    const deliv10dText = typeof stock.deliveryAvg10d === "number" && stock.deliveryAvg10d > 0 ? Number(stock.deliveryAvg10d).toFixed(2) + "%" : "--";
+    const deliv20dText = typeof stock.deliveryAvg20d === "number" && stock.deliveryAvg20d > 0 ? Number(stock.deliveryAvg20d).toFixed(2) + "%" : "--";
 
     stockResult.innerHTML = `
       <div class="company-detail-card" style="background:#ffffff; border-radius:14px; border:1px solid #e2e8f0; padding:24px; box-shadow:0 2px 12px rgba(0,0,0,0.06); font-family:inherit;">
@@ -2545,18 +2650,49 @@ document.addEventListener("DOMContentLoaded", function () {
                 <span style="font-size:0.88rem; color:#475569;">52-Week Low</span>
                 <strong id="pp-low52" style="font-size:0.92rem; color:#dc2626;">₹ ${fmtPrice(low52)}</strong>
               </div>
-              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center;">
-                <span style="font-size:0.88rem; color:#475569;">Delivery Volume</span>
-                <strong id="pp-deliv-vol" style="font-size:0.92rem; color:#0f172a;">${delivVolText}</strong>
-              </div>
-              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center;">
-                <span style="font-size:0.88rem; color:#475569;">Delivery %</span>
-                <strong id="pp-deliv-pct" style="font-size:0.92rem; color:#2563eb;">${delivPctText}</strong>
-              </div>
             </div>
             <p id="price-delayed-disclaimer" role="note" hidden style="margin:10px 0 0 0; font-size:0.78rem; color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:7px 11px;">
               <strong>Note:</strong> Prices shown during market hours are delayed by 15 minutes and are provided strictly for informational and educational reference only.
             </p>
+          </section>
+
+          <!-- DELIVERY & VOLUME -->
+          <section id="sec-delivery-volume" class="company-section-card" style="margin-bottom:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
+            <h3 style="font-size:1.25rem; color:#0f172a; margin-bottom:14px; font-weight:700;">Delivery &amp; Volume</h3>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <span style="font-size:0.9rem; color:#475569;">Today's Volume</span>
+                <strong id="dv-today-vol" style="font-size:0.94rem; color:#0f172a;">${todayVolText}</strong>
+              </div>
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <span style="font-size:0.9rem; color:#475569;">Today's Delivery %</span>
+                <strong id="pp-deliv-pct" style="font-size:0.94rem; color:#2563eb;">${delivPctText}</strong>
+              </div>
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <span style="font-size:0.9rem; color:#475569;">5-Day Average Volume</span>
+                <strong style="font-size:0.94rem; color:#0f172a;">${vol5dText}</strong>
+              </div>
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <span style="font-size:0.9rem; color:#475569;">5-Day Average Delivery %</span>
+                <strong style="font-size:0.94rem; color:#2563eb;">${deliv5dText}</strong>
+              </div>
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <span style="font-size:0.9rem; color:#475569;">10-Day Average Volume</span>
+                <strong style="font-size:0.94rem; color:#0f172a;">${vol10dText}</strong>
+              </div>
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <span style="font-size:0.9rem; color:#475569;">10-Day Average Delivery %</span>
+                <strong style="font-size:0.94rem; color:#2563eb;">${deliv10dText}</strong>
+              </div>
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <span style="font-size:0.9rem; color:#475569;">20-Day Average Volume</span>
+                <strong style="font-size:0.94rem; color:#0f172a;">${vol20dText}</strong>
+              </div>
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <span style="font-size:0.9rem; color:#475569;">20-Day Average Delivery %</span>
+                <strong style="font-size:0.94rem; color:#2563eb;">${deliv20dText}</strong>
+              </div>
+            </div>
           </section>
 
           <!-- HIGH AND LOW ACROSS THE TIME FRAME -->
@@ -3111,7 +3247,9 @@ document.addEventListener("DOMContentLoaded", function () {
       if (h52El) h52El.textContent = `₹ ${fmtPrice(q.high52 || high52)}`;
       if (l52El) l52El.textContent = `₹ ${fmtPrice(q.low52 || low52)}`;
       if (delivVolEl) delivVolEl.textContent = typeof q.deliveryVolume === "number" && q.deliveryVolume > 0 ? q.deliveryVolume.toLocaleString("en-IN") : "--";
-      if (delivPctEl) delivPctEl.textContent = typeof q.deliveryPct === "number" && q.deliveryPct > 0 ? Number(q.deliveryPct).toFixed(2) + "%" : "--";
+      if (delivPctEl && typeof q.deliveryPct === "number" && q.deliveryPct > 0 && typeof q.deliveryChangePct !== "number") {
+        delivPctEl.textContent = Number(q.deliveryPct).toFixed(2) + "%";
+      }
       if (fundContainer) {
         fundContainer.innerHTML = buildFundamentalsGridHtml(stock, Object.assign({ exchangeLabel: exch, high52, low52 }, q));
       }
