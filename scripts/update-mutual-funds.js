@@ -168,6 +168,91 @@ async function enrichWithMfApiHistory(schemes) {
           ...(sortino !== null ? { sortino } : {})
         };
       }
+
+      // Build chronological navPoints for 52W High/Low, Max Drawdown, Rolling Returns, and compact monthly SIP NAVs
+      const navPoints = [];
+      for (let k = rows.length - 1; k >= 0; k--) {
+        const d = parseMfApiDate(rows[k].date);
+        const v = parseFloat(rows[k].nav);
+        if (d && v > 0) navPoints.push({ ms: d.getTime(), nav: v });
+      }
+      if (navPoints.length >= 20) {
+        const latestMs = latestDate.getTime();
+        const cutoff52W = latestMs - 365 * 86400000;
+        let high52 = null, low52 = null;
+        for (let k = navPoints.length - 1; k >= 0; k--) {
+          if (navPoints[k].ms < cutoff52W) break;
+          const v = navPoints[k].nav;
+          if (high52 === null || v > high52) high52 = v;
+          if (low52 === null || v < low52) low52 = v;
+        }
+        if (high52 !== null) scheme.nav52WHigh = Number(high52.toFixed(2));
+        if (low52 !== null) scheme.nav52WLow = Number(low52.toFixed(2));
+
+        const cutoff3Y = latestMs - 3 * 365.25 * 86400000;
+        let peakNav = 0, maxDd = null;
+        for (let k = 0; k < navPoints.length; k++) {
+          if (navPoints[k].ms < cutoff3Y && navPoints[navPoints.length - 1].ms - navPoints[0].ms >= 365 * 86400000) continue;
+          const v = navPoints[k].nav;
+          if (v > peakNav) peakNav = v;
+          if (peakNav > 0) {
+            const dd = ((v - peakNav) / peakNav) * 100;
+            if (maxDd === null || dd < maxDd) maxDd = dd;
+          }
+        }
+        if (maxDd !== null) scheme.maxDrawdownPct = Number(maxDd.toFixed(1));
+
+        const computeRolling = (yearsWindow) => {
+          const winMs = yearsWindow * 365.25 * 86400000;
+          const vals = [];
+          let lastSampleMs = 0, startIdx = 0;
+          for (let k = 0; k < navPoints.length; k++) {
+            const endPt = navPoints[k];
+            if (endPt.ms - navPoints[0].ms < winMs * 0.92) continue;
+            if (lastSampleMs && endPt.ms - lastSampleMs < 25 * 86400000) continue;
+            const targetStart = endPt.ms - winMs;
+            while (startIdx + 1 < k && navPoints[startIdx + 1].ms <= targetStart) startIdx++;
+            const startPt = navPoints[startIdx];
+            const actualYears = (endPt.ms - startPt.ms) / (365.25 * 86400000);
+            if (startPt.nav > 0 && actualYears >= yearsWindow * 0.85) {
+              const ann = yearsWindow === 1
+                ? ((endPt.nav / startPt.nav) - 1) * 100
+                : (Math.pow(endPt.nav / startPt.nav, 1 / actualYears) - 1) * 100;
+              if (Number.isFinite(ann)) { vals.push(ann); lastSampleMs = endPt.ms; }
+            }
+          }
+          if (vals.length < 3) return null;
+          return {
+            min: Number(Math.min(...vals).toFixed(1)),
+            max: Number(Math.max(...vals).toFixed(1)),
+            avg: Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1)),
+            posPct: Math.round((vals.filter(v => v > 0).length / vals.length) * 100),
+            count: vals.length
+          };
+        };
+        const r1 = computeRolling(1);
+        const r3 = computeRolling(3);
+        if (r1) scheme.rolling1Y = r1;
+        if (r3) scheme.rolling3Y = r3;
+
+        // Store compact monthly NAV points for last ~5.2 years (max ~64 points) for instant browser SIP XIRR
+        const sipCutoff = latestMs - 5.2 * 365.25 * 86400000;
+        const sipNavs = [];
+        let lastSipMs = 0;
+        for (let k = 0; k < navPoints.length; k++) {
+          const pt = navPoints[k];
+          if (pt.ms < sipCutoff) continue;
+          if (!lastSipMs || pt.ms - lastSipMs >= 27 * 86400000) {
+            sipNavs.push([pt.ms, Number(pt.nav.toFixed(4))]);
+            lastSipMs = pt.ms;
+          }
+        }
+        const lastPt = navPoints[navPoints.length - 1];
+        if (sipNavs.length > 0 && sipNavs[sipNavs.length - 1][0] !== lastPt.ms) {
+          sipNavs.push([lastPt.ms, Number(lastPt.nav.toFixed(4))]);
+        }
+        if (sipNavs.length >= 6) scheme.sipNavs = sipNavs;
+      }
       enriched++;
     }));
   }

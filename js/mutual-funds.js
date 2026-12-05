@@ -730,11 +730,23 @@
 
     let currentReturns = (scheme.returns && Object.keys(scheme.returns).length > 0) ? scheme.returns : null;
     let currentRisk = (scheme.riskRatios && Object.keys(scheme.riskRatios).length > 0) ? scheme.riskRatios : null;
+    const precomputedNavPoints = Array.isArray(scheme.sipNavs)
+      ? scheme.sipNavs.map((pair) => ({ ms: Number(pair[0]), nav: Number(pair[1]) })).filter((p) => p.ms > 0 && p.nav > 0)
+      : [];
+    const precomputedExtra = (typeof scheme.nav52WHigh === "number" || typeof scheme.maxDrawdownPct === "number" || scheme.rolling1Y || scheme.rolling3Y)
+      ? {
+          nav52WHigh: typeof scheme.nav52WHigh === "number" ? scheme.nav52WHigh : null,
+          nav52WLow: typeof scheme.nav52WLow === "number" ? scheme.nav52WLow : null,
+          maxDrawdownPct: typeof scheme.maxDrawdownPct === "number" ? scheme.maxDrawdownPct : null,
+          rolling1Y: scheme.rolling1Y || null,
+          rolling3Y: scheme.rolling3Y || null
+        }
+      : null;
     let currentPlanCode = String(plans[0].code);
     activePlanCode = currentPlanCode;
 
     const officialLinks = getAmcOfficialLinks(scheme.fundHouse);
-    const hasInitialMetrics = Boolean(currentReturns || currentRisk);
+    const hasInitialMetrics = Boolean(currentReturns || currentRisk || precomputedExtra);
 
     overviewSection.innerHTML = `
       <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:24px; box-shadow:0 1px 6px rgba(15,23,42,0.04);">
@@ -953,15 +965,30 @@
     const sipAmountInput = document.getElementById("mf-sip-amount");
     const sipYearsSelect = document.getElementById("mf-sip-years");
     const sipOutputEl = document.getElementById("mf-sip-output");
-    let currentNavPoints = [];
-    let currentExtraMetrics = null;
+    let currentNavPoints = precomputedNavPoints.slice();
+    let currentExtraMetrics = precomputedExtra;
+    let isLoadingPlanData = !(precomputedExtra && precomputedNavPoints.length >= 6);
+
+    function applyHeroNavStats(extra) {
+      if (!heroStatsEl) return;
+      const parts = [];
+      if (extra && typeof extra.nav52WHigh === "number" && typeof extra.nav52WLow === "number") {
+        parts.push(`52W Range: Rs ${extra.nav52WLow.toFixed(2)} - Rs ${extra.nav52WHigh.toFixed(2)}`);
+      }
+      if (extra && typeof extra.maxDrawdownPct === "number") {
+        parts.push(`Max Drawdown: ${extra.maxDrawdownPct}%`);
+      }
+      heroStatsEl.textContent = parts.length > 0 ? parts.join(" | ") : "Official AMFI NAV";
+    }
 
     function updateSipOutput() {
       if (!sipOutputEl) return;
       const amt = sipAmountInput ? Number(sipAmountInput.value) : 10000;
       const yrs = sipYearsSelect ? Number(sipYearsSelect.value) : 3;
       if (!currentNavPoints || currentNavPoints.length === 0) {
-        sipOutputEl.textContent = "Loading historical NAVs for SIP backtest...";
+        sipOutputEl.textContent = isLoadingPlanData
+          ? "Loading historical NAVs for SIP backtest..."
+          : "Historical SIP NAV series is pre-synced for flagship schemes (unavailable for this scheme right now).";
         return;
       }
       if (!(amt >= 100)) {
@@ -1044,8 +1071,11 @@
       if (!activeScheme || activeScheme.schemeCode !== scheme.schemeCode || String(activePlanCode) !== String(code)) {
         return;
       }
-      if (result) {
-        currentNavPoints = Array.isArray(result.navPoints) ? result.navPoints : [];
+      isLoadingPlanData = false;
+      if (result && result.status === "loaded") {
+        if (Array.isArray(result.navPoints) && result.navPoints.length > 0) {
+          currentNavPoints = result.navPoints;
+        }
         currentExtraMetrics = result;
         if (result.returns && Object.keys(result.returns).length > 0) {
           currentReturns = result.returns;
@@ -1059,17 +1089,10 @@
             scheme.riskRatios = result.riskRatios;
           }
         }
-        if (heroStatsEl) {
-          const parts = [];
-          if (result.nav52WHigh !== null && result.nav52WLow !== null) {
-            parts.push(`52W Range: Rs ${result.nav52WLow.toFixed(2)} - Rs ${result.nav52WHigh.toFixed(2)}`);
-          }
-          if (result.maxDrawdownPct !== null) {
-            parts.push(`Max Drawdown: ${result.maxDrawdownPct}%`);
-          }
-          heroStatsEl.textContent = parts.length > 0 ? parts.join(" | ") : "Official AMFI NAV";
-        }
+      } else if (!currentExtraMetrics) {
+        currentExtraMetrics = { nav52WHigh: null, nav52WLow: null, maxDrawdownPct: null, rolling1Y: null, rolling3Y: null };
       }
+      applyHeroNavStats(currentExtraMetrics);
       updatePeriodComboOutput(periodCombo ? periodCombo.value : pKey, false);
       updateSipOutput();
       if (riskGrid) {
@@ -1078,7 +1101,18 @@
     }
 
     updatePeriodComboOutput(periodCombo ? periodCombo.value : "3Y", !hasInitialMetrics);
-    hydrateMfApiForPlan(currentPlanCode);
+    if (precomputedExtra) {
+      applyHeroNavStats(precomputedExtra);
+    }
+    if (precomputedNavPoints.length >= 6) {
+      updateSipOutput();
+    }
+    if (currentRisk || precomputedExtra) {
+      if (riskGrid) riskGrid.innerHTML = buildRiskCardsHtml(currentRisk, false, currentExtraMetrics);
+    }
+    if (!precomputedExtra || precomputedNavPoints.length < 6 || !currentReturns || Object.keys(currentReturns).length === 0) {
+      hydrateMfApiForPlan(currentPlanCode);
+    }
     updateDirectVsRegularGap();
 
     if (sipAmountInput) sipAmountInput.addEventListener("input", updateSipOutput);
@@ -1097,15 +1131,19 @@
         if (!peer) return;
         compareOutput.textContent = `Loading comparison data for ${peer.shortName || peer.name}...`;
         const [baseRes, peerRes] = await Promise.all([
-          fetchAndComputeMfApiMetrics(currentPlanCode),
-          fetchAndComputeMfApiMetrics(peer.schemeCode)
+          (currentExtraMetrics && currentReturns && currentRisk) ? Promise.resolve(currentExtraMetrics) : fetchAndComputeMfApiMetrics(currentPlanCode),
+          (peer.returns && peer.riskRatios && typeof peer.maxDrawdownPct === "number") ? Promise.resolve(peer) : fetchAndComputeMfApiMetrics(peer.schemeCode)
         ]);
         if (!activeScheme || activeScheme.schemeCode !== scheme.schemeCode) return;
 
-        const bRet = (baseRes && baseRes.returns) || currentReturns || {};
-        const pRet = (peerRes && peerRes.returns) || peer.returns || {};
+        const bRet = (baseRes && baseRes.returns && Object.keys(baseRes.returns).length > 0 ? baseRes.returns : null) || currentReturns || {};
+        const pRet = (peerRes && peerRes.returns && Object.keys(peerRes.returns).length > 0 ? peerRes.returns : null) || peer.returns || {};
         const bRisk = (baseRes && baseRes.riskRatios) || currentRisk || {};
         const pRisk = (peerRes && peerRes.riskRatios) || peer.riskRatios || {};
+        const bMdd = baseRes && typeof baseRes.maxDrawdownPct === "number" ? baseRes.maxDrawdownPct : (typeof scheme.maxDrawdownPct === "number" ? scheme.maxDrawdownPct : null);
+        const pMdd = peerRes && typeof peerRes.maxDrawdownPct === "number" ? peerRes.maxDrawdownPct : (typeof peer.maxDrawdownPct === "number" ? peer.maxDrawdownPct : null);
+        const bRoll3 = (baseRes && baseRes.rolling3Y) || scheme.rolling3Y || null;
+        const pRoll3 = (peerRes && peerRes.rolling3Y) || peer.rolling3Y || null;
         const fmtPct = (v, suffix = "%") => (v !== undefined && v !== null ? `${v > 0 ? "+" : ""}${v}${suffix}` : "--");
         const fmtNum = (v) => (v !== undefined && v !== null ? `${v}` : "--");
         const rows = [
@@ -1114,10 +1152,10 @@
           ["1Y Return", fmtPct(bRet["1Y"]), fmtPct(pRet["1Y"])],
           ["3Y CAGR", fmtPct(bRet["3Y"], "% p.a."), fmtPct(pRet["3Y"], "% p.a.")],
           ["5Y CAGR", fmtPct(bRet["5Y"], "% p.a."), fmtPct(pRet["5Y"], "% p.a.")],
-          ["Max Drawdown (3Y)", baseRes && baseRes.maxDrawdownPct !== null ? `${baseRes.maxDrawdownPct}%` : "--", peerRes && peerRes.maxDrawdownPct !== null ? `${peerRes.maxDrawdownPct}%` : "--"],
+          ["Max Drawdown (3Y)", bMdd !== null ? `${bMdd}%` : "--", pMdd !== null ? `${pMdd}%` : "--"],
           ["Sharpe Ratio", fmtNum(bRisk.sharpe), fmtNum(pRisk.sharpe)],
           ["Sortino Ratio", fmtNum(bRisk.sortino), fmtNum(pRisk.sortino)],
-          ["3Y Rolling Avg", baseRes && baseRes.rolling3Y ? `${baseRes.rolling3Y.avg}% p.a.` : "--", peerRes && peerRes.rolling3Y ? `${peerRes.rolling3Y.avg}% p.a.` : "--"]
+          ["3Y Rolling Avg", bRoll3 ? `${bRoll3.avg}% p.a.` : "--", pRoll3 ? `${pRoll3.avg}% p.a.` : "--"]
         ];
 
         compareOutput.innerHTML = `
