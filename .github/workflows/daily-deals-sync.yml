@@ -44,7 +44,10 @@ jobs:
         run: |
           node scripts/update-nse-stocks.js --all
           node scripts/update-bse-stocks.js
+          node scripts/hydrate-screener-metrics.js
           node scripts/build-super-investors.js
+          node scripts/build-radar.js
+          node scripts/stamp-html-versions.js
 
       - name: Fetch Official NSE Bulk & Block Deals
         if: steps.market_check.outputs.is_open == 'true'
@@ -77,7 +80,7 @@ jobs:
         run: |
           git config user.name "Stocks 360 Market Bot"
           git config user.email "bot@stocks360.local"
-          git add js/screener-index.js js/market-pulse-data.js js/ipo-data.js data/market/bulk-block-deals.json data/market/insider-trading.json data/market/ipo-tracker.json data/market/nse-holidays.json data/market/nse-ohlcv-history.json.gz data/market/nse-delivery-history.json.gz data/market-pulse.json data/bse/ data/news/ data/profiles/ data/superstar-portfolios.json
+          git add index.html screener.html market-snapshot.html ipo.html ask.html newsletter.html js/screener-index.js js/market-pulse-data.js js/ipo-data.js data/market/bulk-block-deals.json data/market/insider-trading.json data/market/ipo-tracker.json data/market/nse-holidays.json data/market/nse-ohlcv-history.json.gz data/market/nse-delivery-history.json.gz data/market-pulse.json data/bse/ data/news/ data/profiles/ data/superstar-portfolios.json data/daily-radar.json
           if git diff --staged --quiet; then
             echo "pushed=false" >> "$GITHUB_OUTPUT"
             echo "No new Bulk/Block Deals or EOD Delivery updates detected today."

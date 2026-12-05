@@ -132,7 +132,7 @@ function main() {
       const dt = new Date(syncMatch[1] + "T00:00:00Z");
       if (!isNaN(dt.getTime())) {
         const formatted = dt.toLocaleDateString("en-IN", { timeZone: "UTC", day: "2-digit", month: "short", year: "numeric" });
-        lastUpdatedLabel = `EOD (${formatted})`;
+        lastUpdatedLabel = `Last Trading Day (${formatted})`;
         for (const s of stocks) {
           s.lastUpdated = lastUpdatedLabel;
         }

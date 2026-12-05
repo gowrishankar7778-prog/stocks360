@@ -633,9 +633,19 @@ function computeFilingFundamentals(cmp, profile, faceValue) {
 
 function loadScreenerDataset(preferredPath) {
   const hasFullDataFile = fs.existsSync(DATA_FILE_PATH);
+  let useFull = false;
+  if (!preferredPath && hasFullDataFile) {
+    if (!fs.existsSync(INDEX_FILE_PATH)) {
+      useFull = true;
+    } else {
+      const dataMtime = fs.statSync(DATA_FILE_PATH).mtimeMs;
+      const indexMtime = fs.statSync(INDEX_FILE_PATH).mtimeMs;
+      useFull = dataMtime >= indexMtime;
+    }
+  }
   const sourcePath = (preferredPath && fs.existsSync(preferredPath))
     ? preferredPath
-    : (hasFullDataFile ? DATA_FILE_PATH : INDEX_FILE_PATH);
+    : (useFull ? DATA_FILE_PATH : INDEX_FILE_PATH);
 
   if (!fs.existsSync(sourcePath)) {
     throw new Error(`Neither js/screener-data.js nor js/screener-index.js was found in ${ROOT_DIR}`);

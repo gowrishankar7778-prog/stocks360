@@ -64,12 +64,13 @@ jobs:
         run: |
           node scripts/update-company-fundamentals.js --all
 
-      - name: Rebuild Super Investors Portfolios (Rolling 10Q + Latest EOD CMP)
+      - name: Rebuild Super Investors Portfolios & Radar (Rolling 10Q + Latest EOD CMP)
         if: steps.market_check.outputs.is_open == 'true'
         run: |
+          node scripts/hydrate-screener-metrics.js
           node scripts/build-super-investors.js
           node scripts/build-radar.js
-          node scripts/hydrate-screener-metrics.js
+          node scripts/stamp-html-versions.js
 
       - name: Synchronize Official NSE FII/DII Flows & Market Breadth
         if: steps.market_check.outputs.is_open == 'true'
@@ -87,7 +88,7 @@ jobs:
         run: |
           git config user.name "Stocks 360 Market Bot"
           git config user.email "bot@stocks360.local"
-          git add js/screener-index.js js/market-pulse-data.js js/ipo-data.js data/market-pulse.json data/market/ipo-tracker.json data/market/nse-holidays.json data/market/nse-ohlcv-history.json.gz data/market/nse-delivery-history.json.gz data/bse/ data/news/ data/profiles/ data/mutual-funds/ data/superstar-portfolios.json data/daily-radar.json
+          git add index.html screener.html market-snapshot.html ipo.html ask.html newsletter.html js/screener-index.js js/market-pulse-data.js js/ipo-data.js data/market-pulse.json data/market/ipo-tracker.json data/market/nse-holidays.json data/market/nse-ohlcv-history.json.gz data/market/nse-delivery-history.json.gz data/bse/ data/news/ data/profiles/ data/mutual-funds/ data/superstar-portfolios.json data/daily-radar.json
           if git diff --staged --quiet; then
             echo "pushed=false" >> "$GITHUB_OUTPUT"
             echo "No price, indicator, or corporate filing changes detected today."

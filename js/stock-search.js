@@ -2402,7 +2402,7 @@ document.addEventListener("DOMContentLoaded", function () {
   function loadVerifiedProfile(symbol) {
     const key = newsShardKey(symbol);
     if (!profileShardCache[key]) {
-      profileShardCache[key] = fetch("data/profiles/" + encodeURIComponent(key) + ".json?v=99")
+      profileShardCache[key] = fetch("data/profiles/" + encodeURIComponent(key) + ".json?t=" + Date.now(), { cache: "no-store" })
         .then((res) => (res.ok ? res.json() : {}))
         .catch(() => ({}));
     }
@@ -2414,7 +2414,7 @@ document.addEventListener("DOMContentLoaded", function () {
   function loadBseQuote(symbol) {
     const key = newsShardKey(symbol);
     if (!bseShardCache[key]) {
-      bseShardCache[key] = fetch("data/bse/" + encodeURIComponent(key) + ".json?v=99")
+      bseShardCache[key] = fetch("data/bse/" + encodeURIComponent(key) + ".json?t=" + Date.now(), { cache: "no-store" })
         .then((res) => (res.ok ? res.json() : {}))
         .catch(() => ({}));
     }
@@ -2434,7 +2434,7 @@ document.addEventListener("DOMContentLoaded", function () {
   function loadCompanyNews(symbol) {
     const key = newsShardKey(symbol);
     if (!newsShardCache[key]) {
-      newsShardCache[key] = fetch("data/news/" + encodeURIComponent(key) + ".json?v=99")
+      newsShardCache[key] = fetch("data/news/" + encodeURIComponent(key) + ".json?t=" + Date.now(), { cache: "no-store" })
         .then((res) => (res.ok ? res.json() : {}))
         .catch(() => ({}));
     }

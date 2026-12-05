@@ -113,7 +113,7 @@ async function backfillDeliveryHistory() {
   const gzSizeKb = (fs.statSync(DELIVERY_HISTORY_FILE).size / 1024).toFixed(1);
   console.log(`✓ Saved ${DELIVERY_HISTORY_FILE} (${Object.keys(delivHistoryMap).length} symbols, ${gzSizeKb} KB)`);
 
-  const { stocks, defsContent, resolvedLabel, eodSyncTag } = loadScreenerDataset();
+  const { stocks, defsContent, resolvedLabel, eodSyncTag } = loadScreenerDataset(path.join(__dirname, '..', 'js', 'screener-index.js'));
   let updated = 0;
   for (const s of stocks) {
     const sym = String(s.symbol || '').toUpperCase();
