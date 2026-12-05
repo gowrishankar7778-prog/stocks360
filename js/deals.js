@@ -332,7 +332,6 @@ const StocksDeals = (function () {
           style="min-width:190px; padding:9px 14px; border:1px solid #2563eb; border-radius:8px; font-weight:700; background:#ffffff; color:#1e3a8a; font-size:0.94rem; cursor:pointer; display:inline-flex; align-items:center; justify-content:space-between; gap:12px;"
         >
           <span id="${prefix}-combo-value-text">${escapeHtml(activeLabel)}</span>
-          <span aria-hidden="true" style="font-size:0.75rem; line-height:1;">&#9662;</span>
         </button>
         <div
           id="${listId}"

@@ -493,7 +493,6 @@ const StocksAuth = (function () {
           <button type="button" id="user-profile-btn" class="user-pill-btn" aria-expanded="false" aria-haspopup="true">
             <span class="user-avatar-badge">${initial}</span>
             <span class="user-name-label">${escapeHtml(currentUser.displayName || "Investor")}</span>
-            <span class="dropdown-caret">&dtrif;</span>
           </button>
           <div id="user-profile-dropdown" class="user-dropdown-card" hidden>
             <div class="user-dropdown-info">

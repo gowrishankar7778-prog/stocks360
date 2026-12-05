@@ -2728,7 +2728,6 @@ document.addEventListener("DOMContentLoaded", function () {
                   style="min-width:210px; padding:9px 14px; border:1px solid #2563eb; border-radius:8px; font-weight:700; background:#ffffff; color:#1e3a8a; font-size:0.92rem; cursor:pointer; display:inline-flex; align-items:center; justify-content:space-between; gap:12px;"
                 >
                   <span id="hl-combo-value-text">1 Week High &amp; Low</span>
-                  <span aria-hidden="true" style="font-size:0.75rem; line-height:1;">&#9662;</span>
                 </button>
                 <div
                   id="hl-combo-listbox"
