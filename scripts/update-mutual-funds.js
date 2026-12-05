@@ -90,6 +90,18 @@ async function enrichWithMfApiHistory(schemes) {
       const latestDate = parseMfApiDate(rows[0].date);
       if (!latestNav || !latestDate) return;
 
+      const prevRowNav = rows.length >= 2 ? parseFloat(rows[1].nav) : NaN;
+      if (prevRowNav > 0) {
+        scheme.prevNav = prevRowNav;
+        scheme.navChange = Number((latestNav - prevRowNav).toFixed(4));
+        scheme.navChangePct = Number((((latestNav - prevRowNav) / prevRowNav) * 100).toFixed(2));
+        if (Array.isArray(scheme.plans) && scheme.plans[0]) {
+          scheme.plans[0].prevNav = prevRowNav;
+          scheme.plans[0].navChange = scheme.navChange;
+          scheme.plans[0].navChangePct = scheme.navChangePct;
+        }
+      }
+
       const findNavDaysAgo = (days) => {
         const targetMs = latestDate.getTime() - days * 86400000;
         for (let j = 0; j < rows.length; j++) {
@@ -1358,6 +1370,56 @@ async function updateMutualFunds() {
     const bCur = curatedByName.has(String(b.shortName || '').toLowerCase());
     if (aCur !== bCur) return aCur ? -1 : 1;
     return a.shortName.localeCompare(b.shortName);
+  });
+
+  // Preserve / compute 1-Day NAV change (Rs and %) across all schemes & plans from previous saved snapshot
+  const prevPlanByCode = new Map();
+  if (fs.existsSync(OUT_FILE)) {
+    try {
+      const prevJson = JSON.parse(fs.readFileSync(OUT_FILE, 'utf8'));
+      for (const pf of (prevJson && Array.isArray(prevJson.funds) ? prevJson.funds : [])) {
+        if (pf && pf.schemeCode) {
+          prevPlanByCode.set(String(pf.schemeCode), {
+            nav: Number(pf.nav),
+            date: String(pf.navDate || ''),
+            prevNav: typeof pf.prevNav === 'number' ? pf.prevNav : null,
+            navChange: typeof pf.navChange === 'number' ? pf.navChange : null,
+            navChangePct: typeof pf.navChangePct === 'number' ? pf.navChangePct : null
+          });
+        }
+        for (const ppl of (pf && Array.isArray(pf.plans) ? pf.plans : [])) {
+          if (ppl && ppl.code) {
+            prevPlanByCode.set(String(ppl.code), {
+              nav: Number(ppl.nav),
+              date: String(ppl.date || ''),
+              prevNav: typeof ppl.prevNav === 'number' ? ppl.prevNav : null,
+              navChange: typeof ppl.navChange === 'number' ? ppl.navChange : null,
+              navChangePct: typeof ppl.navChangePct === 'number' ? ppl.navChangePct : null
+            });
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  finalFunds.forEach((f) => {
+    const applyPrev = (code, curNav, curDate, target) => {
+      const prev = prevPlanByCode.get(String(code));
+      if (!prev || !(prev.nav > 0) || !(curNav > 0)) return;
+      if (curDate && prev.date && curDate !== prev.date) {
+        target.prevNav = prev.nav;
+        target.navChange = Number((curNav - prev.nav).toFixed(4));
+        target.navChangePct = Number((((curNav - prev.nav) / prev.nav) * 100).toFixed(2));
+      } else if (typeof prev.navChange === 'number' && typeof prev.navChangePct === 'number') {
+        target.prevNav = prev.prevNav;
+        target.navChange = prev.navChange;
+        target.navChangePct = prev.navChangePct;
+      }
+    };
+    applyPrev(f.schemeCode, f.nav, f.navDate, f);
+    if (Array.isArray(f.plans)) {
+      f.plans.forEach((pl) => applyPrev(pl.code, pl.nav, pl.date, pl));
+    }
   });
 
   // Enrich top flagship schemes with real AMFI historical NAV returns & volatility ratios via api.mfapi.in

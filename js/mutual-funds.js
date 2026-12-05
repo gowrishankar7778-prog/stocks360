@@ -87,6 +87,19 @@
   let activeSuggestionIndex = -1;
   const mfApiCache = new Map();
 
+  function fmtNavChangeHtml(obj, compact) {
+    if (!obj || typeof obj.navChange !== "number" || typeof obj.navChangePct !== "number") {
+      return compact ? `<span style="color:#64748b;">--</span>` : "";
+    }
+    const chg = obj.navChange;
+    const pct = obj.navChangePct;
+    const sign = chg > 0 ? "+" : "";
+    const color = chg > 0 ? "#16a34a" : chg < 0 ? "#dc2626" : "#475569";
+    const chgStr = `${chg < 0 ? "-" : sign}Rs ${Math.abs(chg).toFixed(compact ? 2 : 4)}`;
+    const pctStr = `${pct > 0 ? "+" : ""}${pct.toFixed(2)}%`;
+    return `<span style="color:${color}; font-weight:700;">${escapeHtml(chgStr)} (${escapeHtml(pctStr)})</span>`;
+  }
+
   function escapeHtml(s) {
     return String(s || "")
       .replace(/&/g, "&amp;")
@@ -483,6 +496,7 @@
               <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; text-align:left;">
                 <th scope="col" style="padding:11px 14px; color:#1e293b; font-weight:700;">Scheme Name</th>
                 <th scope="col" style="padding:11px 14px; color:#1e293b; font-weight:700; text-align:right;">Latest NAV (&#8377;)</th>
+                <th scope="col" style="padding:11px 14px; color:#1e293b; font-weight:700; text-align:right;">1D Change</th>
                 <th scope="col" style="padding:11px 14px; color:#1e293b; font-weight:700; text-align:right;">1Y</th>
                 <th scope="col" style="padding:11px 14px; color:#1e293b; font-weight:700; text-align:right;">3Y CAGR</th>
                 <th scope="col" style="padding:11px 14px; color:#1e293b; font-weight:700; text-align:right;">5Y CAGR</th>
@@ -497,6 +511,7 @@
                   <tr class="mf-amc-scheme-row" data-code="${escapeHtml(s.schemeCode)}" tabindex="0" role="button" aria-label="Open ${escapeHtml(s.name)}" style="cursor:pointer; background:${i % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
                     <td style="padding:12px 14px; font-weight:700; color:#2563eb;">${escapeHtml(s.shortName || s.name)}</td>
                     <td style="padding:12px 14px; text-align:right; font-weight:600; color:#0f172a;">&#8377; ${Number(s.nav).toFixed(2)}</td>
+                    <td style="padding:12px 14px; text-align:right; white-space:nowrap;">${fmtNavChangeHtml(s, true)}</td>
                     <td style="padding:12px 14px; text-align:right; color:#0f172a;">${r["1Y"] !== undefined && r["1Y"] !== null ? `${r["1Y"]}%` : "--"}</td>
                     <td style="padding:12px 14px; text-align:right; font-weight:700; color:#0f172a;">${r["3Y"] !== undefined && r["3Y"] !== null ? `${r["3Y"]}%` : "--"}</td>
                     <td style="padding:12px 14px; text-align:right; color:#0f172a;">${r["5Y"] !== undefined && r["5Y"] !== null ? `${r["5Y"]}%` : "--"}</td>
@@ -606,6 +621,7 @@
                 <th style="padding:11px 14px; color:#1e293b; font-weight:700;">AMFI Code</th>
                 <th style="padding:11px 14px; color:#1e293b; font-weight:700; text-align:center;">Plans</th>
                 <th style="padding:11px 14px; color:#1e293b; font-weight:700; text-align:right;">Latest NAV (₹)</th>
+                <th style="padding:11px 14px; color:#1e293b; font-weight:700; text-align:right;">1D Change</th>
                 <th style="padding:11px 14px; color:#1e293b; font-weight:700; text-align:right;">NAV Date</th>
               </tr>
             </thead>
@@ -619,6 +635,7 @@
                   <td style="padding:12px 14px; color:#475569;">${escapeHtml(s.schemeCode)}</td>
                   <td style="padding:12px 14px; text-align:center; color:#475569;">${Array.isArray(s.plans) ? s.plans.length : 1}</td>
                   <td style="padding:12px 14px; text-align:right; font-weight:600; color:#0f172a;">₹ ${Number(s.nav).toFixed(4)}</td>
+                  <td style="padding:12px 14px; text-align:right; white-space:nowrap;">${fmtNavChangeHtml(s, true)}</td>
                   <td style="padding:12px 14px; text-align:right; color:#64748b;">${escapeHtml(s.navDate || "--")}</td>
                 </tr>
               `
@@ -786,6 +803,9 @@
               <strong id="mf-live-nav-val" style="display:block; font-size:1.55rem; font-weight:800; color:#0f172a; margin-top:2px;">
                 ₹ ${Number(plans[0].nav || scheme.nav).toFixed(4)}
               </strong>
+              <div id="mf-live-nav-change" style="font-size:0.84rem; margin-top:2px;">
+                ${fmtNavChangeHtml(plans[0].navChange !== undefined ? plans[0] : scheme, false)}
+              </div>
               <div id="mf-hero-nav-stats" style="font-size:0.76rem; color:#475569; font-weight:600; margin-top:4px;">
                 Loading 52W NAV range and Max Drawdown...
               </div>
@@ -1191,10 +1211,12 @@
         activePlanCode = currentPlanCode;
 
         const navValEl = document.getElementById("mf-live-nav-val");
+        const navChgEl = document.getElementById("mf-live-nav-change");
         const navDateEl = document.getElementById("mf-live-nav-date");
         const codeEl = document.getElementById("mf-live-scheme-code");
         const titleEl = document.getElementById("mf-live-scheme-title");
         if (navValEl) navValEl.textContent = `₹ ${Number(selectedPlan.nav).toFixed(4)}`;
+        if (navChgEl) navChgEl.innerHTML = fmtNavChangeHtml(selectedPlan, false);
         if (navDateEl) navDateEl.textContent = `NAV (${selectedPlan.date || "Latest"})`;
         if (codeEl) codeEl.textContent = selectedPlan.code;
         if (titleEl) titleEl.textContent = `${scheme.shortName || scheme.name} - ${selectedPlan.plan}`;
