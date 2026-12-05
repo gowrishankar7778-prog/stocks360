@@ -487,7 +487,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const priceTxt = hasVal ? fmtNum(item.cmp) : "--";
       const chgTxt = hasVal ? `${sign}${chg.toFixed(2)} (${sign}${chgPct.toFixed(2)}%)` : "--";
       const a11yText = hasVal
-        ? `${label}: ${priceTxt}, ${isUp ? "up" : "down"} ${Math.abs(chg).toFixed(2)} points or ${Math.abs(chgPct).toFixed(2)} percent`
+        ? `${label}: ${priceTxt}, ${chgTxt}`
         : `${label}: loading`;
 
       return `
@@ -521,7 +521,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const priceTxt = hasVal ? fmtNum(item.cmp) : "--";
         const chgTxt = hasVal ? `${sign}${chg.toFixed(2)} (${sign}${chgPct.toFixed(2)}%)` : "--";
         const a11yText = hasVal
-          ? `${item.label}: ${priceTxt}, ${isUp ? "up" : "down"} ${Math.abs(chg).toFixed(2)} points or ${Math.abs(chgPct).toFixed(2)} percent`
+          ? `${item.label}: ${priceTxt}, ${chgTxt}`
           : `${item.label}: loading`;
 
         return `
@@ -1133,7 +1133,7 @@ document.addEventListener("DOMContentLoaded", function () {
         btn.style.background = isUp ? "#f0fdf4" : "#fef2f2";
         btn.style.borderColor = isOpen ? "#2563eb" : (isUp ? "#bbf7d0" : "#fecaca");
         btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
-        btn.setAttribute("aria-label", `${cfg.title}: ${priceStr} ${cfg.unitAria}, ${isUp ? "up" : "down"} ${absChgStr} or ${Math.abs(chgPct).toFixed(2)} percent`);
+        btn.setAttribute("aria-label", `${cfg.title}: ${priceStr}, ${chgTxt}`);
         btn.innerHTML = `
           <strong style="color:${cfg.titleColor}; font-weight:800;">${cfg.title}</strong>
           <span style="display:inline-flex; align-items:center; gap:6px;">
