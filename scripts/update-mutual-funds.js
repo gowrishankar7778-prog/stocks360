@@ -55,11 +55,11 @@ function fetchAmfiNavs(url = 'https://www.amfiindia.com/spages/NAVAll.txt', redi
   });
 }
 
-function fetchMfApiHistory(schemeCode) {
-  return new Promise((resolve) => {
+async function fetchMfApiHistory(schemeCode, retries = 1) {
+  const fetchOnce = () => new Promise((resolve) => {
     const req = https.get(`https://api.mfapi.in/mf/${encodeURIComponent(schemeCode)}`, {
       headers: { 'User-Agent': 'Mozilla/5.0', 'Accept': 'application/json' },
-      timeout: 12000
+      timeout: 18000
     }, (res) => {
       if (res.statusCode < 200 || res.statusCode >= 300) {
         res.resume();
@@ -78,6 +78,12 @@ function fetchMfApiHistory(schemeCode) {
     req.on('error', () => resolve(null));
     req.on('timeout', () => { req.destroy(); resolve(null); });
   });
+  let res = await fetchOnce();
+  if (!res && retries > 0) {
+    await new Promise((r) => setTimeout(r, 600));
+    res = await fetchMfApiHistory(schemeCode, retries - 1);
+  }
+  return res;
 }
 
 function parseMfApiDate(ddmmyyyy) {
@@ -89,7 +95,7 @@ function parseMfApiDate(ddmmyyyy) {
 async function enrichWithMfApiHistory(schemes, sipShardsByAmc) {
   if (!Array.isArray(schemes) || schemes.length === 0) return;
   let enriched = 0;
-  const CHUNK = 16;
+  const CHUNK = 8;
   for (let i = 0; i < schemes.length; i += CHUNK) {
     const batch = schemes.slice(i, i + CHUNK);
     await Promise.all(batch.map(async (scheme) => {
@@ -1390,13 +1396,15 @@ async function updateMutualFunds() {
     return a.shortName.localeCompare(b.shortName);
   });
 
-  // Preserve / compute 1-Day NAV change (Rs and %) across all schemes & plans from previous saved snapshot
+  // Preserve / compute 1-Day NAV change (Rs and %) and prior enriched metrics across all schemes & plans
   const prevPlanByCode = new Map();
+  const prevSchemeByCode = new Map();
   if (fs.existsSync(OUT_FILE)) {
     try {
       const prevJson = JSON.parse(fs.readFileSync(OUT_FILE, 'utf8'));
       for (const pf of (prevJson && Array.isArray(prevJson.funds) ? prevJson.funds : [])) {
         if (pf && pf.schemeCode) {
+          prevSchemeByCode.set(String(pf.schemeCode), pf);
           prevPlanByCode.set(String(pf.schemeCode), {
             nav: Number(pf.nav),
             date: String(pf.navDate || ''),
@@ -1438,12 +1446,29 @@ async function updateMutualFunds() {
     if (Array.isArray(f.plans)) {
       f.plans.forEach((pl) => applyPrev(pl.code, pl.nav, pl.date, pl));
     }
+    const prevScheme = prevSchemeByCode.get(String(f.schemeCode));
+    if (prevScheme) {
+      if (prevScheme.returns && Object.keys(prevScheme.returns).length > 0) f.returns = prevScheme.returns;
+      if (typeof prevScheme.return1Y === 'number') f.return1Y = prevScheme.return1Y;
+      if (typeof prevScheme.return3Y === 'number') f.return3Y = prevScheme.return3Y;
+      if (typeof prevScheme.return5Y === 'number') f.return5Y = prevScheme.return5Y;
+      if (prevScheme.riskRatios) f.riskRatios = prevScheme.riskRatios;
+      if (typeof prevScheme.nav52WHigh === 'number') f.nav52WHigh = prevScheme.nav52WHigh;
+      if (typeof prevScheme.nav52WLow === 'number') f.nav52WLow = prevScheme.nav52WLow;
+      if (typeof prevScheme.maxDrawdownPct === 'number') f.maxDrawdownPct = prevScheme.maxDrawdownPct;
+      if (prevScheme.rolling1Y) f.rolling1Y = prevScheme.rolling1Y;
+      if (prevScheme.rolling3Y) f.rolling3Y = prevScheme.rolling3Y;
+    }
   });
 
-  // Enrich all core schemes (or --limit=N if specified) with real AMFI historical NAV returns, risk ratios & per-AMC SIP shards
+  // Enrich all core schemes (or --only-missing / --limit=N if specified) with real AMFI historical NAV returns, risk ratios & per-AMC SIP shards
+  const onlyMissing = process.argv.includes('--only-missing');
   const limitArg = process.argv.find((a) => a.startsWith('--limit='));
   const maxEnrich = limitArg ? Math.max(1, parseInt(limitArg.split('=')[1], 10) || finalFunds.length) : finalFunds.length;
-  const targets = finalFunds.slice(0, maxEnrich);
+  const candidateTargets = onlyMissing
+    ? finalFunds.filter((f) => typeof f.nav52WHigh !== 'number' || !f.returns || Object.keys(f.returns).length === 0)
+    : finalFunds;
+  const targets = candidateTargets.slice(0, maxEnrich);
   const sipShardsByAmc = {};
   await enrichWithMfApiHistory(targets, sipShardsByAmc);
 
