@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Daily Quantitative Radar - Stocks 360</title>
+  <meta name="description" content="Daily 5-Pillar Quantitative Radar scanning NSE equities across QVT Quality, Value, Technical Trend, and Delivery Conviction for educational research.">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <link rel="icon" type="image/svg+xml" href="assets/stocks360-mark.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="stylesheet" href="css/styles.css?v=103">
+</head>
+<body>
+
+  <!-- 1. SKIP TO MAIN CONTENT LINK -->
+  <a class="skip-link" href="#page-heading">Skip to main content</a>
+
+  <!-- 2. TOP ACCESSIBILITY BUTTON & USER ACCOUNT HEADER BAR -->
+  <header class="top-bar">
+    <div class="container top-bar-flex">
+      <div class="top-controls">
+        <button id="accessibility-toggle" aria-pressed="false" class="a11y-toggle-btn">
+          Turn On Special Accessibility
+        </button>
+      </div>
+      <div id="nav-auth-container" class="top-auth-box"></div>
+    </div>
+  </header>
+
+  <!-- 3. MAIN CONTENT AREA -->
+  <main id="main-content" tabindex="-1">
+    <div class="container">
+      <div class="detail-container">
+
+        <div class="focused-nav-bar" role="navigation" aria-label="Quantitative Radar navigation">
+          <div class="focused-nav-group">
+            <a href="index.html" class="nav-back-btn" id="radar-back-home" aria-label="Go back to Stocks 360 homepage">
+              Go Back to Home
+            </a>
+            <a href="screener.html" class="nav-back-btn" aria-label="Open full stock screener">
+              Open Full Screener
+            </a>
+          </div>
+        </div>
+
+        <header style="margin-bottom: 20px;">
+          <h1 id="page-heading" tabindex="-1" style="font-size: clamp(1.6rem, 2.4vw, 2.1rem); color: #0f172a; margin-bottom: 4px; font-weight: 800; letter-spacing: -0.02em;">
+            Daily Quantitative Radar
+          </h1>
+          <p style="margin: 4px 0 0 0; font-size: 0.94rem; color: #475569;">
+            Automated 5-Pillar educational screen across NSE equities combining QVT Quality, Valuation Discipline, Trend Alignment, and Delivery Conviction.
+          </p>
+        </header>
+
+        <div id="radar-sr-status" class="sr-only" aria-live="polite" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap;"></div>
+
+        <section id="radar-root">
+          <div style="padding:24px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; color:#64748b;">
+            Loading Quantitative Radar results...
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- 4. REGULATORY DISCLAIMER & FOOTER -->
+  <footer>
+    <div class="container">
+      <p class="footer-disclaimer" role="note">
+        <strong>Disclaimer:</strong> Daily Quantitative Radar is an automated rule-based screening tool built from Last Trading Day NSE market data and quarterly filings strictly for educational research. Stocks 360 is not a SEBI-registered investment adviser or research analyst. Nothing here constitutes a buy, sell, or target recommendation.
+      </p>
+    </div>
+  </footer>
+
+  <!-- Firebase Cloud SDKs & Configuration -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="js/firebase-config.js?v=101"></script>
+  <script src="js/auth.js?v=106"></script>
+  <script src="js/radar.js?v=101"></script>
+  <script src="js/accessibility.js?v=99"></script>
+  <script src="js/smart-assist.js?v=99"></script>
+</body>
+</html>
