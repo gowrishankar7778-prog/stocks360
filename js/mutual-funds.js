@@ -957,13 +957,13 @@
                   .slice(0, 120)
                   .map(
                     (f) =>
-                      `<option value="${escapeHtml(f.schemeCode)}">${escapeHtml(f.shortName || f.name)} (${escapeHtml(f.category || "Equity")})</option>`
+                      `<option value="${escapeHtml(f.schemeCode)}">${escapeHtml(f.shortName || f.name)}</option>`
                   )
                   .join("")}
               </select>
             </div>
-            <div id="mf-compare-output" aria-live="polite" style="font-size:0.88rem; color:#475569;">
-              Select a mutual fund above to view a side-by-side comparison of returns, risk ratios, and drawdown.
+            <div id="mf-compare-output" style="font-size:0.88rem; color:#475569;">
+              Select a mutual fund above to view the comparison table.
             </div>
           </section>
         </div>
@@ -1211,7 +1211,7 @@
 
         compareOutput.innerHTML = `
           <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
-            <table aria-label="Side-by-side mutual fund comparison" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:520px;">
+            <table id="mf-compare-table" tabindex="-1" aria-label="Side-by-side mutual fund comparison" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:520px;">
               <thead>
                 <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
                   <th scope="col" style="padding:10px 12px; text-align:left;">Metric</th>
@@ -1231,6 +1231,10 @@
             </table>
           </div>
         `;
+        const compareTable = document.getElementById("mf-compare-table");
+        if (compareTable) scrollToElementHeading(compareTable);
+        const srEl = document.getElementById("mf-sr-status");
+        if (srEl) srEl.textContent = `Comparison table loaded for ${peer.shortName || peer.name}.`;
       });
     }
 
