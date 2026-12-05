@@ -248,17 +248,18 @@ document.addEventListener("DOMContentLoaded", function () {
     const metaEl = document.getElementById("home-indices-meta");
     if (!listEl) return;
 
-    const CACHE_KEY = "stocks360_home_indices_cache_v5";
+    const CACHE_KEY = "stocks360_home_indices_cache_v6";
     const REFRESH_MS = 15 * 60 * 1000; // 15 minutes
     const PROXY_BASE = "https://stocks360-quotes.stocks360-app.workers.dev/quote";
 
     const KEY_INDICES = [
       { label: "NIFTY 50", symbol: "^NSEI" },
       { label: "SENSEX", symbol: "^BSESN" },
-      { label: "BANK NIFTY", symbol: "^NSEBANK" }
+      { label: "BANK NIFTY", symbol: "^NSEBANK" },
+      { label: "INDIA VIX", symbol: "^INDIAVIX", collapsible: true }
     ];
     let giftNiftyItem = null;
-    let isGiftDetailOpen = false;
+    let activeDetailKey = null; // null | 'indiavix' | 'giftnifty'
     let lastGiftSlotStart = 0;
 
     const SLOT_MS = 15 * 60 * 1000; // Exact 15-min clock slots (IST = UTC+5:30 = 22 * 15m, so UTC & IST 15m boundaries match)
@@ -378,61 +379,80 @@ document.addEventListener("DOMContentLoaded", function () {
       return Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
-    function collapseGiftDetail(restoreFocus) {
-      if (!isGiftDetailOpen) return;
-      isGiftDetailOpen = false;
+    function collapseIndexDetail(restoreFocus) {
+      if (!activeDetailKey) return;
+      const btnId = activeDetailKey === "indiavix" ? "index-btn-indiavix" : "index-btn-giftnifty";
+      const prevBtn = document.getElementById(btnId);
+      activeDetailKey = null;
       if (detailEl) {
         detailEl.hidden = true;
         detailEl.innerHTML = "";
       }
-      const btn = document.getElementById("index-btn-giftnifty");
-      if (btn) {
-        btn.setAttribute("aria-expanded", "false");
-        btn.style.borderColor = "#ddd6fe";
-        if (restoreFocus && typeof btn.focus === "function") btn.focus();
+      if (lastRenderedItems) renderIndices(lastRenderedItems, lastRenderedTs);
+      if (restoreFocus && prevBtn) {
+        const focusBtn = document.getElementById(btnId);
+        if (focusBtn && typeof focusBtn.focus === "function") focusBtn.focus();
       }
     }
 
-    function renderGiftDetail() {
+    function renderIndexDetail() {
       if (!detailEl) return;
-      if (!isGiftDetailOpen) {
+      if (!activeDetailKey) {
         detailEl.hidden = true;
         detailEl.innerHTML = "";
         return;
       }
-      const g = giftNiftyItem;
-      if (!g || typeof g.cmp !== "number") {
+
+      const isVix = activeDetailKey === "indiavix";
+      const vixItem = (lastRenderedItems || []).find(function (x) { return x && x.symbol === "^INDIAVIX"; });
+      const item = isVix ? vixItem : giftNiftyItem;
+      if (!item || typeof item.cmp !== "number") {
         detailEl.hidden = false;
-        detailEl.innerHTML = `<p style="margin:0; font-size:0.85rem; color:#64748b;">Loading GIFT Nifty details...</p>`;
+        detailEl.innerHTML = `<p style="margin:0; font-size:0.85rem; color:#64748b;">Loading ${isVix ? "India VIX" : "GIFT Nifty"} details...</p>`;
         return;
       }
-      const isUp = (typeof g.dayChange === "number" ? g.dayChange : 0) >= 0;
+
+      const isUp = (typeof item.dayChange === "number" ? item.dayChange : 0) >= 0;
       const pillBg = isUp ? "#f0fdf4" : "#fef2f2";
       const pillColor = isUp ? "#15803d" : "#b91c1c";
       const pillBorder = isUp ? "#bbf7d0" : "#fecaca";
       const sign = isUp ? "+" : "-";
-      const cards = [
-        { label: "Previous Close", val: typeof g.prevClose === "number" ? fmtNum(g.prevClose) : "--" },
-        { label: "Today's Open", val: typeof g.dayOpen === "number" ? fmtNum(g.dayOpen) : "--" },
-        { label: "Today's High", val: typeof g.dayHigh === "number" ? fmtNum(g.dayHigh) : "--", color: "#15803d" },
-        { label: "Today's Low", val: typeof g.dayLow === "number" ? fmtNum(g.dayLow) : "--", color: "#b91c1c" }
-      ];
+      const cards = isVix
+        ? [
+            { label: "Today's Open", val: typeof item.dayOpen === "number" ? fmtNum(item.dayOpen) : "--" },
+            { label: "Today's High", val: typeof item.dayHigh === "number" ? fmtNum(item.dayHigh) : "--", color: "#15803d" },
+            { label: "Today's Low", val: typeof item.dayLow === "number" ? fmtNum(item.dayLow) : "--", color: "#b91c1c" },
+            { label: "Previous Close", val: typeof item.prevClose === "number" ? fmtNum(item.prevClose) : "--" },
+            { label: "52-Week High", val: typeof item.high52 === "number" ? fmtNum(item.high52) : "--", color: "#15803d" },
+            { label: "52-Week Low", val: typeof item.low52 === "number" ? fmtNum(item.low52) : "--", color: "#b91c1c" }
+          ]
+        : [
+            { label: "Previous Close", val: typeof item.prevClose === "number" ? fmtNum(item.prevClose) : "--" },
+            { label: "Today's Open", val: typeof item.dayOpen === "number" ? fmtNum(item.dayOpen) : "--" },
+            { label: "Today's High", val: typeof item.dayHigh === "number" ? fmtNum(item.dayHigh) : "--", color: "#15803d" },
+            { label: "Today's Low", val: typeof item.dayLow === "number" ? fmtNum(item.dayLow) : "--", color: "#b91c1c" }
+          ];
+
+      const titleText = isVix ? "India VIX (Volatility Index)" : "GIFT Nifty 50 Index Futures (NSE IX)";
+      const subNote = isVix
+        ? "NSE India VIX (Expected 30-Day Annualized Volatility) &bull; Mon&ndash;Fri 09:15&ndash;15:30 IST"
+        : "NSE IX (GIFT City) &bull; Mon&ndash;Fri 06:30&ndash;15:40 &amp; 16:35&ndash;02:45 IST &bull; 15-min delayed";
 
       detailEl.hidden = false;
       detailEl.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid #e2e8f0;">
           <div>
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <strong style="font-size:0.96rem; color:#0f172a;">GIFT Nifty 50 Index Futures (NSE IX)</strong>
+              <strong style="font-size:0.96rem; color:#0f172a;">${titleText}</strong>
               <span style="font-size:0.82rem; font-weight:700; padding:2px 8px; border-radius:999px; background:${pillBg}; color:${pillColor}; border:1px solid ${pillBorder};">
-                ${sign}${fmtNum(Math.abs(g.dayChange || 0))} (${isUp ? "+" : ""}${(g.dayChangePct || 0).toFixed(2)}%)
+                ${sign}${fmtNum(Math.abs(item.dayChange || 0))} (${isUp ? "+" : ""}${(item.dayChangePct || 0).toFixed(2)}%)
               </span>
             </div>
             <div style="font-size:0.75rem; color:#64748b; margin-top:3px;">
-              NSE IX (GIFT City) &bull; Mon&ndash;Fri 06:30&ndash;15:40 &amp; 16:35&ndash;02:45 IST &bull; 15-min delayed
+              ${subNote}
             </div>
           </div>
-          <button type="button" id="home-indices-close-btn" aria-label="Close GIFT Nifty details" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:3px 9px; font-size:0.78rem; font-weight:700; color:#475569; cursor:pointer;">Close</button>
+          <button type="button" id="home-indices-close-btn" aria-label="Close index details" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:3px 9px; font-size:0.78rem; font-weight:700; color:#475569; cursor:pointer;">Close</button>
         </div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px;">
           ${cards.map(function (c) {
@@ -449,33 +469,34 @@ document.addEventListener("DOMContentLoaded", function () {
       const closeBtn = document.getElementById("home-indices-close-btn");
       if (closeBtn) {
         closeBtn.addEventListener("click", function () {
-          collapseGiftDetail(true);
+          collapseIndexDetail(true);
         });
       }
     }
 
-    function buildGiftNiftyButtonHtml() {
-      const g = giftNiftyItem;
-      const hasVal = g && typeof g.cmp === "number" && Number.isFinite(g.cmp);
-      const chg = hasVal && typeof g.dayChange === "number" ? g.dayChange : 0;
-      const chgPct = hasVal && typeof g.dayChangePct === "number" ? g.dayChangePct : 0;
+    function buildCollapsibleIndexButtonHtml(key, btnId, label, item, baseBg, baseBorder, titleColor) {
+      const hasVal = item && typeof item.cmp === "number" && Number.isFinite(item.cmp);
+      const chg = hasVal && typeof item.dayChange === "number" ? item.dayChange : 0;
+      const chgPct = hasVal && typeof item.dayChangePct === "number" ? item.dayChangePct : 0;
       const isUp = chg >= 0;
+      const isOpen = activeDetailKey === key;
       const color = !hasVal ? "#64748b" : isUp ? "#15803d" : "#b91c1c";
-      const border = isGiftDetailOpen ? "#2563eb" : "#ddd6fe";
+      const bg = !hasVal ? baseBg : (key === "indiavix" ? (isUp ? "#f0fdf4" : "#fef2f2") : baseBg);
+      const border = isOpen ? "#2563eb" : (key === "indiavix" && hasVal ? (isUp ? "#bbf7d0" : "#fecaca") : baseBorder);
       const sign = isUp ? "+" : "";
-      const priceTxt = hasVal ? fmtNum(g.cmp) : "--";
+      const priceTxt = hasVal ? fmtNum(item.cmp) : "--";
       const chgTxt = hasVal ? `${sign}${chg.toFixed(2)} (${sign}${chgPct.toFixed(2)}%)` : "--";
       const a11yText = hasVal
-        ? `GIFT NIFTY: ${priceTxt}, ${isUp ? "up" : "down"} ${Math.abs(chg).toFixed(2)} points or ${Math.abs(chgPct).toFixed(2)} percent`
-        : "GIFT NIFTY: loading";
+        ? `${label}: ${priceTxt}, ${isUp ? "up" : "down"} ${Math.abs(chg).toFixed(2)} points or ${Math.abs(chgPct).toFixed(2)} percent`
+        : `${label}: loading`;
 
       return `
-        <button type="button" id="index-btn-giftnifty" aria-expanded="${isGiftDetailOpen ? "true" : "false"}" aria-controls="home-indices-detail" aria-label="${a11yText}" style="display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; padding:7px 11px; background:#f5f3ff; border:1px solid ${border}; border-radius:8px; font-size:0.86rem; white-space:nowrap; overflow:hidden; cursor:pointer; text-align:left; font-family:inherit;">
-          <strong style="color:#5b21b6; font-weight:800; letter-spacing:0.2px;">GIFT NIFTY</strong>
+        <button type="button" id="${btnId}" data-index-detail="${key}" aria-expanded="${isOpen ? "true" : "false"}" aria-controls="home-indices-detail" aria-label="${a11yText}" style="display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; padding:7px 11px; background:${bg}; border:1px solid ${border}; border-radius:8px; font-size:0.86rem; white-space:nowrap; overflow:hidden; cursor:pointer; text-align:left; font-family:inherit;">
+          <strong style="color:${titleColor}; font-weight:800; letter-spacing:0.2px;">${label}</strong>
           <span style="display:inline-flex; align-items:center; gap:6px;">
             <span style="font-weight:800; color:#0f172a;">${priceTxt}</span>
             <span style="font-weight:700; color:${color}; font-size:0.8rem;">${chgTxt}</span>
-            <span aria-hidden="true" style="font-size:0.7rem; color:#64748b;">${isGiftDetailOpen ? "&#9650;" : "&#9660;"}</span>
+            <span aria-hidden="true" style="font-size:0.7rem; color:#64748b;">${isOpen ? "&#9650;" : "&#9660;"}</span>
           </span>
         </button>
       `;
@@ -487,6 +508,9 @@ document.addEventListener("DOMContentLoaded", function () {
       lastRenderedTs = updatedTs;
 
       const cardsHtml = items.map(function (item) {
+        if (item.symbol === "^INDIAVIX") {
+          return buildCollapsibleIndexButtonHtml("indiavix", "index-btn-indiavix", "INDIA VIX", item, "#f8fafc", "#e2e8f0", "#0f172a");
+        }
         const hasVal = typeof item.cmp === "number" && Number.isFinite(item.cmp);
         const chg = typeof item.dayChange === "number" ? item.dayChange : 0;
         const chgPct = typeof item.dayChangePct === "number" ? item.dayChangePct : 0;
@@ -512,22 +536,16 @@ document.addEventListener("DOMContentLoaded", function () {
         `;
       }).join("");
 
-      listEl.innerHTML = cardsHtml + buildGiftNiftyButtonHtml();
-      const giftBtn = document.getElementById("index-btn-giftnifty");
-      if (giftBtn) {
-        giftBtn.addEventListener("click", function (e) {
+      listEl.innerHTML = cardsHtml + buildCollapsibleIndexButtonHtml("giftnifty", "index-btn-giftnifty", "GIFT NIFTY", giftNiftyItem, "#f5f3ff", "#ddd6fe", "#5b21b6");
+      listEl.querySelectorAll("button[data-index-detail]").forEach(function (btn) {
+        btn.addEventListener("click", function (e) {
           e.stopPropagation();
-          isGiftDetailOpen = !isGiftDetailOpen;
-          renderGiftDetail();
-          const curBtn = document.getElementById("index-btn-giftnifty");
-          if (curBtn) {
-            curBtn.setAttribute("aria-expanded", isGiftDetailOpen ? "true" : "false");
-            curBtn.style.borderColor = isGiftDetailOpen ? "#2563eb" : "#ddd6fe";
-          }
+          const key = btn.getAttribute("data-index-detail");
+          activeDetailKey = activeDetailKey === key ? null : key;
           renderIndices(items, updatedTs);
         });
-      }
-      renderGiftDetail();
+      });
+      renderIndexDetail();
 
       if (metaEl && updatedTs) {
         try {
@@ -625,6 +643,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const nifty = nseList.find(function (x) { return x && x.index === "NIFTY 50"; });
         const sensex = bseList.find(function (x) { return x && x.index === "BSE SENSEX"; });
         const bankNifty = nseList.find(function (x) { return x && x.index === "NIFTY BANK"; });
+        const indiaVix = nseList.find(function (x) { return x && x.index === "INDIA VIX"; });
 
         if (!nifty || !sensex || !bankNifty) return false;
 
@@ -649,6 +668,12 @@ document.addEventListener("DOMContentLoaded", function () {
             cmp: row.last,
             dayChange: typeof row.variation === "number" ? row.variation : 0,
             dayChangePct: typeof row.percentChange === "number" ? row.percentChange : 0,
+            dayOpen: typeof row.open === "number" ? row.open : row.last,
+            dayHigh: typeof row.high === "number" ? row.high : row.last,
+            dayLow: typeof row.low === "number" ? row.low : row.last,
+            prevClose: typeof row.previousClose === "number" ? row.previousClose : row.last,
+            high52: typeof row.yearHigh === "number" ? row.yearHigh : null,
+            low52: typeof row.yearLow === "number" ? row.yearLow : null,
             tradeDate: row.tradeDate || ""
           };
         };
@@ -656,7 +681,8 @@ document.addEventListener("DOMContentLoaded", function () {
         const results = [
           mapIdx("NIFTY 50", "^NSEI", nifty),
           mapIdx("SENSEX", "^BSESN", sensex),
-          mapIdx("BANK NIFTY", "^NSEBANK", bankNifty)
+          mapIdx("BANK NIFTY", "^NSEBANK", bankNifty),
+          mapIdx("INDIA VIX", "^INDIAVIX", indiaVix)
         ];
 
         const tradeDateTs = nseDate ? Date.parse(`${nseDate}T12:00:00Z`) : NaN;
@@ -751,6 +777,12 @@ document.addEventListener("DOMContentLoaded", function () {
                 cmp: data.cmp,
                 dayChange: data.dayChange,
                 dayChangePct: data.dayChangePct,
+                dayOpen: data.dayOpen,
+                dayHigh: data.dayHigh,
+                dayLow: data.dayLow,
+                prevClose: data.prevClose,
+                high52: data.high52,
+                low52: data.low52,
                 marketTime: data.marketTime,
                 timestamp: data.timestamp
               };
@@ -798,31 +830,31 @@ document.addEventListener("DOMContentLoaded", function () {
       scheduleNextRefresh();
     }
 
-    // Collapse GIFT Nifty detail on outside click, focusout, mouseleave, or Escape
+    // Collapse index detail on outside click, focusout, mouseleave, or Escape
     if (stripEl) {
       document.addEventListener("click", function (e) {
-        if (isGiftDetailOpen && !stripEl.contains(e.target)) {
-          collapseGiftDetail(false);
+        if (activeDetailKey && !stripEl.contains(e.target)) {
+          collapseIndexDetail(false);
         }
       });
       stripEl.addEventListener("focusout", function (e) {
-        if (isGiftDetailOpen && e.relatedTarget && !stripEl.contains(e.relatedTarget)) {
-          collapseGiftDetail(false);
+        if (activeDetailKey && e.relatedTarget && !stripEl.contains(e.relatedTarget)) {
+          collapseIndexDetail(false);
         }
       });
-      let giftHoverTimer = null;
+      let idxHoverTimer = null;
       stripEl.addEventListener("mouseenter", function () {
-        if (giftHoverTimer) { clearTimeout(giftHoverTimer); giftHoverTimer = null; }
+        if (idxHoverTimer) { clearTimeout(idxHoverTimer); idxHoverTimer = null; }
       });
       stripEl.addEventListener("mouseleave", function () {
-        if (!isGiftDetailOpen) return;
-        giftHoverTimer = setTimeout(function () {
-          if (isGiftDetailOpen) collapseGiftDetail(false);
+        if (!activeDetailKey) return;
+        idxHoverTimer = setTimeout(function () {
+          if (activeDetailKey) collapseIndexDetail(false);
         }, 150);
       });
       document.addEventListener("keydown", function (e) {
-        if ((e.key === "Escape" || e.key === "Esc") && isGiftDetailOpen) {
-          collapseGiftDetail(true);
+        if ((e.key === "Escape" || e.key === "Esc") && activeDetailKey) {
+          collapseIndexDetail(true);
         }
       });
     }
@@ -837,7 +869,7 @@ document.addEventListener("DOMContentLoaded", function () {
         giftNiftyItem = cached.giftNiftyItem;
         lastGiftSlotStart = Number(cached.giftSlotStart || 0);
       }
-      if (cached && Array.isArray(cached.items) && cached.items.length === 3) {
+      if (cached && Array.isArray(cached.items) && cached.items.length === 4) {
         hasCachedItems = true;
         lastSlotStart = Number(cached.slotStart || 0);
         cachedTs = Number(cached.timestamp || 0);

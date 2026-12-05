@@ -1657,7 +1657,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       warmList.push(
         { symbol: '^NSEI', exchange: 'INDEX' },
         { symbol: '^BSESN', exchange: 'INDEX' },
-        { symbol: '^NSEBANK', exchange: 'INDEX' }
+        { symbol: '^NSEBANK', exchange: 'INDEX' },
+        { symbol: '^INDIAVIX', exchange: 'INDEX' }
       );
     }
 
