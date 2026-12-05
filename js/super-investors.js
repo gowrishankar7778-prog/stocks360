@@ -80,7 +80,7 @@
           </div>
           <div style="font-size:0.78rem; color:#64748b; font-weight:600; text-align:right;">
             <div>Filing Quarter: ${escapeHtml(dataset.latestFilingQuarter || "Latest")}</div>
-            <div>Last EOD CMP${escapeHtml(eodText)}</div>
+            <div>Price Reference: ${escapeHtml(dataset.latestEodLabel || "Last Trading Day")}</div>
           </div>
         </div>
 
@@ -93,7 +93,7 @@
                 <th scope="col" style="padding:10px 12px; text-align:right;">QoQ Change</th>
                 <th scope="col" style="padding:10px 12px; text-align:right;">Approx. Shares</th>
                 <th scope="col" style="padding:10px 12px; text-align:right;">Est. Value (&#8377; Cr)</th>
-                <th scope="col" style="padding:10px 12px; text-align:right;">Last EOD CMP (&#8377;)</th>
+                <th scope="col" style="padding:10px 12px; text-align:right;">Last Trading Day CMP (&#8377;)</th>
                 <th scope="col" style="padding:10px 12px; text-align:center;">10Q History</th>
               </tr>
             </thead>
@@ -112,8 +112,12 @@
                       <div style="font-size:0.74rem; color:#64748b; font-weight:500;">${escapeHtml(h.symbol)}</div>
                     </td>
                     <td style="padding:10px 12px; text-align:right; font-weight:800; color:#0f172a; white-space:nowrap;">
-                      ${typeof h.latestStakePct === "number" ? `${h.latestStakePct.toFixed(2)}%` : "--"}
-                      ${!h.activeInLatest && h.asOfQuarter ? `<div style="font-size:0.7rem; color:#64748b; font-weight:500;">Last &ge;1%: ${escapeHtml(h.asOfQuarter)}</div>` : ""}
+                      ${h.activeInLatest && typeof h.latestStakePct === "number"
+                        ? `${h.latestStakePct.toFixed(2)}%`
+                        : "&lt; 1%"}
+                      ${!h.activeInLatest && h.asOfQuarter
+                        ? `<div style="font-size:0.7rem; color:#64748b; font-weight:500;">Last &ge;1%: ${escapeHtml(h.asOfQuarter)}${typeof h.lastDisclosedPct === "number" ? ` (${h.lastDisclosedPct.toFixed(2)}%)` : ""}</div>`
+                        : ""}
                     </td>
                     <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${fmtQoqBadge(h)}</td>
                     <td style="padding:10px 12px; text-align:right; color:#334155; font-weight:600; white-space:nowrap;">${fmtInt(h.approxShares)}</td>
@@ -131,7 +135,7 @@
                         Rolling ${qs.length}-Quarter Stake History &mdash; ${escapeHtml(h.name)} (${escapeHtml(h.symbol)})
                       </div>
                       <div style="overflow-x:auto;">
-                        <table style="width:100%; border-collapse:collapse; font-size:0.8rem; background:#ffffff; border:1px solid #e2e8f0; border-radius:6px;">
+                        <table aria-label="Rolling ${qs.length}-Quarter Stake History for ${escapeHtml(h.name)} (${escapeHtml(h.symbol)})" style="width:100%; border-collapse:collapse; font-size:0.8rem; background:#ffffff; border:1px solid #e2e8f0; border-radius:6px;">
                           <thead>
                             <tr style="background:#f1f5f9;">
                               ${qs.map((q) => `<th scope="col" style="padding:6px 10px; text-align:right; color:#475569; font-weight:700; white-space:nowrap;">${escapeHtml(q)}</th>`).join("")}
@@ -151,6 +155,9 @@
             </tbody>
           </table>
         </div>
+        <p style="margin:10px 0 0 0; font-size:0.76rem; color:#64748b;">
+          Note: Est. Value and Approx. Shares are derived from the latest disclosed &ge;1% shareholding percentage multiplied by current Market Cap and Last Trading Day CMP. Holdings that dropped below 1% show &lt; 1% with no estimated rupee value.
+        </p>
       </section>
     `;
   }
@@ -259,7 +266,8 @@
         <strong>Note:</strong> Holdings shown are from official quarterly exchange filings for shareholders holding 1% or more equity (stakes below 1% are not disclosed). Educational use only.
       </div>
 
-      <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:16px;">
+      <section aria-labelledby="browse-investors-heading" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:16px;">
+        <h2 id="browse-investors-heading" style="margin:0 0 12px 0; font-size:1.05rem; color:#0f172a; font-weight:800;">Browse Super Investors</h2>
         <div style="margin-bottom:16px; position:relative;">
           <label for="super-investor-search" class="search-label" style="display:block; margin-bottom:8px; font-weight:700; color:#0f172a;">
             Search Super Investors
@@ -284,7 +292,7 @@
         </div>
 
         <div id="si-directory-container"></div>
-      </div>
+      </section>
 
       <div id="si-portfolio-container"></div>
     `;
@@ -339,13 +347,15 @@
       if (srEl) srEl.textContent = `${matches.length} investor ${matches.length === 1 ? "match" : "matches"} available. Use Up and Down arrows to select.`;
 
       listEl.querySelectorAll('[role="option"]').forEach((opt, idx) => {
-        opt.addEventListener("mousedown", (e) => {
+        const activateOption = (e) => {
           e.preventDefault();
           const id = opt.getAttribute("data-investor-id");
           inputEl.value = currentMatches[idx] ? currentMatches[idx].name : "";
           closeSuggestions();
           if (id) selectInvestor(id, true);
-        });
+        };
+        opt.addEventListener("mousedown", activateOption);
+        opt.addEventListener("click", activateOption);
       });
     }
 
@@ -399,7 +409,7 @@
     renderPortfolioSection(false);
   }
 
-  fetch("data/superstar-portfolios.json?v=102")
+  fetch(`data/superstar-portfolios.json?t=${Date.now()}`, { cache: "no-store" })
     .then((res) => {
       if (!res.ok) throw new Error("Failed to load Super Investors data");
       return res.json();

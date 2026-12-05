@@ -273,6 +273,16 @@ function main() {
 
   const profileFiles = fs.readdirSync(PROFILES_DIR).filter((f) => f.endsWith(".json"));
   let latestFilingQuarter = "";
+  let latestFilingQuarterKey = -1;
+
+  function quarterSortKey(qStr) {
+    const m = String(qStr || "").trim().match(/^([A-Za-z]{3})\s+(\d{4})$/);
+    if (!m) return -1;
+    const months = { mar: 3, jun: 6, sep: 9, dec: 12 };
+    const mo = months[m[1].toLowerCase()] || 0;
+    if (!mo) return -1;
+    return Number(m[2]) * 100 + mo;
+  }
 
   for (const file of profileFiles) {
     const profiles = JSON.parse(fs.readFileSync(path.join(PROFILES_DIR, file), "utf8"));
@@ -297,7 +307,12 @@ function main() {
       const rollingQuarters = rawQuarters.slice(sliceStart);
       const qLen = rollingQuarters.length;
       if (qLen > 0) {
-        latestFilingQuarter = rollingQuarters[qLen - 1];
+        const candidateQ = rollingQuarters[qLen - 1];
+        const candidateKey = quarterSortKey(candidateQ);
+        if (candidateKey > latestFilingQuarterKey) {
+          latestFilingQuarterKey = candidateKey;
+          latestFilingQuarter = candidateQ;
+        }
       }
 
       const publicHolders = Array.isArray(shp.holders.public) ? shp.holders.public : [];
@@ -334,23 +349,33 @@ function main() {
           }
           const eLatest = existing.history[qLen - 1];
           const ePrev = qLen >= 2 ? existing.history[qLen - 2] : null;
-          existing.latestStakePct = eLatest !== null ? eLatest : existing.latestStakePct;
+          const eActive = eLatest !== null && eLatest >= 1;
+          let eLastNonNull = null;
+          for (let i = qLen - 1; i >= 0; i--) {
+            if (existing.history[i] !== null && existing.history[i] >= 1) {
+              eLastNonNull = { pct: existing.history[i], q: rollingQuarters[i] };
+              break;
+            }
+          }
+          existing.activeInLatest = eActive;
+          existing.latestStakePct = eActive ? eLatest : null;
+          existing.lastDisclosedPct = eLastNonNull ? eLastNonNull.pct : null;
           existing.prevStakePct = ePrev;
-          existing.activeInLatest = eLatest !== null && eLatest >= 1;
-          existing.qoqChange = eLatest !== null && ePrev !== null ? Number((eLatest - ePrev).toFixed(2)) : null;
-          existing.estValueCr = meta.marketCapCr && existing.latestStakePct ? Number(((existing.latestStakePct / 100) * meta.marketCapCr).toFixed(2)) : null;
-          existing.approxShares = meta.sharesCr && existing.latestStakePct
-            ? Math.round((existing.latestStakePct / 100) * meta.sharesCr * 1e7)
-            : (meta.cmp && meta.cmp > 0 && existing.estValueCr ? Math.round((existing.estValueCr * 1e7) / meta.cmp) : null);
+          existing.asOfQuarter = eActive ? rollingQuarters[qLen - 1] : (eLastNonNull ? eLastNonNull.q : existing.asOfQuarter);
+          existing.qoqChange = eActive && ePrev !== null ? Number((eLatest - ePrev).toFixed(2)) : null;
+          existing.estValueCr = eActive && meta.marketCapCr && eLatest ? Number(((eLatest / 100) * meta.marketCapCr).toFixed(2)) : null;
+          existing.approxShares = eActive && meta.sharesCr && eLatest
+            ? Math.round((eLatest / 100) * meta.sharesCr * 1e7)
+            : (eActive && meta.cmp && meta.cmp > 0 && existing.estValueCr ? Math.round((existing.estValueCr * 1e7) / meta.cmp) : null);
           continue;
         }
 
-        const stakePct = activeInLatest ? latestVal : latestNonNull.pct;
+        const stakePct = activeInLatest ? latestVal : null;
         const qoqChange = activeInLatest && prevVal !== null ? Number((latestVal - prevVal).toFixed(2)) : null;
-        const estValueCr = meta.marketCapCr && stakePct ? Number(((stakePct / 100) * meta.marketCapCr).toFixed(2)) : null;
-        const approxShares = meta.sharesCr && stakePct
+        const estValueCr = activeInLatest && meta.marketCapCr && stakePct ? Number(((stakePct / 100) * meta.marketCapCr).toFixed(2)) : null;
+        const approxShares = activeInLatest && meta.sharesCr && stakePct
           ? Math.round((stakePct / 100) * meta.sharesCr * 1e7)
-          : (meta.cmp && meta.cmp > 0 && estValueCr ? Math.round((estValueCr * 1e7) / meta.cmp) : null);
+          : (activeInLatest && meta.cmp && meta.cmp > 0 && estValueCr ? Math.round((estValueCr * 1e7) / meta.cmp) : null);
 
         invRecord.holdingsBySymbol.set(sym, {
           symbol: sym,
@@ -359,6 +384,7 @@ function main() {
           cmp: meta.cmp,
           marketCapCr: meta.marketCapCr,
           latestStakePct: stakePct,
+          lastDisclosedPct: latestNonNull.pct,
           prevStakePct: prevVal,
           qoqChange,
           activeInLatest,
