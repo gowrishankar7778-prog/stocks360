@@ -24,12 +24,11 @@ const StocksFirebase = (function () {
       return;
     }
 
-    // 2. Load from Firebase Hosting runtime config or Cloudflare Worker relay (for custom domains like stocks360.in)
-    const endpoints = [
-      "js/firebase-secret.json",
-      "/__/firebase/init.json",
-      "https://stocks360-quotes.stocks360-app.workers.dev/api/firebase-config"
-    ];
+    const host = typeof window !== "undefined" && window.location ? window.location.hostname : "";
+    const isFirebaseHost = host === "stocks360.web.app" || host === "stocks360.firebaseapp.com";
+    const endpoints = isFirebaseHost
+      ? ["/__/firebase/init.json", "https://stocks360-quotes.stocks360-app.workers.dev/api/firebase-config"]
+      : ["https://stocks360-quotes.stocks360-app.workers.dev/api/firebase-config", "/__/firebase/init.json", "js/firebase-secret.json"];
     for (let i = 0; i < endpoints.length; i++) {
       try {
         const xhr = new XMLHttpRequest();

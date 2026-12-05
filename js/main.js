@@ -412,6 +412,14 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
       }
 
+      const clkNow = getIstClockParts(Date.now());
+      const isLiveSession = isVix
+        ? Boolean(clkNow && !clkNow.isWeekend && clkNow.totalMins >= 555 && clkNow.totalMins < 945 && !isEodSyncedForToday())
+        : Boolean(getTargetGiftNiftySlotMs(Date.now()));
+      const openLabel = isLiveSession ? "Today's Open" : "Open";
+      const highLabel = isLiveSession ? "Today's High" : "High";
+      const lowLabel = isLiveSession ? "Today's Low" : "Low";
+
       const isUp = (typeof item.dayChange === "number" ? item.dayChange : 0) >= 0;
       const pillBg = isUp ? "#f0fdf4" : "#fef2f2";
       const pillColor = isUp ? "#15803d" : "#b91c1c";
@@ -419,18 +427,18 @@ document.addEventListener("DOMContentLoaded", function () {
       const sign = isUp ? "+" : "-";
       const cards = isVix
         ? [
-            { label: "Today's Open", val: typeof item.dayOpen === "number" ? fmtNum(item.dayOpen) : "--" },
-            { label: "Today's High", val: typeof item.dayHigh === "number" ? fmtNum(item.dayHigh) : "--", color: "#15803d" },
-            { label: "Today's Low", val: typeof item.dayLow === "number" ? fmtNum(item.dayLow) : "--", color: "#b91c1c" },
+            { label: openLabel, val: typeof item.dayOpen === "number" ? fmtNum(item.dayOpen) : "--" },
+            { label: highLabel, val: typeof item.dayHigh === "number" ? fmtNum(item.dayHigh) : "--", color: "#15803d" },
+            { label: lowLabel, val: typeof item.dayLow === "number" ? fmtNum(item.dayLow) : "--", color: "#b91c1c" },
             { label: "Previous Close", val: typeof item.prevClose === "number" ? fmtNum(item.prevClose) : "--" },
             { label: "52-Week High", val: typeof item.high52 === "number" ? fmtNum(item.high52) : "--", color: "#15803d" },
             { label: "52-Week Low", val: typeof item.low52 === "number" ? fmtNum(item.low52) : "--", color: "#b91c1c" }
           ]
         : [
             { label: "Previous Close", val: typeof item.prevClose === "number" ? fmtNum(item.prevClose) : "--" },
-            { label: "Today's Open", val: typeof item.dayOpen === "number" ? fmtNum(item.dayOpen) : "--" },
-            { label: "Today's High", val: typeof item.dayHigh === "number" ? fmtNum(item.dayHigh) : "--", color: "#15803d" },
-            { label: "Today's Low", val: typeof item.dayLow === "number" ? fmtNum(item.dayLow) : "--", color: "#b91c1c" }
+            { label: openLabel, val: typeof item.dayOpen === "number" ? fmtNum(item.dayOpen) : "--" },
+            { label: highLabel, val: typeof item.dayHigh === "number" ? fmtNum(item.dayHigh) : "--", color: "#15803d" },
+            { label: lowLabel, val: typeof item.dayLow === "number" ? fmtNum(item.dayLow) : "--", color: "#b91c1c" }
           ];
 
       const titleText = isVix ? "India VIX" : "GIFT Nifty";
@@ -473,8 +481,8 @@ document.addEventListener("DOMContentLoaded", function () {
       const isUp = chg >= 0;
       const isOpen = activeDetailKey === key;
       const color = !hasVal ? "#64748b" : isUp ? "#15803d" : "#b91c1c";
-      const bg = !hasVal ? baseBg : (key === "indiavix" ? (isUp ? "#f0fdf4" : "#fef2f2") : baseBg);
-      const border = isOpen ? "#2563eb" : (key === "indiavix" && hasVal ? (isUp ? "#bbf7d0" : "#fecaca") : baseBorder);
+      const bg = !hasVal ? baseBg : (isUp ? "#f0fdf4" : "#fef2f2");
+      const border = isOpen ? "#2563eb" : (hasVal ? (isUp ? "#bbf7d0" : "#fecaca") : baseBorder);
       const sign = isUp ? "+" : "";
       const priceTxt = hasVal ? fmtNum(item.cmp) : "--";
       const chgTxt = hasVal ? `${sign}${chg.toFixed(2)} (${sign}${chgPct.toFixed(2)}%)` : "--";
@@ -1038,15 +1046,22 @@ document.addEventListener("DOMContentLoaded", function () {
         detailEl.innerHTML = `<p style="margin:0; font-size:0.85rem; color:#64748b;">Loading ${nameMap[key] || "quote"} details...</p>`;
         return;
       }
+      const isLiveSession = key === "brent"
+        ? Boolean(getTargetBrentSlotMs(Date.now()))
+        : Boolean(getTargetMetalSlotMs(Date.now()));
+      const openLabel = isLiveSession ? "Today's Open" : "Open";
+      const highLabel = isLiveSession ? "Today's High" : "High";
+      const lowLabel = isLiveSession ? "Today's Low" : "Low";
+
       const isUp = m.dayChangePct >= 0;
       const pillBg = isUp ? "#f0fdf4" : "#fef2f2";
       const pillColor = isUp ? "#15803d" : "#b91c1c";
       const pillBorder = isUp ? "#bbf7d0" : "#fecaca";
       const sign = isUp ? "+" : "-";
       const cards = [
-        { label: "Today's Open", val: fmtStripVal(key, m.dayOpen) },
-        { label: "Today's High", val: fmtStripVal(key, m.dayHigh), color: "#15803d" },
-        { label: "Today's Low", val: fmtStripVal(key, m.dayLow), color: "#b91c1c" },
+        { label: openLabel, val: fmtStripVal(key, m.dayOpen) },
+        { label: highLabel, val: fmtStripVal(key, m.dayHigh), color: "#15803d" },
+        { label: lowLabel, val: fmtStripVal(key, m.dayLow), color: "#b91c1c" },
         { label: "Previous Close", val: fmtStripVal(key, m.prevClose) },
         { label: "52-Week High", val: fmtStripVal(key, m.high52), color: "#15803d" },
         { label: "52-Week Low", val: fmtStripVal(key, m.low52), color: "#b91c1c" }
@@ -1105,21 +1120,25 @@ document.addEventListener("DOMContentLoaded", function () {
           btn.innerHTML = `<strong style="color:${cfg.titleColor}; font-weight:800;">${cfg.title}</strong><span style="color:#64748b; font-size:0.82rem;">--</span>`;
           return;
         }
-        const isUp = m.dayChangePct >= 0;
+        const chg = typeof m.dayChange === "number" ? m.dayChange : 0;
+        const chgPct = typeof m.dayChangePct === "number" ? m.dayChangePct : 0;
+        const isUp = chg >= 0;
         const chgColor = isUp ? "#15803d" : "#b91c1c";
-        const sign = isUp ? "+" : "";
+        const sign = isUp ? "+" : "-";
+        const pctSign = isUp ? "+" : "";
         const isOpen = activeMetalKey === cfg.key;
         const priceStr = fmtStripVal(cfg.key, m.cmp);
-        btn.style.background = isUp && cfg.key === "silver" ? "#f0fdf4" : (!isUp && cfg.key === "silver" ? "#fef2f2" : cfg.baseBg);
-        btn.style.borderColor = isOpen ? "#2563eb" : cfg.baseBorder;
+        const absChgStr = fmtStripVal(cfg.key, Math.abs(chg));
+        const chgTxt = `${sign}${absChgStr} (${pctSign}${chgPct.toFixed(2)}%)`;
+        btn.style.background = isUp ? "#f0fdf4" : "#fef2f2";
+        btn.style.borderColor = isOpen ? "#2563eb" : (isUp ? "#bbf7d0" : "#fecaca");
         btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
-        btn.setAttribute("aria-label", `${cfg.title}: ${priceStr} ${cfg.unitAria}, ${sign}${m.dayChangePct.toFixed(2)} percent`);
+        btn.setAttribute("aria-label", `${cfg.title}: ${priceStr} ${cfg.unitAria}, ${isUp ? "up" : "down"} ${absChgStr} or ${Math.abs(chgPct).toFixed(2)} percent`);
         btn.innerHTML = `
           <strong style="color:${cfg.titleColor}; font-weight:800;">${cfg.title}</strong>
           <span style="display:inline-flex; align-items:center; gap:6px;">
             <span style="font-weight:800; color:#0f172a;">${priceStr}</span>
-            <span style="font-weight:700; color:${chgColor}; font-size:0.8rem;">(${sign}${m.dayChangePct.toFixed(2)}%)</span>
-            <span aria-hidden="true" style="font-size:0.7rem; color:#64748b;">${isOpen ? "&#9650;" : "&#9660;"}</span>
+            <span style="font-weight:700; color:${chgColor}; font-size:0.8rem;">${chgTxt}</span>
           </span>
         `;
       });

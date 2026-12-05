@@ -315,10 +315,13 @@ const StocksAuth = (function () {
     }
   }
 
+  let lastFocusedBeforeModal = null;
+
   function showAuthModal(mode) {
     ensureAuthModalDOM();
     const modal = document.getElementById("stocks360-auth-modal");
     if (!modal) return;
+    lastFocusedBeforeModal = document.activeElement;
     hideModalAlert();
     modal.hidden = false;
     modal.style.display = "flex";
@@ -328,9 +331,12 @@ const StocksAuth = (function () {
       modal._applyAuthMode(mode === "signup");
     }
 
-    const firstInput = modal.querySelector("input:not([hidden])");
-    if (firstInput) {
-      setTimeout(() => firstInput.focus(), 60);
+    const focusTarget =
+      document.getElementById(mode === "signup" ? "auth-tab-signup" : "auth-tab-signin") ||
+      document.getElementById("auth-input-email") ||
+      modal.querySelector(".stocks360-modal-card");
+    if (focusTarget && typeof focusTarget.focus === "function") {
+      setTimeout(() => focusTarget.focus(), 30);
     }
   }
 
@@ -340,6 +346,10 @@ const StocksAuth = (function () {
       modal.hidden = true;
       modal.style.display = "none";
       modal.classList.remove("open");
+    }
+    if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === "function") {
+      try { lastFocusedBeforeModal.focus(); } catch (_) {}
+      lastFocusedBeforeModal = null;
     }
   }
 
@@ -516,7 +526,7 @@ const StocksAuth = (function () {
       }
     } else {
       authContainer.innerHTML = `
-        <button type="button" class="btn-signin-nav" id="btn-top-signin">
+        <button type="button" class="btn-signin-nav" id="btn-top-signin" aria-haspopup="dialog">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="margin-right: 5px;">
             <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
             <polyline points="10 17 15 12 10 7"></polyline>
@@ -542,7 +552,11 @@ const StocksAuth = (function () {
       .replace(/"/g, "&quot;");
   }
 
-  document.addEventListener("DOMContentLoaded", init);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
 
   return {
     init: init,
