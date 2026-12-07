@@ -1072,11 +1072,12 @@ document.addEventListener("DOMContentLoaded", function () {
           const vPrev = extractQMetric(prevQ, r.key);
           const vLatest = extractQMetric(latestQ, r.key);
           const vSameYr = hasSameYrCol ? extractQMetric(sameQLastYr, r.key) : null;
+          const qoqBadge = buildDeltaBadge(vPrev, vLatest, r.mode, r.higherIsBetter);
           return `
             <tr style="background:${idx % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
               <th scope="row" style="padding:10px 14px; text-align:left; font-weight:600; color:#0f172a; white-space:nowrap;">${r.label}</th>
-              <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${formatInlineCompareCell(vPrev, vLatest, r.fmt, r.mode, r.higherIsBetter)}</td>
-              <td style="padding:10px 12px; text-align:right; font-weight:700; color:#0f172a; white-space:nowrap;">${vLatest !== null ? escapeHtml(r.fmt(vLatest)) : '<span style="color:#94a3b8;">--</span>'}</td>
+              <td style="padding:10px 12px; text-align:right; font-weight:600; color:${vPrev === null ? "#94a3b8" : "#0f172a"}; white-space:nowrap;">${vPrev !== null ? escapeHtml(r.fmt(vPrev)) : "--"}</td>
+              <td style="padding:10px 12px; text-align:right; font-weight:700; color:#0f172a; white-space:nowrap;">${vLatest !== null ? `${escapeHtml(r.fmt(vLatest))}${qoqBadge}` : '<span style="color:#94a3b8;">--</span>'}</td>
               ${hasSameYrCol ? `<td style="padding:10px 12px; text-align:right; white-space:nowrap;">${formatInlineCompareCell(vSameYr, vLatest, r.fmt, r.mode, r.higherIsBetter)}</td>` : ""}
             </tr>`;
         }
