@@ -1061,9 +1061,9 @@ document.addEventListener("DOMContentLoaded", function () {
       { label: "Cash Conversion Cycle", key: "ccc", fmt: (v) => `${Math.round(v)}d`, mode: "absDays", higherIsBetter: false }
     ];
 
-    const prevQHeader = prevQ && prevQ.period ? `Preceding Quarter (${escapeHtml(prevQ.period)})` : "Preceding Quarter";
-    const latestQHeader = latestQ && latestQ.period ? `Current Quarter (${escapeHtml(latestQ.period)})` : "Current Quarter";
-    const sameYrHeader = sameQLastYr && sameQLastYr.period ? `Prior Year Quarter (${escapeHtml(sameQLastYr.period)})` : "Prior Year Quarter";
+    const prevQHeader = prevQ && prevQ.period ? `Previous Quarter (${escapeHtml(prevQ.period)})` : "Previous Quarter";
+    const latestQHeader = latestQ && latestQ.period ? `Latest Quarter (${escapeHtml(latestQ.period)})` : "Latest Quarter";
+    const sameYrHeader = sameQLastYr && sameQLastYr.period ? `Same Quarter Last Year (${escapeHtml(sameQLastYr.period)})` : "Same Quarter Last Year";
 
     const qRowsHtml = quarterlyRows
       .map((r, idx) => {
@@ -1108,67 +1108,107 @@ document.addEventListener("DOMContentLoaded", function () {
     const prevAnnHeader = prevAnnual && prevAnnual.label ? `Prior Fiscal Period (${escapeHtml(prevAnnual.label)})` : "Prior Fiscal Period";
     const latestAnnHeader = latestAnnual && latestAnnual.label ? `Latest Fiscal Period (${escapeHtml(latestAnnual.label)})` : "Latest Fiscal Period";
 
-    const aRowsHtml = annualRatioRows
-      .map((r, idx) => {
-        if (peers.length === 0) {
-          const vPrev = prevAnnMetrics[r.key] !== undefined ? prevAnnMetrics[r.key] : null;
-          const vLatest = latestAnnMetrics[r.key] !== undefined ? latestAnnMetrics[r.key] : null;
-          const deltaBadge = buildDeltaBadge(vPrev, vLatest, r.mode, r.higherIsBetter) || `<span style="color:#94a3b8;">--</span>`;
-          return `
-            <tr style="background:${idx % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
-              <th scope="row" style="padding:10px 14px; text-align:left; font-weight:600; color:#0f172a; white-space:nowrap;">${r.label}</th>
-              <td style="padding:10px 12px; text-align:right; font-weight:600; color:${vPrev === null ? "#94a3b8" : "#0f172a"}; white-space:nowrap;">${vPrev !== null ? escapeHtml(r.fmt(vPrev)) : "--"}</td>
-              <td style="padding:10px 12px; text-align:right; font-weight:700; color:${vLatest === null ? "#94a3b8" : "#0f172a"}; white-space:nowrap;">${vLatest !== null ? escapeHtml(r.fmt(vLatest)) : "--"}</td>
-              <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${deltaBadge}</td>
-            </tr>`;
-        }
-        const allCos = [stock, ...peers];
-        const prevEntries = [];
-        const latEntries = [];
-        const yoyEntries = [];
-        allCos.forEach((co) => {
-          const coPnl = Array.isArray(co.annualPnl) ? co.annualPnl : [];
-          const coBs = Array.isArray(co.balanceSheet) ? co.balanceSheet : [];
-          const coCf = Array.isArray(co.cashFlows) ? co.cashFlows : [];
-          const coPrevCol = prevAnnual ? {
-            pnl: findMatchingPeriodItem(coPnl, "year", prevAnnual.label),
-            bs: findMatchingPeriodItem(coBs, "year", prevAnnual.label),
-            cf: findMatchingPeriodItem(coCf, "year", prevAnnual.label)
-          } : null;
-          const coLatCol = latestAnnual ? {
-            pnl: findMatchingPeriodItem(coPnl, "year", latestAnnual.label),
-            bs: findMatchingPeriodItem(coBs, "year", latestAnnual.label),
-            cf: findMatchingPeriodItem(coCf, "year", latestAnnual.label)
-          } : null;
-          const pm = computeAnnualMetrics(coPrevCol);
-          const lm = computeAnnualMetrics(coLatCol);
-          const vp = pm[r.key] !== undefined ? pm[r.key] : null;
-          const vl = lm[r.key] !== undefined ? lm[r.key] : null;
-          prevEntries.push({ symbol: co.symbol, text: vp !== null ? r.fmt(vp) : "--" });
-          latEntries.push({ symbol: co.symbol, text: vl !== null ? r.fmt(vl) : "--" });
-          const diff = vp !== null && vl !== null ? vl - vp : null;
-          const diffStr = diff === null ? "--" : (r.mode === "absDays" ? `${Math.round(diff) > 0 ? "+" : ""}${Math.round(diff)}d` : r.mode === "absPct" ? `${diff > 0 ? "+" : ""}${diff.toFixed(1)}%` : `${diff > 0 ? "+" : ""}${diff.toFixed(2)}x`);
-          yoyEntries.push({ symbol: co.symbol, text: diffStr });
-        });
-        return `
+    const comparableAnnualRows = [];
+    const nonComparableAnnualRows = [];
+
+    annualRatioRows.forEach((r) => {
+      if (peers.length === 0) {
+        const vPrev = prevAnnMetrics[r.key] !== undefined ? prevAnnMetrics[r.key] : null;
+        const vLatest = latestAnnMetrics[r.key] !== undefined ? latestAnnMetrics[r.key] : null;
+        const deltaBadge = buildDeltaBadge(vPrev, vLatest, r.mode, r.higherIsBetter) || `<span style="color:#94a3b8;">--</span>`;
+        const rowBuilder = (idx) => `
           <tr style="background:${idx % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
             <th scope="row" style="padding:10px 14px; text-align:left; font-weight:600; color:#0f172a; white-space:nowrap;">${r.label}</th>
-            <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${mergePeerCellHtml(prevEntries)}</td>
-            <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${mergePeerCellHtml(latEntries)}</td>
-            <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${mergePeerCellHtml(yoyEntries)}</td>
+            <td style="padding:10px 12px; text-align:right; font-weight:600; color:${vPrev === null ? "#94a3b8" : "#0f172a"}; white-space:nowrap;">${vPrev !== null ? escapeHtml(r.fmt(vPrev)) : "--"}</td>
+            <td style="padding:10px 12px; text-align:right; font-weight:700; color:${vLatest === null ? "#94a3b8" : "#0f172a"}; white-space:nowrap;">${vLatest !== null ? escapeHtml(r.fmt(vLatest)) : "--"}</td>
+            <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${deltaBadge}</td>
           </tr>`;
-      })
-      .join("");
+        if (vPrev !== null && vLatest !== null) {
+          comparableAnnualRows.push(rowBuilder);
+        } else {
+          nonComparableAnnualRows.push(rowBuilder);
+        }
+        return;
+      }
+
+      const allCos = [stock, ...peers];
+      const prevEntries = [];
+      const latEntries = [];
+      const yoyEntries = [];
+      let anyComparable = false;
+      allCos.forEach((co) => {
+        const coPnl = Array.isArray(co.annualPnl) ? co.annualPnl : [];
+        const coBs = Array.isArray(co.balanceSheet) ? co.balanceSheet : [];
+        const coCf = Array.isArray(co.cashFlows) ? co.cashFlows : [];
+        const coPrevCol = prevAnnual ? {
+          pnl: findMatchingPeriodItem(coPnl, "year", prevAnnual.label),
+          bs: findMatchingPeriodItem(coBs, "year", prevAnnual.label),
+          cf: findMatchingPeriodItem(coCf, "year", prevAnnual.label)
+        } : null;
+        const coLatCol = latestAnnual ? {
+          pnl: findMatchingPeriodItem(coPnl, "year", latestAnnual.label),
+          bs: findMatchingPeriodItem(coBs, "year", latestAnnual.label),
+          cf: findMatchingPeriodItem(coCf, "year", latestAnnual.label)
+        } : null;
+        const pm = computeAnnualMetrics(coPrevCol);
+        const lm = computeAnnualMetrics(coLatCol);
+        const vp = pm[r.key] !== undefined ? pm[r.key] : null;
+        const vl = lm[r.key] !== undefined ? lm[r.key] : null;
+        if (vp !== null && vl !== null) anyComparable = true;
+        prevEntries.push({ symbol: co.symbol, text: vp !== null ? r.fmt(vp) : "--" });
+        latEntries.push({ symbol: co.symbol, text: vl !== null ? r.fmt(vl) : "--" });
+        const diff = vp !== null && vl !== null ? vl - vp : null;
+        const diffStr = diff === null ? "--" : (r.mode === "absDays" ? `${Math.round(diff) > 0 ? "+" : ""}${Math.round(diff)}d` : r.mode === "absPct" ? `${diff > 0 ? "+" : ""}${diff.toFixed(1)}%` : `${diff > 0 ? "+" : ""}${diff.toFixed(2)}x`);
+        yoyEntries.push({ symbol: co.symbol, text: diffStr });
+      });
+      const rowBuilder = (idx) => `
+        <tr style="background:${idx % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
+          <th scope="row" style="padding:10px 14px; text-align:left; font-weight:600; color:#0f172a; white-space:nowrap;">${r.label}</th>
+          <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${mergePeerCellHtml(prevEntries)}</td>
+          <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${mergePeerCellHtml(latEntries)}</td>
+          <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${mergePeerCellHtml(yoyEntries)}</td>
+        </tr>`;
+      if (anyComparable) {
+        comparableAnnualRows.push(rowBuilder);
+      } else {
+        nonComparableAnnualRows.push(rowBuilder);
+      }
+    });
+
+    const renderAnnualTable = (rows, tableId, title, ariaLabel) => {
+      if (!rows.length) return "";
+      const bodyHtml = rows.map((fn, idx) => fn(idx)).join("");
+      return `
+        <div style="margin-bottom:18px;">
+          <h5 style="font-size:0.95rem; font-weight:700; color:#1e293b; margin:0 0 8px 0;">${title}</h5>
+          <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+            <table class="stocks360-data-table" id="${tableId}" aria-label="${ariaLabel}" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:620px;">
+              <thead>
+                <tr style="background:#f8fafc;">
+                  <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:200px;">Annual Ratio</th>
+                  <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${prevAnnHeader}</th>
+                  <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${latestAnnHeader}</th>
+                  <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">YoY Change</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${bodyHtml}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    };
 
     return `
       ${qrList.length > 0 ? `
         <div style="margin-bottom:18px;">
-          <h5 style="font-size:0.95rem; font-weight:700; color:#1e293b; margin:0 0 8px 0;">Quarterly Operating &amp; Margin Trends</h5>
+          <h5 style="font-size:0.95rem; font-weight:700; color:#1e293b; margin:0 0 8px 0;">Quarterly Operating &amp; Margin Ratios (QoQ &amp; YoY)</h5>
           <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
-            <table class="stocks360-data-table" id="company-q-ratios-table" aria-label="Quarterly Operating and Margin Trends" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:620px;">
+            <table class="stocks360-data-table" id="company-q-ratios-table" aria-label="Quarterly Operating and Margin Ratios" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:620px;">
               <thead>
                 <tr style="background:#f8fafc;">
-                  <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:200px;">Particulars</th>
+                  <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:200px;">Quarterly Metric</th>
                   <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${prevQHeader}</th>
                   <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${latestQHeader}</th>
                   <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${sameYrHeader}</th>
@@ -1182,24 +1222,8 @@ document.addEventListener("DOMContentLoaded", function () {
         </div>
       ` : ""}
       ${annualCols.length > 0 ? `
-        <div>
-          <h5 style="font-size:0.95rem; font-weight:700; color:#1e293b; margin:0 0 8px 0;">Capital Efficiency &amp; Working Capital Ratios</h5>
-          <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
-            <table class="stocks360-data-table" id="company-ratios-table" aria-label="Capital Efficiency and Working Capital Ratios" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:620px;">
-              <thead>
-                <tr style="background:#f8fafc;">
-                  <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:200px;">Ratio</th>
-                  <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${prevAnnHeader}</th>
-                  <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${latestAnnHeader}</th>
-                  <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">YoY Variance</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${aRowsHtml}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        ${renderAnnualTable(comparableAnnualRows, "company-ratios-table", "Capital Efficiency &amp; Working Capital Ratios (Annual / Half-Year YoY)", "Capital Efficiency and Working Capital Ratios")}
+        ${renderAnnualTable(nonComparableAnnualRows, "company-ratios-pending-table", "Additional Annual Ratios (Prior / Latest Comparison Unavailable)", "Additional Annual Ratios")}
       ` : ""}
     `;
   }
