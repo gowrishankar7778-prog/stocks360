@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T12:38:30.333Z",
+  "generatedAt": "2026-12-07T13:11:46.985Z",
   "rollingQuarterWindow": 10,
   "latestFilingQuarter": "Sep 2026",
   "latestEodLabel": "Last Trading Day (07-Dec-2026)",
@@ -5807,7 +5807,7 @@
       "tag": "Lucky Securities",
       "activeCount": 21,
       "totalTrackedCount": 22,
-      "totalEstValueCr": 1973.44,
+      "totalEstValueCr": 1995.48,
       "holdings": [
         {
           "symbol": "SHAILY",
@@ -6338,6 +6338,28 @@
           ]
         },
         {
+          "symbol": "INFINIUM",
+          "name": "Infinium Pharmachem Limited",
+          "sector": "Pharmaceuticals & Healthcare",
+          "cmp": 320.8,
+          "marketCapCr": 477,
+          "latestStakePct": 4.62,
+          "lastDisclosedPct": 4.62,
+          "prevStakePct": null,
+          "qoqChange": null,
+          "isNewEntry": false,
+          "activeInLatest": true,
+          "asOfQuarter": "Sep 2026",
+          "estValueCr": 22.04,
+          "approxShares": 686624,
+          "quarters": [
+            "Sep 2026"
+          ],
+          "history": [
+            4.62
+          ]
+        },
+        {
           "symbol": "ADVAIT",
           "name": "Advait Energy Transitions Limited",
           "sector": "Capital Goods & Industrial Machinery",
@@ -6537,28 +6559,6 @@
             null,
             null,
             2.29
-          ]
-        },
-        {
-          "symbol": "INFINIUM",
-          "name": "Infinium Pharmachem Limited",
-          "sector": "Pharmaceuticals & Healthcare",
-          "cmp": 320.8,
-          "marketCapCr": null,
-          "latestStakePct": 4.62,
-          "lastDisclosedPct": 4.62,
-          "prevStakePct": null,
-          "qoqChange": null,
-          "isNewEntry": false,
-          "activeInLatest": true,
-          "asOfQuarter": "Sep 2026",
-          "estValueCr": null,
-          "approxShares": null,
-          "quarters": [
-            "Sep 2026"
-          ],
-          "history": [
-            4.62
           ]
         },
         {

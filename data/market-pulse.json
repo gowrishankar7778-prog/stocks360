@@ -1,22 +1,37 @@
 {
-  "updatedAt": "2026-12-07T12:38:34.526Z",
+  "updatedAt": "2026-12-07T13:11:52.327Z",
   "source": "Official NSE & BSE Market Data, FII/DII, Indices, Price Bands, and Derivatives Records",
   "fiiDiiLatest": {
-    "date": "2026-12-04",
-    "dateDisplay": "04-Dec-2026",
+    "date": "2026-12-07",
+    "dateDisplay": "07-Dec-2026",
     "fii": {
-      "buyCr": 12452.48,
-      "sellCr": 12908.79,
-      "netCr": -456.31
+      "buyCr": 12305.21,
+      "sellCr": 11621.57,
+      "netCr": 683.64
     },
     "dii": {
-      "buyCr": 16147.01,
-      "sellCr": 15403.82,
-      "netCr": 743.19
+      "buyCr": 16205.41,
+      "sellCr": 12860.81,
+      "netCr": 3344.6
     },
-    "combinedNetCr": 286.88
+    "combinedNetCr": 4028.24
   },
   "fiiDiiHistory": [
+    {
+      "date": "2026-12-07",
+      "dateDisplay": "07-Dec-2026",
+      "fii": {
+        "buyCr": 12305.21,
+        "sellCr": 11621.57,
+        "netCr": 683.64
+      },
+      "dii": {
+        "buyCr": 16205.41,
+        "sellCr": 12860.81,
+        "netCr": 3344.6
+      },
+      "combinedNetCr": 4028.24
+    },
     {
       "date": "2026-12-04",
       "dateDisplay": "04-Dec-2026",
@@ -160,8 +175,8 @@
     "unchanged": 435,
     "adRatio": 1.01,
     "nearHigh52": 769,
-    "nearLow52": 1032,
-    "goldenCrossCount": 1463,
+    "nearLow52": 1031,
+    "goldenCrossCount": 1481,
     "aboveDma200": 2145,
     "sessionLabel": "Last Trading Day (07 Dec 2026)",
     "topSectors": [
@@ -339,7 +354,7 @@
       "high": 30338.6,
       "low": 29892.55,
       "previousClose": 29840.55,
-      "yearHigh": 30338.6,
+      "yearHigh": 30042.9,
       "yearLow": 21149.9,
       "pe": 48.8,
       "pb": 5.71,
@@ -662,7 +677,7 @@
       "high": 6127,
       "low": 5997.65,
       "previousClose": 6099.5,
-      "yearHigh": 6127,
+      "yearHigh": 6125.3,
       "yearLow": 4209.75,
       "pe": 47.74,
       "pb": 12.97,
@@ -696,7 +711,7 @@
       "high": 29443.4,
       "low": 29196.9,
       "previousClose": 29162.5,
-      "yearHigh": 31026.95,
+      "yearHigh": 31895.45,
       "yearLow": 24851.65,
       "pe": 42.5,
       "pb": 3.88,
@@ -934,7 +949,7 @@
       "high": 18479.65,
       "low": 18243.75,
       "previousClose": 18237.3,
-      "yearHigh": 18479.65,
+      "yearHigh": 18376.3,
       "yearLow": 13536.5,
       "pe": 49.91,
       "pb": 6.11,
@@ -1173,7 +1188,7 @@
       "low": 1616.3,
       "previousClose": 1616.85,
       "yearHigh": 1644.2,
-      "yearLow": 1389.55,
+      "yearLow": 1346.5,
       "pe": 22.29,
       "pb": 3.5,
       "dy": 1.25
@@ -1190,7 +1205,7 @@
       "low": 11715.8,
       "previousClose": 11793.85,
       "yearHigh": 12549.95,
-      "yearLow": 10128.55,
+      "yearLow": 9210.4,
       "pe": 26.73,
       "pb": 3.87,
       "dy": 0.98
@@ -1207,7 +1222,7 @@
       "low": 1454.25,
       "previousClose": 1461.1,
       "yearHigh": 1507.95,
-      "yearLow": 1068.1,
+      "yearLow": 1056.45,
       "pe": 128.61,
       "pb": 6.87,
       "dy": 0.22
@@ -1342,7 +1357,7 @@
       "high": 2509.85,
       "low": 2495.75,
       "previousClose": 2505.7,
-      "yearHigh": 2509.85,
+      "yearHigh": 2507.25,
       "yearLow": 1774.6,
       "pe": 88.02,
       "pb": 9.1,
@@ -1546,7 +1561,7 @@
       "high": 57887.4,
       "low": 56940.45,
       "previousClose": 56838.65,
-      "yearHigh": 57887.4,
+      "yearHigh": 57036.9,
       "yearLow": 40352.9,
       "pe": 50.53,
       "pb": 6.11,
@@ -1971,7 +1986,7 @@
       "high": 10173.15,
       "low": 10047.2,
       "previousClose": 10030,
-      "yearHigh": 10173.15,
+      "yearHigh": 10139.2,
       "yearLow": 7338.35,
       "pe": 34,
       "pb": 4.05,
@@ -2039,7 +2054,7 @@
       "high": 14267.8,
       "low": 14161.25,
       "previousClose": 14200.75,
-      "yearHigh": 15661.15,
+      "yearHigh": 17223.65,
       "yearLow": 11015.55,
       "pe": 21.53,
       "pb": 2.71,
@@ -2192,7 +2207,7 @@
       "high": 1852.55,
       "low": 1832.25,
       "previousClose": 1844.6,
-      "yearHigh": 2114.7,
+      "yearHigh": 2789.8,
       "yearLow": 1581.05,
       "pe": null,
       "pb": 2.5,
@@ -2464,7 +2479,7 @@
       "high": 209,
       "low": 207,
       "previousClose": 208.7,
-      "yearHigh": 21223,
+      "yearHigh": 240.75,
       "yearLow": 198.3,
       "pe": null,
       "pb": null,
@@ -2481,8 +2496,8 @@
       "high": 13493.25,
       "low": 13241.4,
       "previousClose": 13269.85,
-      "yearHigh": 21223,
-      "yearLow": 1632.55,
+      "yearHigh": 14963.8,
+      "yearLow": 10016.1,
       "pe": null,
       "pb": null,
       "dy": null
@@ -2515,7 +2530,7 @@
       "high": 169.35,
       "low": 167.75,
       "previousClose": 169.15,
-      "yearHigh": 21223,
+      "yearHigh": 195.3,
       "yearLow": 162.25,
       "pe": null,
       "pb": null,
@@ -2533,7 +2548,7 @@
       "low": 20221.15,
       "previousClose": 20264.6,
       "yearHigh": 22391.2,
-      "yearLow": 1632.55,
+      "yearLow": 15270.8,
       "pe": null,
       "pb": null,
       "dy": null
@@ -2634,8 +2649,8 @@
       "high": 24103.05,
       "low": 23777.65,
       "previousClose": 23756.5,
-      "yearHigh": 24103.05,
-      "yearLow": 17164.05,
+      "yearHigh": 23907.05,
+      "yearLow": 16294.6,
       "pe": 52.81,
       "pb": 6.39,
       "dy": 0.41
@@ -4170,12 +4185,12 @@
       "volume": 95629
     },
     {
-      "symbol": "EDUCOMP",
-      "name": "Educomp Solutions Limited",
-      "cmp": 0.87,
-      "dayChangePct": 0,
+      "symbol": "IL&FSTRANS",
+      "name": "IL&FS Transportation Networks Limited",
+      "cmp": 1.84,
+      "dayChangePct": 3.37,
       "bandPct": 5,
-      "volume": 95365
+      "volume": 86099
     }
   ],
   "nseLowerCircuit": [
@@ -4218,14 +4233,6 @@
       "dayChangePct": -4.97,
       "bandPct": 5,
       "volume": 608022
-    },
-    {
-      "symbol": "NAGAFERT",
-      "name": "Nagarjuna Fertilizers and Chemicals Limited",
-      "cmp": 1.41,
-      "dayChangePct": -2.76,
-      "bandPct": 5,
-      "volume": 528898
     },
     {
       "symbol": "PASHUPATI",
@@ -4292,14 +4299,6 @@
       "volume": 87710
     },
     {
-      "symbol": "CEREBRAINT",
-      "name": "Cerebra Integrated Technologies Limited",
-      "cmp": 1.76,
-      "dayChangePct": -4.86,
-      "bandPct": 5,
-      "volume": 87054
-    },
-    {
       "symbol": "MORARJEE",
       "name": "Morarjee Textiles Limited",
       "cmp": 6.03,
@@ -4308,36 +4307,12 @@
       "volume": 69364
     },
     {
-      "symbol": "LASA",
-      "name": "Lasa Supergenerics Limited",
-      "cmp": 3.78,
-      "dayChangePct": -4.79,
-      "bandPct": 5,
-      "volume": 67574
-    },
-    {
-      "symbol": "BGLOBAL",
-      "name": "Bharatiya Global Infomedia Limited",
-      "cmp": 3.27,
-      "dayChangePct": -4.94,
-      "bandPct": 5,
-      "volume": 66277
-    },
-    {
       "symbol": "ABAN",
       "name": "Aban Offshore Limited",
       "cmp": 14.41,
       "dayChangePct": -4.88,
       "bandPct": 5,
       "volume": 53127
-    },
-    {
-      "symbol": "SKIL",
-      "name": "SKIL Infrastructure Limited",
-      "cmp": 0.91,
-      "dayChangePct": -4.21,
-      "bandPct": 5,
-      "volume": 52924
     },
     {
       "symbol": "ARSHIYA",
