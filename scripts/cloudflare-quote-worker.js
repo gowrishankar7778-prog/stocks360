@@ -122,17 +122,22 @@ async function extractPdfTextInWorker(bytes) {
     pos = endIdx + 9;
     streamsChecked++;
 
-    const rawSlice = bytes.subarray(dataStart, endIdx);
+    let endTrim = endIdx;
+    while (endTrim > dataStart && (bytes[endTrim - 1] === 10 || bytes[endTrim - 1] === 13)) {
+      endTrim--;
+    }
+    const rawSlice = bytes.subarray(dataStart, endTrim);
     let textStream = '';
     try {
       const ds = new DecompressionStream('deflate');
       const writer = ds.writable.getWriter();
-      writer.write(rawSlice);
-      writer.close();
-      const outBuf = await new Response(ds.readable).arrayBuffer();
+      const [outBuf] = await Promise.all([
+        new Response(ds.readable).arrayBuffer(),
+        writer.write(rawSlice).then(() => writer.close())
+      ]);
       textStream = new TextDecoder('latin1').decode(outBuf);
     } catch (_) {
-      textStream = latin.slice(dataStart, endIdx);
+      textStream = latin.slice(dataStart, endTrim);
     }
 
     if (textStream.includes('BT') && (textStream.includes('Tj') || textStream.includes('TJ'))) {
@@ -146,8 +151,14 @@ async function extractPdfTextInWorker(bytes) {
               .replace(/\\n/g, ' ')
               .replace(/\\r/g, ' ')
           )
-          .join(' ');
-        chunks.push(joined);
+          .join(' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        const asciiCount = (joined.match(/[A-Za-z0-9.,;:'"!?()₹$%&/+\- ]/g) || []).length;
+        const wordMatches = joined.match(/\b[A-Za-z]{3,}\b/g) || [];
+        if (joined.length > 20 && asciiCount / joined.length >= 0.85 && wordMatches.length >= 4) {
+          chunks.push(joined);
+        }
       }
     }
     if (chunks.join(' ').length > 30000) break;
@@ -373,7 +384,7 @@ export default {
         const pdfUrl = String(payload.pdfUrl || '').trim();
         const companyName = String(payload.companyName || symbol).trim();
 
-        const allowedHosts = /^https:\/\/(?:nsearchives\.nseindia\.com|www\.nseindia\.com|www\.bseindia\.com)\//i;
+        const allowedHosts = /^https:\/\/(?:nsearchives\.nseindia\.(?:com|in)|www\.nseindia\.(?:com|in)|www\.bseindia\.com)\//i;
         if (!symbol || !pdfUrl || !allowedHosts.test(pdfUrl)) {
           return new Response(JSON.stringify({ error: 'Valid symbol and official NSE/BSE pdfUrl are required' }), {
             status: 400,
@@ -386,7 +397,7 @@ export default {
           .map((b) => b.toString(16).padStart(2, '0'))
           .join('')
           .slice(0, 12);
-        const kvKey = `concall:v1:${symbol}:${quarter.replace(/\s+/g, '')}:${urlHash}`;
+        const kvKey = `concall:v3:${symbol}:${quarter.replace(/\s+/g, '')}:${urlHash}`;
 
         if (env && env.TTS_AUDIO_KV) {
           const cached = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
@@ -423,44 +434,78 @@ export default {
 
         const summaryPrompt =
           `Analyze this official ${quarter} earnings call / investor presentation PDF for ${companyName} (${symbol}). ` +
-          `Return ONLY valid JSON (no markdown fences) with these exact keys:\n` +
+          `Return ONLY compact valid JSON (no markdown fences, no extra text) with these exact keys:\n` +
           `{\n` +
           `  "headline": "1-sentence core takeaway",\n` +
           `  "sentiment": "Positive" | "Neutral" | "Cautious",\n` +
-          `  "keyTakeaways": ["3 to 5 concise factual bullet points with numbers from the filing"],\n` +
-          `  "guidance": "1-2 sentences on management outlook/guidance or Not explicitly stated",\n` +
-          `  "qaHighlights": ["2 to 3 key analyst Q&A points or presentation highlights"],\n` +
-          `  "spokenScript": "A natural 1200 to 2000 character spoken summary for Indian investors with zero bullet symbols or markdown, starting with '${companyName} ${quarter} concall summary.'"\n` +
+          `  "keyTakeaways": ["3 to 4 concise factual bullet points with numbers from the filing"],\n` +
+          `  "guidance": "1 concise sentence on management outlook/guidance or Not explicitly stated",\n` +
+          `  "qaHighlights": ["2 concise key analyst Q&A points or presentation highlights"]\n` +
           `}`;
 
         let summaryObj = null;
         let provider = '';
+        let debugCf = '';
+        let debugGemini = '';
+        let extractedLen = 0;
 
         if (env && env.AI && typeof env.AI.run === 'function') {
           try {
             const extractedText = await extractPdfTextInWorker(new Uint8Array(pdfBuf));
-            if (extractedText && extractedText.length >= 500) {
-              const clipped = extractedText.slice(0, 26000);
-              const aiRes = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fast', {
-                messages: [
-                  { role: 'system', content: 'You are an institutional Indian equity research analyst. Never invent numbers not present in the source text.' },
-                  { role: 'user', content: `${summaryPrompt}\n\nSOURCE DOCUMENT TEXT:\n${clipped}` }
-                ],
-                temperature: 0.15,
-                max_tokens: 900
-              });
-              const rawText = String((aiRes && (aiRes.response || aiRes.text)) || '').trim();
-              const match = rawText.match(/\{[\s\S]*\}/);
-              if (match) {
-                const parsed = JSON.parse(match[0]);
-                if (parsed && parsed.spokenScript && Array.isArray(parsed.keyTakeaways)) {
-                  summaryObj = parsed;
-                  provider = 'cloudflare-workers-ai';
+            extractedLen = extractedText ? extractedText.length : 0;
+            if (extractedLen >= 1800) {
+              const clipped =
+                extractedLen > 18000
+                  ? `${extractedText.slice(1500, 13000)}\n...\n${extractedText.slice(-3000)}`
+                  : extractedText.slice(0, 14000);
+              const aiModels = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast'];
+              for (const modelId of aiModels) {
+                try {
+                  const aiRes = await env.AI.run(modelId, {
+                    messages: [
+                      {
+                        role: 'system',
+                        content:
+                          'You are a strict institutional equity analyst. ONLY report numbers, percentages, and guidance that appear verbatim in SOURCE DOCUMENT TEXT. Never guess or invent financial figures from memory. Output only valid JSON.'
+                      },
+                      { role: 'user', content: `${summaryPrompt}\n\nSOURCE DOCUMENT TEXT:\n${clipped}` }
+                    ],
+                    temperature: 0.05,
+                    max_tokens: 1200
+                  });
+                  const rawVal = aiRes && (aiRes.response !== undefined ? aiRes.response : aiRes.text);
+                  let parsed = rawVal && typeof rawVal === 'object' ? rawVal : null;
+                  const rawText = typeof rawVal === 'string' ? rawVal.trim() : '';
+                  if (!parsed && rawText) {
+                    const match = rawText.match(/\{[\s\S]*\}/);
+                    if (match) parsed = JSON.parse(match[0]);
+                  }
+                  if (parsed && Array.isArray(parsed.keyTakeaways) && parsed.keyTakeaways.length > 0) {
+                    if (!parsed.spokenScript) {
+                      const parts = [
+                        `${companyName} ${quarter} concall summary.`,
+                        parsed.headline || '',
+                        parsed.keyTakeaways.join('. '),
+                        parsed.guidance ? `Management outlook: ${parsed.guidance}` : '',
+                        Array.isArray(parsed.qaHighlights) && parsed.qaHighlights.length
+                          ? `Key highlights: ${parsed.qaHighlights.join('. ')}`
+                          : ''
+                      ];
+                      parsed.spokenScript = parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+                    }
+                    summaryObj = parsed;
+                    provider = `cloudflare-workers-ai (${modelId.split('/').pop()})`;
+                    break;
+                  }
+                } catch (mErr) {
+                  debugCf = `${modelId}: ${String((mErr && mErr.message) || mErr)}`;
                 }
               }
+            } else {
+              debugCf = `Extracted text too short (${extractedLen})`;
             }
-          } catch (_) {
-            // Fall through to Gemini PDF fallback
+          } catch (cfErr) {
+            debugCf = String((cfErr && cfErr.message) || cfErr);
           }
         }
 
@@ -477,7 +522,10 @@ export default {
             `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
             {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                Referer: 'https://stocks360.in/'
+              },
               body: JSON.stringify({
                 contents: [
                   {
@@ -502,13 +550,21 @@ export default {
                 summaryObj = parsed;
                 provider = 'gemini-pdf';
               }
+            } else {
+              debugGemini = 'Gemini returned no JSON';
             }
+          } else {
+            debugGemini = `Gemini HTTP ${gemRes.status}`;
           }
         }
 
         if (!summaryObj) {
           return new Response(
-            JSON.stringify({ error: 'Unable to extract/summarize this PDF automatically; please open the Official PDF link.', pdfUrl }),
+            JSON.stringify({
+              error: 'Unable to extract/summarize this PDF automatically; please open the Official PDF link.',
+              pdfUrl,
+              debug: { extractedLen, debugCf, debugGemini }
+            }),
             { status: 502, headers: { ...headers, 'Content-Type': 'application/json' } }
           );
         }
