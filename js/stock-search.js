@@ -2582,27 +2582,73 @@ document.addEventListener("DOMContentLoaded", function () {
     `;
   }
 
-  function getIndustryPeerCandidates(stock, limit = null) {
+  function getStockPeerGroup(stock) {
+    if (!stock || !stock.symbol) return [];
     const dataset = getStockDataset();
-    const targetInd = String((stock && stock.industry) || "").trim().toLowerCase();
-    const targetSec = String((stock && stock.sector) || "").trim().toLowerCase();
-    const curSym = String((stock && stock.symbol) || "").toUpperCase();
-    const isComparable = (s) => s && s.symbol && s.symbol.toUpperCase() !== curSym && s.exchanges !== "BSE";
-    const score = (p) => (Number(p.marketCapCr) || 0) * 1000 + (Number(p.cmp) || 0) * (Number(p.volume) || 0) / 1e7;
+    const targetInd = String(stock.industry || "").trim().toLowerCase();
+    const targetSec = String(stock.sector || "").trim().toLowerCase();
 
-    let peers = targetInd
-      ? dataset.filter((s) => isComparable(s) && String(s.industry || "").trim().toLowerCase() === targetInd)
-      : [];
-    if (peers.length < 5 && targetSec) {
-      const seen = new Set(peers.map((p) => p.symbol.toUpperCase()));
-      const secPeers = dataset
-        .filter((s) => isComparable(s) && !seen.has(s.symbol.toUpperCase()) && String(s.sector || "").trim().toLowerCase() === targetSec)
-        .sort((a, b) => score(b) - score(a))
-        .slice(0, Math.max(0, 15 - peers.length));
-      peers = peers.concat(secPeers);
+    function peerRankScore(p) {
+      const mcap = Number(p.marketCapCr) || 0;
+      const hasFullRatios = mcap > 0 && typeof p.pe === "number" && typeof p.roePct === "number" && typeof p.debtToEquity === "number";
+      if (hasFullRatios) return mcap * 1000000;
+      if (mcap > 0) return mcap * 100000;
+      return ((Number(p.cmp) || 0) * (Number(p.volume) || 0)) / 10000000;
     }
-    const sorted = peers.sort((a, b) => score(b) - score(a));
-    return typeof limit === "number" && limit > 0 ? sorted.slice(0, limit) : sorted;
+
+    const industryPeers = [];
+    const seenSyms = new Set();
+    if (targetInd) {
+      for (const s of dataset) {
+        if (s && s.symbol && String(s.industry || "").trim().toLowerCase() === targetInd) {
+          seenSyms.add(s.symbol);
+          industryPeers.push(s);
+        }
+      }
+    }
+    industryPeers.sort((a, b) => peerRankScore(b) - peerRankScore(a));
+
+    const topPeers = [];
+    const included = new Set();
+    for (const p of industryPeers) {
+      if (topPeers.length >= 7 && p.symbol !== stock.symbol) continue;
+      if (!included.has(p.symbol)) {
+        included.add(p.symbol);
+        topPeers.push(p.symbol === stock.symbol ? stock : p);
+      }
+      if (topPeers.length >= 8) break;
+    }
+
+    if (!included.has(stock.symbol)) {
+      included.add(stock.symbol);
+      topPeers.push(stock);
+    }
+
+    if (topPeers.length < 8 && targetSec) {
+      const sectorBackfill = [];
+      for (const s of dataset) {
+        if (s && s.symbol && !seenSyms.has(s.symbol) && !included.has(s.symbol) && String(s.sector || "").trim().toLowerCase() === targetSec) {
+          sectorBackfill.push(s);
+        }
+      }
+      sectorBackfill.sort((a, b) => peerRankScore(b) - peerRankScore(a));
+      for (const p of sectorBackfill) {
+        if (topPeers.length >= 8) break;
+        included.add(p.symbol);
+        topPeers.push(p);
+      }
+    }
+
+    topPeers.sort((a, b) => peerRankScore(b) - peerRankScore(a));
+    return topPeers;
+  }
+
+  function getIndustryPeerCandidates(stock) {
+    if (!stock || !stock.symbol) return [];
+    const curSym = String(stock.symbol).toUpperCase();
+    return getStockPeerGroup(stock).filter(
+      (p) => p && p.symbol && p.symbol.toUpperCase() !== curSym && (stock.exchanges === "BSE" || p.exchanges !== "BSE")
+    );
   }
 
   function buildPeerCompareControlHtml(sectionKey, btnLabel, stock, selectedPeers) {
@@ -2999,67 +3045,8 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function buildStockPeerComparisonHtml(stock) {
-    const dataset = getStockDataset();
-    const targetInd = String(stock.industry || "").trim().toLowerCase();
-    const targetSec = String(stock.sector || "").trim().toLowerCase();
     const isBseOnly = stock.exchanges === "BSE";
-
-    function peerRankScore(p) {
-      const mcap = Number(p.marketCapCr) || 0;
-      const hasFullRatios = mcap > 0 && typeof p.pe === "number" && typeof p.roePct === "number" && typeof p.debtToEquity === "number";
-      if (hasFullRatios) return mcap * 1000000;
-      if (mcap > 0) return mcap * 100000;
-      return ((Number(p.cmp) || 0) * (Number(p.volume) || 0)) / 10000000;
-    }
-
-    // Tier 1: Exact industry peers (never displaced by broad sector backfill)
-    const industryPeers = [];
-    const seenSyms = new Set();
-
-    if (targetInd) {
-      for (const s of dataset) {
-        if (s && s.symbol && String(s.industry || "").trim().toLowerCase() === targetInd) {
-          seenSyms.add(s.symbol);
-          industryPeers.push(s);
-        }
-      }
-    }
-    industryPeers.sort((a, b) => peerRankScore(b) - peerRankScore(a));
-
-    // Take up to 7 top peers from Tier 1 (exact industry) + ensure current stock is included
-    const topPeers = [];
-    const included = new Set();
-    for (const p of industryPeers) {
-      if (topPeers.length >= 7 && p.symbol !== stock.symbol) continue;
-      if (!included.has(p.symbol)) {
-        included.add(p.symbol);
-        topPeers.push(p.symbol === stock.symbol ? stock : p);
-      }
-      if (topPeers.length >= 8) break;
-    }
-
-    if (!included.has(stock.symbol)) {
-      included.add(stock.symbol);
-      topPeers.push(stock);
-    }
-
-    // Tier 2: Backfill from normalized sector ONLY when exact industry has fewer than 8 total companies
-    if (topPeers.length < 8 && targetSec) {
-      const sectorBackfill = [];
-      for (const s of dataset) {
-        if (s && s.symbol && !seenSyms.has(s.symbol) && !included.has(s.symbol) && String(s.sector || "").trim().toLowerCase() === targetSec) {
-          sectorBackfill.push(s);
-        }
-      }
-      sectorBackfill.sort((a, b) => peerRankScore(b) - peerRankScore(a));
-      for (const p of sectorBackfill) {
-        if (topPeers.length >= 8) break;
-        included.add(p.symbol);
-        topPeers.push(p);
-      }
-    }
-
-    topPeers.sort((a, b) => peerRankScore(b) - peerRankScore(a));
+    const topPeers = getStockPeerGroup(stock);
 
     function avgMetric(list, getter, digits, positiveOnly) {
       const vals = list.map(getter).filter((v) => typeof v === "number" && !isNaN(v) && (!positiveOnly || v > 0));
