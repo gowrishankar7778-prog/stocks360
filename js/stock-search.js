@@ -2513,7 +2513,7 @@ document.addEventListener("DOMContentLoaded", function () {
         <h4 style="font-size:1.05rem; color:#0f172a; margin:0; font-weight:800;">Moving Averages</h4>
         ${buildPeerCompareControlHtml("tech-ma", "Compare Moving Averages", stock, selMap["tech-ma"])}
       </div>
-      <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:20px;">
+      <div id="company-tech-ma-container" class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:20px;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:560px;">
           <thead>
             <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
@@ -2534,7 +2534,7 @@ document.addEventListener("DOMContentLoaded", function () {
         <h4 style="font-size:1.05rem; color:#0f172a; margin:0; font-weight:800;">Indicators</h4>
         ${buildPeerCompareControlHtml("tech-indicators", "Compare Indicators", stock, selMap["tech-indicators"])}
       </div>
-      <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:20px;">
+      <div id="company-tech-indicators-container" class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:20px;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:500px;">
           <thead>
             <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
@@ -2553,7 +2553,7 @@ document.addEventListener("DOMContentLoaded", function () {
         <h4 style="font-size:1.05rem; color:#0f172a; margin:0; font-weight:800;">Delivery &amp; Volume Trends</h4>
         ${buildPeerCompareControlHtml("tech-delivery", "Compare Delivery & Volume", stock, selMap["tech-delivery"])}
       </div>
-      <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:20px;">
+      <div id="company-tech-delivery-container" class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:20px;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:520px;">
           <thead>
             <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
@@ -2579,29 +2579,32 @@ document.addEventListener("DOMContentLoaded", function () {
     `;
   }
 
-  function getIndustryPeerCandidates(stock, limit = 5) {
+  function getIndustryPeerCandidates(stock, limit = null) {
     const dataset = getStockDataset();
     const targetInd = String((stock && stock.industry) || "").trim().toLowerCase();
     const targetSec = String((stock && stock.sector) || "").trim().toLowerCase();
     const curSym = String((stock && stock.symbol) || "").toUpperCase();
+    const isComparable = (s) => s && s.symbol && s.symbol.toUpperCase() !== curSym && s.exchanges !== "BSE";
     const score = (p) => (Number(p.marketCapCr) || 0) * 1000 + (Number(p.cmp) || 0) * (Number(p.volume) || 0) / 1e7;
 
     let peers = targetInd
-      ? dataset.filter((s) => s && s.symbol && s.symbol.toUpperCase() !== curSym && String(s.industry || "").trim().toLowerCase() === targetInd)
+      ? dataset.filter((s) => isComparable(s) && String(s.industry || "").trim().toLowerCase() === targetInd)
       : [];
-    if (peers.length < limit && targetSec) {
+    if (peers.length < 5 && targetSec) {
       const seen = new Set(peers.map((p) => p.symbol.toUpperCase()));
-      const secPeers = dataset.filter(
-        (s) => s && s.symbol && s.symbol.toUpperCase() !== curSym && !seen.has(s.symbol.toUpperCase()) && String(s.sector || "").trim().toLowerCase() === targetSec
-      );
+      const secPeers = dataset
+        .filter((s) => isComparable(s) && !seen.has(s.symbol.toUpperCase()) && String(s.sector || "").trim().toLowerCase() === targetSec)
+        .sort((a, b) => score(b) - score(a))
+        .slice(0, Math.max(0, 15 - peers.length));
       peers = peers.concat(secPeers);
     }
-    return peers.sort((a, b) => score(b) - score(a)).slice(0, limit);
+    const sorted = peers.sort((a, b) => score(b) - score(a));
+    return typeof limit === "number" && limit > 0 ? sorted.slice(0, limit) : sorted;
   }
 
   function buildPeerCompareControlHtml(sectionKey, btnLabel, stock, selectedPeers) {
     if (!stock || stock.exchanges === "BSE") return "";
-    const candidates = getIndustryPeerCandidates(stock, 30);
+    const candidates = getIndustryPeerCandidates(stock);
     if (candidates.length === 0) return "";
     const selected = Array.isArray(selectedPeers) ? selectedPeers : [];
     const btnId = `peer-combo-btn-${sectionKey}`;
@@ -2631,20 +2634,34 @@ document.addEventListener("DOMContentLoaded", function () {
           aria-multiselectable="true"
           aria-label="Compare ${escapeHtml(sectionKey)} peers"
           hidden
-          style="position:absolute; top:calc(100% + 4px); right:0; min-width:260px; max-width:320px; max-height:280px; overflow-y:auto; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 10px 24px rgba(15,23,42,0.14); z-index:200; padding:6px;"
+          style="position:absolute; top:calc(100% + 4px); right:0; width:min(320px, calc(100vw - 24px)); max-height:300px; overflow-y:auto; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 10px 24px rgba(15,23,42,0.14); z-index:200; padding:0 6px 6px 6px;"
         >
+          ${candidates.length > 8 ? `
+            <div style="position:sticky; top:0; background:#ffffff; padding:6px 0; border-bottom:1px solid #e2e8f0; margin-bottom:4px; z-index:1;">
+              <input
+                type="search"
+                class="peer-combo-search"
+                data-section="${escapeHtml(sectionKey)}"
+                placeholder="Search ${candidates.length} peers..."
+                aria-label="Filter peers"
+                style="width:100%; box-sizing:border-box; padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:0.82rem; color:#0f172a; outline:none;"
+              >
+            </div>
+          ` : `<div style="height:6px;"></div>`}
           ${candidates
             .map((p) => {
               const isSel = selected.includes(p.symbol);
               const isDisabled = !isSel && maxReached;
+              const searchKey = `${p.symbol} ${p.name || ""}`.toLowerCase();
               return `
-                <label role="option" aria-selected="${isSel ? "true" : "false"}" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; cursor:${isDisabled ? "not-allowed" : "pointer"}; font-size:0.84rem; font-weight:600; color:#0f172a; opacity:${isDisabled ? "0.5" : "1"}; background:${isSel ? "#eff6ff" : "transparent"};">
+                <label role="option" data-peer-search="${escapeHtml(searchKey)}" aria-selected="${isSel ? "true" : "false"}" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; cursor:${isDisabled ? "not-allowed" : "pointer"}; font-size:0.84rem; font-weight:600; color:#0f172a; opacity:${isDisabled ? "0.5" : "1"}; background:${isSel ? "#eff6ff" : "transparent"};">
                   <input type="checkbox" class="peer-cmp-checkbox" data-section="${escapeHtml(sectionKey)}" value="${escapeHtml(p.symbol)}" ${isSel ? "checked" : ""} ${isDisabled ? "disabled" : ""}>
                   <span>${escapeHtml(p.symbol)}${p.name ? ` — ${escapeHtml(String(p.name).slice(0, 24))}` : ""}</span>
                 </label>
               `;
             })
             .join("")}
+          <div class="peer-combo-empty" hidden style="padding:10px; text-align:center; font-size:0.82rem; color:#64748b;">No matching peers</div>
         </div>
       </div>
     `;
@@ -2693,17 +2710,12 @@ document.addEventListener("DOMContentLoaded", function () {
     } else if (sectionKey.startsWith("tech-")) {
       window._stocks360TechPeers = window._stocks360TechPeers || {};
       window._stocks360TechPeers[sectionKey] = selectedSyms.slice();
-      const techEl = document.getElementById("company-technicals-container");
-      if (techEl) {
-        const openKey = sectionKey;
-        techEl.innerHTML = buildComprehensiveTechnicalsHtml(stock, false, window._stocks360TechPeers);
-        wirePeerCompareHandlers(techEl, stock);
-        const reopenedList = techEl.querySelector(`#peer-combo-list-${openKey}`);
-        const reopenedBtn = techEl.querySelector(`#peer-combo-btn-${openKey}`);
-        if (reopenedList && reopenedBtn) {
-          reopenedList.hidden = false;
-          reopenedBtn.setAttribute("aria-expanded", "true");
-        }
+      const targetContainer = document.getElementById(`company-${sectionKey}-container`);
+      if (targetContainer) {
+        const tmp = document.createElement("div");
+        tmp.innerHTML = buildComprehensiveTechnicalsHtml(stock, false, window._stocks360TechPeers);
+        const freshContainer = tmp.querySelector(`#company-${sectionKey}-container`);
+        if (freshContainer) targetContainer.innerHTML = freshContainer.innerHTML;
       }
     }
   }
@@ -2725,8 +2737,37 @@ document.addEventListener("DOMContentLoaded", function () {
         rootEl.querySelectorAll(".peer-compare-toggle-btn").forEach((otherBtn) => {
           if (otherBtn !== btn) otherBtn.setAttribute("aria-expanded", "false");
         });
+        if (nextOpen) {
+          const rect = btn.getBoundingClientRect();
+          if (rect.right < 330) {
+            listEl.style.left = "0";
+            listEl.style.right = "auto";
+          } else {
+            listEl.style.right = "0";
+            listEl.style.left = "auto";
+          }
+        }
         btn.setAttribute("aria-expanded", String(nextOpen));
         listEl.hidden = !nextOpen;
+      });
+    });
+
+    rootEl.querySelectorAll(".peer-combo-search").forEach((inp) => {
+      if (inp.dataset.bound) return;
+      inp.dataset.bound = "1";
+      inp.addEventListener("input", () => {
+        const key = inp.getAttribute("data-section");
+        const listEl = rootEl.querySelector(`#peer-combo-list-${key}`);
+        if (!listEl) return;
+        const q = inp.value.trim().toLowerCase();
+        let visible = 0;
+        listEl.querySelectorAll("label[role='option']").forEach((lbl) => {
+          const match = !q || (lbl.getAttribute("data-peer-search") || "").includes(q);
+          lbl.style.display = match ? "flex" : "none";
+          if (match) visible++;
+        });
+        const emptyEl = listEl.querySelector(".peer-combo-empty");
+        if (emptyEl) emptyEl.hidden = visible > 0;
       });
     });
 
@@ -2769,15 +2810,6 @@ document.addEventListener("DOMContentLoaded", function () {
       window._stocks360PeerComboDocBound = true;
       document.addEventListener("click", (e) => {
         if (e.target.closest(".peer-compare-block")) return;
-        document.querySelectorAll(".peer-compare-listbox:not([hidden])").forEach((el) => {
-          el.hidden = true;
-        });
-        document.querySelectorAll(".peer-compare-toggle-btn[aria-expanded='true']").forEach((b) => {
-          b.setAttribute("aria-expanded", "false");
-        });
-      });
-      document.addEventListener("keydown", (e) => {
-        if (e.key !== "Escape") return;
         document.querySelectorAll(".peer-compare-listbox:not([hidden])").forEach((el) => {
           el.hidden = true;
         });
