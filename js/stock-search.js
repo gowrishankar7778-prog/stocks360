@@ -898,41 +898,46 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // 2. Align Annual P&L, Balance Sheet & Cash Flow cleanly by exact period (preferring Mar annual periods; pairing Sep half-year with TTM if no Mar BS exists)
     const normPeriodKey = (str) => String(str || "").trim().toUpperCase();
-    const ttmPnl = pnlList.find((r) => r && /^ttm$/i.test(String(r.year || "").trim())) || null;
-    const byPeriod = new Map();
-    const ensurePeriod = (yearStr) => {
-      const parsed = extractFiscalPeriodKey(yearStr);
-      if (!parsed) return null;
-      const key = normPeriodKey(parsed.label);
-      const isMar = /^MAR\b/i.test(key);
-      const monthOrd = isMar ? 3 : /^SEP\b/i.test(key) ? 9 : 1;
-      if (!byPeriod.has(key)) {
-        byPeriod.set(key, {
-          label: parsed.label,
-          sortKey: parsed.sortKey * 100 + monthOrd,
-          isMar,
-          pnl: null,
-          bs: null,
-          cf: null
-        });
-      }
-      return byPeriod.get(key);
-    };
-    pnlList.forEach((r) => { const e = ensurePeriod(r && r.year); if (e) e.pnl = r; });
-    bsList.forEach((r) => { const e = ensurePeriod(r && r.year); if (e) e.bs = r; });
-    cfList.forEach((r) => { const e = ensurePeriod(r && r.year); if (e) e.cf = r; });
+    function alignAnnualCols(pList, bList, cList) {
+      const pArr = Array.isArray(pList) ? pList : [];
+      const bArr = Array.isArray(bList) ? bList : [];
+      const cArr = Array.isArray(cList) ? cList : [];
+      const ttmRow = pArr.find((r) => r && /^ttm$/i.test(String(r.year || "").trim())) || null;
+      const byPeriod = new Map();
+      const ensurePeriod = (yearStr) => {
+        const parsed = extractFiscalPeriodKey(yearStr);
+        if (!parsed) return null;
+        const key = normPeriodKey(parsed.label);
+        const isMar = /^MAR\b/i.test(key);
+        const monthOrd = isMar ? 3 : /^SEP\b/i.test(key) ? 9 : 1;
+        if (!byPeriod.has(key)) {
+          byPeriod.set(key, {
+            label: parsed.label,
+            sortKey: parsed.sortKey * 100 + monthOrd,
+            isMar,
+            pnl: null,
+            bs: null,
+            cf: null
+          });
+        }
+        return byPeriod.get(key);
+      };
+      pArr.forEach((r) => { const e = ensurePeriod(r && r.year); if (e) e.pnl = r; });
+      bArr.forEach((r) => { const e = ensurePeriod(r && r.year); if (e) e.bs = r; });
+      cArr.forEach((r) => { const e = ensurePeriod(r && r.year); if (e) e.cf = r; });
 
-    const marAlignedCols = Array.from(byPeriod.values())
-      .filter((c) => c.isMar && c.pnl && c.bs)
-      .sort((a, b) => a.sortKey - b.sortKey);
+      const marAligned = Array.from(byPeriod.values())
+        .filter((c) => c.isMar && c.pnl && c.bs)
+        .sort((a, b) => a.sortKey - b.sortKey);
+      if (marAligned.length > 0) return marAligned;
 
-    let annualCols = marAlignedCols;
-    if (annualCols.length === 0) {
-      annualCols = Array.from(byPeriod.values())
+      return Array.from(byPeriod.values())
         .filter((c) => c.bs || c.pnl)
         .sort((a, b) => a.sortKey - b.sortKey)
-        .map((c) => (c.bs && !c.pnl && ttmPnl ? { ...c, pnl: ttmPnl } : c));
+        .map((c) => (c.bs && !c.pnl && ttmRow ? { ...c, pnl: ttmRow } : c));
     }
+
+    const annualCols = alignAnnualCols(pnlList, bsList, cfList);
     const latestAnnual = annualCols.length >= 1 ? annualCols[annualCols.length - 1] : null;
     const prevAnnual = annualCols.length >= 2 ? annualCols[annualCols.length - 2] : null;
 
@@ -1096,14 +1101,9 @@ document.addEventListener("DOMContentLoaded", function () {
           const lMatch = latestQ && latestQ.period ? findMatchingPeriodItem(qArr, "period", latestQ.period) : qArr[qArr.length - 1];
           val = extractQMetric(lMatch, r.key);
         } else {
-          const coPnl = Array.isArray(co.annualPnl) ? co.annualPnl : [];
-          const coBs = Array.isArray(co.balanceSheet) ? co.balanceSheet : [];
-          const coCf = Array.isArray(co.cashFlows) ? co.cashFlows : [];
-          const coLatCol = latestAnnual ? {
-            pnl: findMatchingPeriodItem(coPnl, "year", latestAnnual.label),
-            bs: findMatchingPeriodItem(coBs, "year", latestAnnual.label),
-            cf: findMatchingPeriodItem(coCf, "year", latestAnnual.label)
-          } : null;
+          const coCols = alignAnnualCols(co.annualPnl, co.balanceSheet, co.cashFlows);
+          const coLatCol = (latestAnnual && coCols.find((c) => normPeriodKey(c.label) === normPeriodKey(latestAnnual.label)))
+            || (coCols.length >= 1 ? coCols[coCols.length - 1] : null);
           const lm = computeAnnualMetrics(coLatCol);
           val = lm[r.key] !== undefined ? lm[r.key] : null;
         }
@@ -2782,7 +2782,12 @@ document.addEventListener("DOMContentLoaded", function () {
           e.preventDefault();
           listEl.hidden = true;
           if (btn) btn.setAttribute("aria-expanded", "false");
-          focusSectionTable(key, btn);
+          const pending = window._stocks360PendingMerge && window._stocks360PendingMerge[key];
+          if (pending && typeof pending.then === "function") {
+            pending.then(() => focusSectionTable(key, btn));
+          } else {
+            focusSectionTable(key, btn);
+          }
           return;
         }
         const boxes = getVisibleCheckboxes(listEl);
@@ -2856,7 +2861,8 @@ document.addEventListener("DOMContentLoaded", function () {
           if (textEl) textEl.textContent = selectedSyms.length > 0 ? `Compare: ${selectedSyms.join(", ")}` : rest;
           btn.style.background = selectedSyms.length > 0 ? "#eff6ff" : "#ffffff";
         }
-        applyPeerMergeToSection(key, stock, selectedSyms);
+        window._stocks360PendingMerge = window._stocks360PendingMerge || {};
+        window._stocks360PendingMerge[key] = applyPeerMergeToSection(key, stock, selectedSyms);
       });
     });
 
