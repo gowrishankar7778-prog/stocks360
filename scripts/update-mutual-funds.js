@@ -441,7 +441,7 @@ const CURATED_SCHEMES = [
     "objective": "To provide investors with opportunities for long-term growth in capital by investing predominantly in a well-diversified basket of equity stocks of small-cap companies."
   },
   {
-    "schemeCode": "120716",
+    "schemeCode": "120377",
     "name": "ICICI Prudential Balanced Advantage Fund - Direct Plan - Growth",
     "shortName": "ICICI Pru Balanced Advantage Fund",
     "category": "Balanced Advantage",
@@ -549,9 +549,9 @@ const CURATED_SCHEMES = [
     "objective": "To generate long-term capital appreciation from a portfolio of equity and equity-related securities across market capitalization."
   },
   {
-    "schemeCode": "120503",
-    "name": "Axis Bluechip Fund - Direct Plan - Growth",
-    "shortName": "Axis Bluechip Fund",
+    "schemeCode": "120465",
+    "name": "Axis Large Cap Fund - Direct Plan - Growth Option",
+    "shortName": "Axis Bluechip / Large Cap Fund",
     "category": "Large Cap Fund",
     "fundHouse": "Axis Mutual Fund",
     "amcShort": "Axis",
@@ -573,8 +573,7 @@ const CURATED_SCHEMES = [
     "objective": "To achieve long-term capital appreciation by investing predominantly in equity and equity-related instruments of Mid Cap companies."
   },
   {
-    "schemeCode": "120716_UTI",
-    "amfiCodeOverride": "120716",
+    "schemeCode": "120716",
     "name": "UTI Nifty 50 Index Fund - Direct Plan - Growth",
     "shortName": "UTI Nifty 50 Index Fund",
     "category": "Index Fund",
@@ -718,9 +717,8 @@ const CURATED_SCHEMES = [
     "objective": "To deliver the benefit of investment in a portfolio of equity shares, while offering deduction on such investment made in the scheme under Section 80C of the Income-tax Act, 1961."
   },
   {
-    "schemeCode": "120503_ELSS",
-    "amfiCodeOverride": "120503",
-    "name": "HDFC ELSS Tax Saver - Direct Plan - Growth",
+    "schemeCode": "119060",
+    "name": "HDFC ELSS - Tax Saver Fund - Direct Plan - Growth Option",
     "shortName": "HDFC ELSS Tax Saver",
     "category": "ELSS (Tax Saver)",
     "fundHouse": "HDFC Mutual Fund",

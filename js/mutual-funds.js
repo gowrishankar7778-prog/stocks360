@@ -1453,50 +1453,96 @@
 
   let cachedAmcList = null;
 
-  function buildSuggestions(query) {
-    const q = String(query || "").trim().toLowerCase();
-    if (!q) return [];
+  function normalizeSearchText(str) {
+    return String(str || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
 
-    const results = [];
+  function tokensMatchInOrder(haystack, tokens) {
+    let pos = 0;
+    for (let i = 0; i < tokens.length; i++) {
+      const idx = haystack.indexOf(tokens[i], pos);
+      if (idx === -1) return false;
+      pos = idx + tokens[i].length;
+    }
+    return true;
+  }
+
+  function buildSuggestions(query) {
+    const qRaw = String(query || "").trim().toLowerCase();
+    const qNorm = normalizeSearchText(qRaw);
+    if (!qNorm) return [];
+    const tokens = qNorm.split(" ").filter(Boolean);
+    if (tokens.length === 0) return [];
+
+    const scored = [];
     if (!cachedAmcList) {
       cachedAmcList = getAmcList().map((a) => ({
         ...a,
-        _lcHouse: a.fundHouse.toLowerCase(),
-        _lcShort: a.amcShort.toLowerCase()
+        _lcHouse: normalizeSearchText(a.fundHouse),
+        _lcShort: normalizeSearchText(a.amcShort)
       }));
     }
 
     for (let i = 0; i < cachedAmcList.length; i++) {
       const a = cachedAmcList[i];
-      if (a._lcHouse.includes(q) || a._lcShort.includes(q)) {
-        results.push({
-          type: "amc",
-          title: `${a.fundHouse}`,
-          subtitle: `View all ${a.schemes.length} schemes maintained by ${a.amcShort}`,
-          amcName: a.fundHouse
+      const amcText = `${a._lcHouse} ${a._lcShort}`;
+      if (tokens.every((t) => amcText.includes(t))) {
+        let score = tokens.length === 1 ? 180 : 60;
+        if (a._lcShort === qNorm || a._lcHouse === qNorm) score += 160;
+        else if (a._lcShort.startsWith(qNorm) || a._lcHouse.startsWith(qNorm)) score += 90;
+        scored.push({
+          score,
+          item: {
+            type: "amc",
+            title: `${a.fundHouse}`,
+            subtitle: `View all ${a.schemes.length} schemes maintained by ${a.amcShort}`,
+            amcName: a.fundHouse
+          }
         });
-        if (results.length >= 12) return results;
       }
     }
 
     for (let i = 0; i < allFunds.length; i++) {
       const f = allFunds[i];
-      if (!f._lcBlob) {
+      if (!f._lcName) {
         const planCodes = Array.isArray(f.plans) ? f.plans.map((pl) => pl.code).join(" ") : "";
-        f._lcBlob = `${f.name || ""} ${f.shortName || ""} ${f.category || ""} ${f.fundHouse || ""} ${f.schemeCode || ""} ${planCodes}`.toLowerCase();
+        f._lcName = normalizeSearchText(`${f.name || ""} ${f.shortName || ""}`);
+        f._lcBlob = normalizeSearchText(`${f.name || ""} ${f.shortName || ""} ${f.category || ""} ${f.fundHouse || ""} ${f.schemeCode || ""} ${planCodes}`);
       }
-      if (f._lcBlob.includes(q)) {
-        results.push({
+      if (!tokens.every((t) => f._lcBlob.includes(t))) continue;
+
+      let score = 50;
+      const allInName = tokens.every((t) => f._lcName.includes(t));
+      if (f._lcName.includes(qNorm)) score += 200;
+      else if (allInName) score += 120;
+      if (f._lcName.startsWith(tokens[0])) score += 50;
+      if (allInName && tokensMatchInOrder(f._lcName, tokens)) score += 40;
+      if (/direct/i.test(f.name || "") && /growth/i.test(f.name || "")) score += 15;
+      if (f.isTopQuickPill) score += 10;
+      // Slight preference for concise canonical index/flagship names over long thematic variants
+      score -= Math.min(25, Math.floor((f.name || "").length / 6));
+
+      scored.push({
+        score,
+        item: {
           type: "scheme",
           title: f.name,
           subtitle: `${f.fundHouse} • ${f.category} • NAV: ₹${Number(f.nav).toFixed(2)}`,
           schemeCode: f.schemeCode
-        });
-        if (results.length >= 12) break;
-      }
+        }
+      });
     }
 
-    return results;
+    scored.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return String(a.item.title).localeCompare(String(b.item.title));
+    });
+
+    return scored.slice(0, 15).map((entry) => entry.item);
   }
 
   function renderSuggestionsDropdown() {
@@ -1505,11 +1551,20 @@
     const srEl = document.getElementById("mf-sr-status");
     if (!listEl || !inputEl) return;
 
+    const hasQuery = Boolean(inputEl.value && inputEl.value.trim().length > 0);
     if (currentSuggestions.length === 0) {
-      listEl.hidden = true;
-      inputEl.setAttribute("aria-expanded", "false");
-      inputEl.setAttribute("aria-activedescendant", "");
-      if (srEl) srEl.textContent = "";
+      if (hasQuery) {
+        listEl.hidden = false;
+        inputEl.setAttribute("aria-expanded", "true");
+        inputEl.setAttribute("aria-activedescendant", "");
+        listEl.innerHTML = `<li role="status" style="padding:12px 14px; color:#64748b; font-size:0.88rem;">No matching AMC or mutual fund found for "${escapeHtml(inputEl.value.trim())}". Try fewer keywords (e.g. UTI Nifty 50).</li>`;
+        if (srEl) srEl.textContent = "No matching AMC or mutual fund found.";
+      } else {
+        listEl.hidden = true;
+        inputEl.setAttribute("aria-expanded", "false");
+        inputEl.setAttribute("aria-activedescendant", "");
+        if (srEl) srEl.textContent = "";
+      }
       return;
     }
 
@@ -1639,16 +1694,6 @@
 
     if (input) {
       input.addEventListener("input", function () {
-        if (this.value && this.value.trim().length > 0) {
-          const overviewSec = document.getElementById("mf-scheme-overview-section");
-          const amcSec = document.getElementById("mf-amc-results-section");
-          if (overviewSec && !overviewSec.hidden) {
-            overviewSec.hidden = true;
-          }
-          if (amcSec && !amcSec.hidden) {
-            amcSec.hidden = true;
-          }
-        }
         currentSuggestions = buildSuggestions(this.value);
         activeSuggestionIndex = currentSuggestions.length > 0 ? 0 : -1;
         renderSuggestionsDropdown();

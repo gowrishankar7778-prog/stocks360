@@ -43,6 +43,7 @@ jobs:
         if: steps.market_check.outputs.is_open == 'true'
         run: |
           node scripts/update-mutual-funds.js
+          node scripts/stamp-html-versions.js
 
       - name: Commit & Push Updated Mutual Funds NAV Dataset
         if: steps.market_check.outputs.is_open == 'true'
@@ -50,7 +51,7 @@ jobs:
         run: |
           git config user.name "Stocks 360 AMFI NAV Bot"
           git config user.email "bot@stocks360.local"
-          git add data/mutual-funds/ data/market/nse-holidays.json
+          git add mutual-funds.html sw.js data/sync-manifest.json data/mutual-funds/ data/market/nse-holidays.json
           if git diff --staged --quiet; then
             echo "pushed=false" >> "$GITHUB_OUTPUT"
             echo "No AMFI NAV changes detected today."

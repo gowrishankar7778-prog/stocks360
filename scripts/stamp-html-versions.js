@@ -30,7 +30,7 @@ for (const rel of htmlFiles) {
   const full = path.join(ROOT, rel);
   const orig = fs.readFileSync(full, 'utf8');
   const next = orig.replace(
-    /(src="js\/(?:screener-index|ipo-data|market-pulse-data|stock-search|data-manifest)\.js)(?:\?v=[^"]*)?(")/g,
+    /(src="js\/(?:screener-index|ipo-data|market-pulse-data|stock-search|data-manifest|mutual-funds)\.js)(?:\?v=[^"]*)?(")/g,
     `$1?v=${stamp}$2`
   );
   if (next !== orig) {
