@@ -896,24 +896,43 @@ document.addEventListener("DOMContentLoaded", function () {
       return !isNaN(n) ? n : null;
     }
 
-    // 2. Align Annual P&L, Balance Sheet & Cash Flow for Latest & Previous Annual/BS periods
-    const byYear = new Map();
-    const ensure = (yearStr) => {
+    // 2. Align Annual P&L, Balance Sheet & Cash Flow cleanly by exact period (preferring Mar annual periods; pairing Sep half-year with TTM if no Mar BS exists)
+    const normPeriodKey = (str) => String(str || "").trim().toUpperCase();
+    const ttmPnl = pnlList.find((r) => r && /^ttm$/i.test(String(r.year || "").trim())) || null;
+    const byPeriod = new Map();
+    const ensurePeriod = (yearStr) => {
       const parsed = extractFiscalPeriodKey(yearStr);
       if (!parsed) return null;
-      const key = `FY${parsed.sortKey || parsed.label}`;
-      if (!byYear.has(key)) {
-        byYear.set(key, { label: parsed.label, sortKey: parsed.sortKey, pnl: null, bs: null, cf: null });
+      const key = normPeriodKey(parsed.label);
+      const isMar = /^MAR\b/i.test(key);
+      const monthOrd = isMar ? 3 : /^SEP\b/i.test(key) ? 9 : 1;
+      if (!byPeriod.has(key)) {
+        byPeriod.set(key, {
+          label: parsed.label,
+          sortKey: parsed.sortKey * 100 + monthOrd,
+          isMar,
+          pnl: null,
+          bs: null,
+          cf: null
+        });
       }
-      return byYear.get(key);
+      return byPeriod.get(key);
     };
-    pnlList.forEach((r) => { const e = ensure(r && r.year); if (e) e.pnl = r; });
-    bsList.forEach((r) => { const e = ensure(r && r.year); if (e) { e.bs = r; e.label = r.year || e.label; } });
-    cfList.forEach((r) => { const e = ensure(r && r.year); if (e) e.cf = r; });
+    pnlList.forEach((r) => { const e = ensurePeriod(r && r.year); if (e) e.pnl = r; });
+    bsList.forEach((r) => { const e = ensurePeriod(r && r.year); if (e) e.bs = r; });
+    cfList.forEach((r) => { const e = ensurePeriod(r && r.year); if (e) e.cf = r; });
 
-    const annualCols = Array.from(byYear.values())
-      .filter((c) => c.pnl || c.bs)
+    const marAlignedCols = Array.from(byPeriod.values())
+      .filter((c) => c.isMar && c.pnl && c.bs)
       .sort((a, b) => a.sortKey - b.sortKey);
+
+    let annualCols = marAlignedCols;
+    if (annualCols.length === 0) {
+      annualCols = Array.from(byPeriod.values())
+        .filter((c) => c.bs || c.pnl)
+        .sort((a, b) => a.sortKey - b.sortKey)
+        .map((c) => (c.bs && !c.pnl && ttmPnl ? { ...c, pnl: ttmPnl } : c));
+    }
     const latestAnnual = annualCols.length >= 1 ? annualCols[annualCols.length - 1] : null;
     const prevAnnual = annualCols.length >= 2 ? annualCols[annualCols.length - 2] : null;
 
