@@ -2072,6 +2072,44 @@ body.high-contrast .stat-negative {
     width: 22px;
     height: 22px;
   }
+
+  /* TWA & Mobile Touch Targets (44px+ WCAG / Android 48dp friendly) */
+  .quick-ticker-pill,
+  .company-tab-btn,
+  .nav-back-btn,
+  .concall-summary-toggle,
+  .concall-listen-btn,
+  .ratio-info-toggle-btn,
+  .mf-scheme-open-btn,
+  .screener-nav-tab {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Sticky first column on wide financial tables so metric names stay visible on phones/TWA */
+  .stocks360-data-table th:first-child:not([colspan]),
+  .stocks360-data-table td:first-child:not([colspan]) {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background-color: #ffffff;
+    box-shadow: 2px 0 6px rgba(15, 23, 42, 0.06);
+  }
+
+  .stocks360-data-table thead th:first-child:not([colspan]) {
+    background-color: #f8fafc;
+    z-index: 3;
+  }
+
+  body.high-contrast .stocks360-data-table th:first-child:not([colspan]),
+  body.high-contrast .stocks360-data-table td:first-child:not([colspan]) {
+    background-color: #000000;
+    box-shadow: 2px 0 0 #ffffff;
+  }
 }
 
 /* ==========================================================================
