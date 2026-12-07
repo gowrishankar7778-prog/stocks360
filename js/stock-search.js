@@ -1185,10 +1185,10 @@ document.addEventListener("DOMContentLoaded", function () {
             <table class="stocks360-data-table" id="${tableId}" aria-label="${ariaLabel}" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:620px;">
               <thead>
                 <tr style="background:#f8fafc;">
-                  <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:200px;">Annual Ratio</th>
+                  <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:200px;">Ratio</th>
                   <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${prevAnnHeader}</th>
                   <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${latestAnnHeader}</th>
-                  <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">YoY Change</th>
+                  <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">YoY Variance</th>
                 </tr>
               </thead>
               <tbody>
@@ -1203,12 +1203,12 @@ document.addEventListener("DOMContentLoaded", function () {
     return `
       ${qrList.length > 0 ? `
         <div style="margin-bottom:18px;">
-          <h5 style="font-size:0.95rem; font-weight:700; color:#1e293b; margin:0 0 8px 0;">Quarterly Operating &amp; Margin Ratios (QoQ &amp; YoY)</h5>
+          <h5 style="font-size:0.95rem; font-weight:700; color:#1e293b; margin:0 0 8px 0;">Quarterly Profitability &amp; Margin Performance</h5>
           <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
-            <table class="stocks360-data-table" id="company-q-ratios-table" aria-label="Quarterly Operating and Margin Ratios" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:620px;">
+            <table class="stocks360-data-table" id="company-q-ratios-table" aria-label="Quarterly Profitability and Margin Performance" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:620px;">
               <thead>
                 <tr style="background:#f8fafc;">
-                  <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:200px;">Quarterly Metric</th>
+                  <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:200px;">Metric</th>
                   <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${prevQHeader}</th>
                   <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${latestQHeader}</th>
                   <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${sameYrHeader}</th>
@@ -1222,8 +1222,8 @@ document.addEventListener("DOMContentLoaded", function () {
         </div>
       ` : ""}
       ${annualCols.length > 0 ? `
-        ${renderAnnualTable(comparableAnnualRows, "company-ratios-table", "Capital Efficiency &amp; Working Capital Ratios (Annual / Half-Year YoY)", "Capital Efficiency and Working Capital Ratios")}
-        ${renderAnnualTable(nonComparableAnnualRows, "company-ratios-pending-table", "Additional Annual Ratios (Prior / Latest Comparison Unavailable)", "Additional Annual Ratios")}
+        ${renderAnnualTable(comparableAnnualRows, "company-ratios-table", "Capital Efficiency &amp; Return Ratios", "Capital Efficiency and Return Ratios")}
+        ${renderAnnualTable(nonComparableAnnualRows, "company-ratios-pending-table", "Supplementary Financial Ratios (Single-Period / Pending)", "Supplementary Financial Ratios")}
       ` : ""}
     `;
   }
