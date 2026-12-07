@@ -30,7 +30,7 @@ const SINGLE_FILES = [
   'data/market/insider-trading.json'
 ];
 
-const SYNC_DIRS = ['data/profiles', 'data/bse', 'data/news'];
+const SYNC_DIRS = ['data/profiles', 'data/bse', 'data/news', 'data/concalls'];
 
 function hmac(key, data) {
   return crypto.createHmac('sha256', key).update(data, 'utf8').digest();

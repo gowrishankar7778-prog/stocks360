@@ -58,6 +58,7 @@ jobs:
         if: steps.market_check.outputs.is_open == 'true' && steps.market_check.outputs.only_delivery != 'true'
         run: |
           node scripts/update-nse-news.js
+          node scripts/update-concalls.js
 
       - name: Synchronize Official Real Company Fundamentals & Annual Statements
         if: steps.market_check.outputs.is_open == 'true' && steps.market_check.outputs.only_delivery != 'true'
@@ -90,7 +91,7 @@ jobs:
         run: |
           git config user.name "Stocks 360 Market Bot"
           git config user.email "bot@stocks360.local"
-          git add index.html screener.html market-snapshot.html ipo.html ask.html newsletter.html sw.js js/screener-index.js js/market-pulse-data.js js/ipo-data.js data/sync-manifest.json data/market-pulse.json data/market/ipo-tracker.json data/market/nse-holidays.json data/market/nse-ohlcv-history.json.gz data/market/nse-delivery-history.json.gz data/bse/ data/news/ data/profiles/ data/mutual-funds/ data/superstar-portfolios.json data/daily-radar.json
+          git add index.html screener.html market-snapshot.html ipo.html ask.html newsletter.html sw.js js/screener-index.js js/market-pulse-data.js js/ipo-data.js data/sync-manifest.json data/market-pulse.json data/market/ipo-tracker.json data/market/nse-holidays.json data/market/nse-ohlcv-history.json.gz data/market/nse-delivery-history.json.gz data/bse/ data/news/ data/concalls/ data/profiles/ data/mutual-funds/ data/superstar-portfolios.json data/daily-radar.json
           if git diff --staged --quiet; then
             echo "pushed=false" >> "$GITHUB_OUTPUT"
             echo "No price, indicator, or corporate filing changes detected today."
