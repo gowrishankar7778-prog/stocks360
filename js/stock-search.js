@@ -897,15 +897,7 @@ document.addEventListener("DOMContentLoaded", function () {
       return `<span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:700; ${style}">${txt} YoY</span>`;
     }
 
-    const statusPillHtml = hasWorkingCap
-      ? `<span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:0.76rem; font-weight:700; background:#dcfce7; color:#166534; border:1px solid #86efac;">All 12 Ratios Live</span>`
-      : `<span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:0.76rem; font-weight:700; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;">Core Ratios Live (Working Capital Pending XBRL Refresh)</span>`;
-
     return `
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-        <span style="font-size:0.82rem; color:#64748b;">Auto-computed from official NSE P&amp;L, Balance Sheet &amp; Cash Flow filings</span>
-        ${statusPillHtml}
-      </div>
       <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
         <table class="stocks360-data-table" id="company-ratios-table" aria-label="Financial and Efficiency Ratios" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:660px;">
           <thead>
