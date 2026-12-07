@@ -2767,6 +2767,9 @@ document.addEventListener("DOMContentLoaded", function () {
                 </button>
                 <a id="company-official-website-link" href="${stock.website ? escapeHtml(stock.website) : '#'}" target="_blank" rel="noopener noreferrer" style="display:${stock.website ? 'inline-flex' : 'none'}; font-size:0.86rem; color:#2563eb; font-weight:700; text-decoration:none; padding:9px 14px; border-radius:8px; background:#eff6ff; border:1px solid #bfdbfe;">Company Website</a>
               </div>
+              <button type="button" class="btn-secondary" id="btn-listen-latest-concall" aria-pressed="false" hidden style="font-weight:700; padding:8px 14px; font-size:0.86rem; border-radius:8px; cursor:pointer; background:#f0f9ff; color:#0369a1; border:1px solid #bae6fd;">
+                Listen to Latest Concall Summary
+              </button>
             </div>
           </div>
           <p id="company-data-freshness-note" role="note" style="margin:12px 0 0 0; font-size:0.8rem; color:${isDelayedSession ? '#92400e' : '#475569'}; background:${isDelayedSession ? '#fffbeb' : '#f8fafc'}; border:1px solid ${isDelayedSession ? '#fde68a' : '#e2e8f0'}; border-radius:6px; padding:7px 11px;">
@@ -3623,6 +3626,23 @@ document.addEventListener("DOMContentLoaded", function () {
           }
         });
       });
+      concallsEl.querySelectorAll(".concall-listen-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.getAttribute("data-idx"));
+          const item = concalls[idx];
+          if (item) playConcallSummaryVoice(stock, item, btn);
+        });
+      });
+
+      const heroConcallBtn = document.getElementById("btn-listen-latest-concall");
+      if (heroConcallBtn && Array.isArray(concalls) && concalls.length > 0) {
+        const latestItem = concalls[0];
+        const latestLabel = `Listen to Latest Concall Summary (${latestItem.quarter || "Latest"})`;
+        heroConcallBtn.dataset.restLabel = latestLabel;
+        heroConcallBtn.textContent = latestLabel;
+        heroConcallBtn.hidden = false;
+        heroConcallBtn.onclick = () => playConcallSummaryVoice(stock, latestItem, heroConcallBtn);
+      }
     });
 
     // Load real NSE announcements for this company (free, refreshed daily by the sync script)
@@ -4034,6 +4054,84 @@ document.addEventListener("DOMContentLoaded", function () {
     window._stocks360SpeechSessionId = (window._stocks360SpeechSessionId || 0) + 1;
   }
 
+  function resetConcallListenButtonsUI() {
+    const heroBtn = document.getElementById("btn-listen-latest-concall");
+    if (heroBtn) {
+      heroBtn.textContent = heroBtn.dataset.restLabel || "Listen to Latest Concall Summary";
+      heroBtn.setAttribute("aria-pressed", "false");
+      heroBtn.setAttribute("aria-busy", "false");
+      heroBtn.style.background = "#f0f9ff";
+      heroBtn.style.color = "#0369a1";
+      heroBtn.style.borderColor = "#bae6fd";
+    }
+    document.querySelectorAll(".concall-listen-btn").forEach((b) => {
+      b.textContent = "Listen";
+      b.setAttribute("aria-pressed", "false");
+      b.setAttribute("aria-busy", "false");
+      b.style.background = "#f0f9ff";
+      b.style.color = "#0369a1";
+      b.style.borderColor = "#bae6fd";
+    });
+    window._stocks360ActiveConcallBtn = null;
+  }
+
+  function playConcallSummaryVoice(stock, item, triggerBtn) {
+    const wasActive = triggerBtn && window._stocks360ActiveConcallBtn === triggerBtn && triggerBtn.getAttribute("aria-pressed") === "true";
+    stopCompanyVoiceOverview();
+    if (wasActive) return;
+
+    window._stocks360SpeechSessionId = (window._stocks360SpeechSessionId || 0) + 1;
+    const sessionId = window._stocks360SpeechSessionId;
+    window._stocks360ActiveConcallBtn = triggerBtn;
+
+    if (triggerBtn) {
+      if (!triggerBtn.dataset.restLabel) triggerBtn.dataset.restLabel = triggerBtn.textContent;
+      triggerBtn.textContent = "Summarizing...";
+      triggerBtn.setAttribute("aria-busy", "true");
+    }
+
+    fetchConcallSummary(stock, item)
+      .then((summary) => {
+        if (window._stocks360SpeechSessionId !== sessionId) return;
+        const spoken = String((summary && summary.spokenScript) || "").trim().slice(0, 4500);
+        if (!spoken) throw new Error("Empty concall audio script");
+
+        if (triggerBtn) triggerBtn.textContent = "Loading voice...";
+        return getTtsBlobEntry(spoken).promise.then((blobUrl) => {
+          if (window._stocks360SpeechSessionId !== sessionId) return;
+          const audioEl = new Audio(blobUrl);
+          window._stocks360CompanyAudioEl = audioEl;
+          if (triggerBtn) {
+            triggerBtn.textContent = "Stop Concall Audio";
+            triggerBtn.setAttribute("aria-pressed", "true");
+            triggerBtn.setAttribute("aria-busy", "false");
+            triggerBtn.style.background = "#dc2626";
+            triggerBtn.style.color = "#ffffff";
+            triggerBtn.style.borderColor = "#dc2626";
+          }
+          audioEl.onended = () => {
+            if (window._stocks360SpeechSessionId === sessionId) stopCompanyVoiceOverview();
+          };
+          audioEl.onerror = () => {
+            if (window._stocks360SpeechSessionId === sessionId) stopCompanyVoiceOverview();
+          };
+          return audioEl.play();
+        });
+      })
+      .catch((err) => {
+        if (window._stocks360SpeechSessionId !== sessionId) return;
+        console.warn("Concall TTS error:", err);
+        resetConcallListenButtonsUI();
+        if (triggerBtn) {
+          const orig = triggerBtn.dataset.restLabel || "Listen";
+          triggerBtn.textContent = "Audio Unavailable";
+          setTimeout(() => {
+            if (triggerBtn.textContent === "Audio Unavailable") triggerBtn.textContent = orig;
+          }, 2500);
+        }
+      });
+  }
+
   function stopCompanyVoiceOverview() {
     if (window._stocks360CompanyAudioEl) {
       try {
@@ -4047,6 +4145,7 @@ document.addEventListener("DOMContentLoaded", function () {
       try { window.speechSynthesis.cancel(); } catch (_) {}
     }
     resetListenButtonUI();
+    resetConcallListenButtonsUI();
   }
 
   function setListenButtonPlayingUI() {
