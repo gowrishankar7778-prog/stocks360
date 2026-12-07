@@ -2422,22 +2422,132 @@ document.addEventListener("DOMContentLoaded", function () {
       .filter(Boolean);
     const cols = [stock, ...peerStocks];
 
-    const needsProfile = sectionKey === "tech-ma" || sectionKey === "tech-pivots";
+    const needsProfile = sectionKey === "tech-ma" || sectionKey === "tech-pivots" || sectionKey.startsWith("fin-");
     if (needsProfile) {
-      hostEl.innerHTML = `<div style="font-size:0.84rem; color:#475569;">Loading peer technicals...</div>`;
+      hostEl.innerHTML = `<div style="font-size:0.84rem; color:#475569;">Loading peer exchange filings...</div>`;
       await Promise.all(
         cols.map((c) => {
-          if (c.technicals) return Promise.resolve();
+          const alreadyHasFin = !sectionKey.startsWith("fin-") || (Array.isArray(c.quarterlyResults) && c.quarterlyResults.length > 0 && Array.isArray(c.balanceSheet));
+          const alreadyHasTech = (sectionKey !== "tech-ma" && sectionKey !== "tech-pivots") || Boolean(c.technicals);
+          if (alreadyHasFin && alreadyHasTech) return Promise.resolve();
           return loadVerifiedProfile(c.symbol).then((prof) => {
-            if (prof && prof.technicals) c.technicals = prof.technicals;
+            if (!prof) return;
+            if (prof.technicals) c.technicals = prof.technicals;
+            if (Array.isArray(prof.quarterlyResults)) c.quarterlyResults = prof.quarterlyResults;
+            if (Array.isArray(prof.annualPnl)) c.annualPnl = prof.annualPnl;
+            if (Array.isArray(prof.balanceSheet)) c.balanceSheet = prof.balanceSheet;
+            if (Array.isArray(prof.cashFlows)) c.cashFlows = prof.cashFlows;
           });
         })
       );
       if (!activeCompanyData || activeCompanyData.symbol !== stock.symbol) return;
     }
 
+    let colHeaders = cols.map((c, idx) => ({ label: c.symbol, isPrimary: idx === 0 }));
     let rows = [];
-    if (sectionKey === "tech-ma") {
+
+    if (sectionKey === "fin-quarterly" || sectionKey === "fin-annual-pnl" || sectionKey === "fin-balancesheet" || sectionKey === "fin-cashflow") {
+      const listProp =
+        sectionKey === "fin-quarterly" ? "quarterlyResults" :
+        sectionKey === "fin-annual-pnl" ? "annualPnl" :
+        sectionKey === "fin-balancesheet" ? "balanceSheet" : "cashFlows";
+      const periodKey = sectionKey === "fin-quarterly" ? "period" : "year";
+      const flatSlices = [];
+      cols.forEach((c, cIdx) => {
+        const arr = Array.isArray(c[listProp]) ? c[listProp].slice(-4) : [];
+        arr.forEach((item) => {
+          flatSlices.push({
+            stockIdx: cIdx,
+            header: `${c.symbol} ${(item && item[periodKey]) || "--"}`,
+            item: item || {}
+          });
+        });
+      });
+
+      if (flatSlices.length === 0) {
+        hostEl.innerHTML = `<div style="font-size:0.84rem; color:#64748b;">Official statements pending for selected peers.</div>`;
+        return;
+      }
+
+      colHeaders = flatSlices.map((s) => ({ label: s.header, isPrimary: s.stockIdx === 0 }));
+      const metricDefs =
+        sectionKey === "fin-quarterly" || sectionKey === "fin-annual-pnl"
+          ? [
+              ["Sales (₹ Cr)", "sales", "₹ "],
+              ["Expenses (₹ Cr)", "expenses", "₹ "],
+              ["Operating Profit (₹ Cr)", "operatingProfit", "₹ "],
+              ["OPM %", "opm", ""],
+              ["Net Profit (₹ Cr)", "netProfit", "₹ "],
+              ["EPS", "eps", ""]
+            ]
+          : sectionKey === "fin-balancesheet"
+          ? [
+              ["Equity Capital (₹ Cr)", "equityCapital", "₹ "],
+              ["Reserves (₹ Cr)", "reserves", "₹ "],
+              ["Borrowings (₹ Cr)", "borrowings", "₹ "],
+              ["Fixed Assets (₹ Cr)", "fixedAssets", "₹ "],
+              ["Total Assets (₹ Cr)", "totalAssets", "₹ "]
+            ]
+          : [
+              ["Operating Cash Flow (₹ Cr)", "cfo", "₹ "],
+              ["Investing Cash Flow (₹ Cr)", "cfi", "₹ "],
+              ["Financing Cash Flow (₹ Cr)", "cff", "₹ "],
+              ["Net Cash Flow (₹ Cr)", "netCash", "₹ "]
+            ];
+
+      rows = metricDefs.map(([label, field, prefix]) => ({
+        label,
+        vals: flatSlices.map((s) => {
+          const raw = field === "netCash" ? (s.item.netCash ?? s.item.netCashFlow) : s.item[field];
+          return raw !== undefined && raw !== null && raw !== "" ? `${prefix}${raw}` : "--";
+        })
+      }));
+    } else if (sectionKey === "fin-ratios") {
+      const latestRatiosFor = (c) => {
+        const qr = Array.isArray(c.quarterlyResults) ? c.quarterlyResults : [];
+        const lq = qr.length ? qr[qr.length - 1] : null;
+        const pnl = Array.isArray(c.annualPnl) ? c.annualPnl.filter((r) => r && r.year && !/^ttm$/i.test(String(r.year))) : [];
+        const bs = Array.isArray(c.balanceSheet) ? c.balanceSheet : [];
+        const cf = Array.isArray(c.cashFlows) ? c.cashFlows : [];
+        const lp = pnl.length ? pnl[pnl.length - 1] : {};
+        const lb = bs.length ? bs[bs.length - 1] : {};
+        const lc = cf.length ? cf[cf.length - 1] : {};
+        const aSales = parseClientFilingNum(lp.sales);
+        const aOp = parseClientFilingNum(lp.operatingProfit);
+        const aPat = parseClientFilingNum(lp.netProfit);
+        const eq = (parseClientFilingNum(lb.equityCapital) || 0) + (parseClientFilingNum(lb.reserves) || 0);
+        const bor = parseClientFilingNum(lb.borrowings) || 0;
+        const ta = parseClientFilingNum(lb.totalAssets);
+        const cfo = parseClientFilingNum(lc.cfo);
+        return {
+          period: (lq && lq.period) || lb.year || "Latest",
+          qSales: lq && lq.sales ? `₹ ${lq.sales}` : "--",
+          qOpm: lq && lq.opm ? String(lq.opm) : "--",
+          qPat: lq && lq.netProfit ? `₹ ${lq.netProfit}` : "--",
+          roe: !isNaN(aPat) && eq > 0 ? `${((aPat / eq) * 100).toFixed(1)}%` : (typeof c.roePct === "number" ? `${c.roePct.toFixed(1)}%` : "--"),
+          roce: !isNaN(aOp) && (eq + bor) > 0 ? `${((aOp / (eq + bor)) * 100).toFixed(1)}%` : (typeof c.rocePct === "number" ? `${c.rocePct.toFixed(1)}%` : "--"),
+          de: eq > 0 ? `${(bor / eq).toFixed(2)}x` : (typeof c.debtToEquity === "number" ? `${c.debtToEquity.toFixed(2)}x` : "--"),
+          assetTurn: aSales > 0 && ta > 0 ? `${(aSales / ta).toFixed(2)}x` : "--",
+          cfoPat: !isNaN(cfo) && aPat > 0 ? `${(cfo / aPat).toFixed(2)}x` : "--",
+          debtorDays: typeof c.debtorDays === "number" ? `${c.debtorDays}d` : "--",
+          ccc: typeof c.cashConversionCycle === "number" ? `${c.cashConversionCycle}d` : "--"
+        };
+      };
+      const mapped = cols.map((c) => latestRatiosFor(c));
+      colHeaders = cols.map((c, idx) => ({ label: `${c.symbol} (${mapped[idx].period})`, isPrimary: idx === 0 }));
+      rows = [
+        { label: "Latest Qtr Sales", vals: mapped.map((m) => m.qSales) },
+        { label: "Latest Qtr OPM %", vals: mapped.map((m) => m.qOpm) },
+        { label: "Latest Qtr Net Profit", vals: mapped.map((m) => m.qPat) },
+        { label: "ROE %", vals: mapped.map((m) => m.roe) },
+        { label: "ROCE %", vals: mapped.map((m) => m.roce) },
+        { label: "Debt / Equity (x)", vals: mapped.map((m) => m.de) },
+        { label: "Asset Turnover (x)", vals: mapped.map((m) => m.assetTurn) },
+        { label: "CFO / Net Profit (x)", vals: mapped.map((m) => m.cfoPat) },
+        { label: "Debtor Days", vals: mapped.map((m) => m.debtorDays) },
+        { label: "Cash Conversion Cycle", vals: mapped.map((m) => m.ccc) }
+      ];
+    } else if (sectionKey === "tech-ma") {
       const periods = [5, 10, 20, 50, 100, 200];
       rows = periods.flatMap((p) => [
         {
@@ -2501,7 +2611,7 @@ document.addEventListener("DOMContentLoaded", function () {
           <thead>
             <tr style="background:#f1f5f9;">
               <th scope="col" style="padding:8px 12px; text-align:left; border-bottom:1px solid #cbd5e1; font-weight:700;">Metric</th>
-              ${cols.map((c, idx) => `<th scope="col" style="padding:8px 12px; text-align:right; border-bottom:1px solid #cbd5e1; font-weight:700; ${idx === 0 ? "color:#1d4ed8;" : ""}">${escapeHtml(c.symbol)}</th>`).join("")}
+              ${colHeaders.map((h) => `<th scope="col" style="padding:8px 12px; text-align:right; border-bottom:1px solid #cbd5e1; font-weight:700; white-space:nowrap; ${h.isPrimary ? "color:#1d4ed8;" : ""}">${escapeHtml(h.label)}</th>`).join("")}
             </tr>
           </thead>
           <tbody>
@@ -3496,9 +3606,10 @@ document.addEventListener("DOMContentLoaded", function () {
             <!-- 4.1: QUARTERLY RESULTS -->
             <div id="sec-quarterly" class="company-section-card" style="margin-bottom:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
               <h4 style="font-size:1.15rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Quarterly Results (₹ Crores)</h4>
-              <div id="company-quarterly-container">
+              <div id="company-quarterly-container" style="margin-bottom:12px;">
                 ${buildQuarterlyTableHtml(quarterlyResults, isProfileLoading)}
               </div>
+              ${buildPeerCompareControlHtml("fin-quarterly", "Compare Quarterly Results with Peers", stock)}
             </div>
 
             <!-- 4.1B: CONCALL TRANSCRIPTS & PRESENTATIONS -->
@@ -3512,33 +3623,37 @@ document.addEventListener("DOMContentLoaded", function () {
             <!-- 4.2: ANNUAL PROFIT & LOSS -->
             <div id="sec-annual-pnl" class="company-section-card" style="margin-bottom:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
               <h4 style="font-size:1.15rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Annual Profit &amp; Loss (₹ Crores)</h4>
-              <div id="company-annual-pnl-container">
+              <div id="company-annual-pnl-container" style="margin-bottom:12px;">
                 ${buildAnnualPnlTableHtml((!isBseOnly && Array.isArray(stock.annualPnl)) ? stock.annualPnl : [], isProfileLoading)}
               </div>
+              ${buildPeerCompareControlHtml("fin-annual-pnl", "Compare Annual Profit & Loss with Peers", stock)}
             </div>
 
             <!-- 4.3: BALANCE SHEET -->
             <div id="sec-balancesheet" class="company-section-card" style="margin-bottom:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
               <h4 style="font-size:1.15rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Balance Sheet (₹ Crores)</h4>
-              <div id="company-balancesheet-container">
+              <div id="company-balancesheet-container" style="margin-bottom:12px;">
                 ${buildBalanceSheetTableHtml(balanceSheet, isProfileLoading)}
               </div>
+              ${buildPeerCompareControlHtml("fin-balancesheet", "Compare Balance Sheet with Peers", stock)}
             </div>
 
             <!-- 4.4: CASH FLOWS -->
             <div id="sec-cashflow" class="company-section-card" style="margin-bottom:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
               <h4 style="font-size:1.15rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Cash Flows (₹ Crores)</h4>
-              <div id="company-cashflow-container">
+              <div id="company-cashflow-container" style="margin-bottom:12px;">
                 ${buildCashFlowTableHtml(cashFlows, isProfileLoading)}
               </div>
+              ${buildPeerCompareControlHtml("fin-cashflow", "Compare Cash Flows with Peers", stock)}
             </div>
 
             <!-- 4.5: FINANCIAL & EFFICIENCY RATIOS -->
             <div id="sec-ratios" class="company-section-card" style="margin-bottom:8px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
               <h4 style="font-size:1.15rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Financial &amp; Efficiency Ratios</h4>
-              <div id="company-ratios-container">
+              <div id="company-ratios-container" style="margin-bottom:12px;">
                 ${buildFinancialRatiosTableHtml(stock, isProfileLoading)}
               </div>
+              ${buildPeerCompareControlHtml("fin-ratios", "Compare Financial & Efficiency Ratios with Peers", stock)}
             </div>
           </section>
         </div>
@@ -3850,6 +3965,9 @@ document.addEventListener("DOMContentLoaded", function () {
       if (cContainer) cContainer.innerHTML = buildCashFlowTableHtml(stock.cashFlows, false);
       const rContainer = document.getElementById("company-ratios-container");
       if (rContainer) rContainer.innerHTML = buildFinancialRatiosTableHtml(stock, false);
+
+      const finPanel = document.getElementById("panel-financials");
+      if (finPanel) wirePeerCompareHandlers(finPanel, stock);
 
       const shContainer = document.getElementById("company-shareholding-container");
       if (shContainer) shContainer.innerHTML = buildShareholdingHtml(stock.shareholding, false);
