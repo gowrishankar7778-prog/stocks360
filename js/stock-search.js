@@ -783,14 +783,45 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function buildFinancialRatiosTableHtml(stock, isLoading) {
+    const qrList = Array.isArray(stock && stock.quarterlyResults) ? stock.quarterlyResults : [];
     const pnlList = Array.isArray(stock && stock.annualPnl) ? stock.annualPnl : [];
     const bsList = Array.isArray(stock && stock.balanceSheet) ? stock.balanceSheet : [];
     const cfList = Array.isArray(stock && stock.cashFlows) ? stock.cashFlows : [];
 
-    if (pnlList.length === 0 && bsList.length === 0) {
+    if (qrList.length === 0 && pnlList.length === 0 && bsList.length === 0) {
       return `<div style="padding:16px; color:#64748b; background:#f8fafc; border-radius:8px;">${isLoading ? "Loading official NSE XBRL statements to compute ratios..." : "Financial &amp; efficiency ratios pending exchange filing."}</div>`;
     }
 
+    // 1. Identify Latest Quarter, Previous Quarter, and Same Quarter Last Year strictly by month + (year - 1)
+    const latestQ = qrList.length >= 1 ? qrList[qrList.length - 1] : null;
+    const prevQ = qrList.length >= 2 ? qrList[qrList.length - 2] : null;
+    let sameQLastYr = null;
+    if (latestQ && latestQ.period) {
+      const m = String(latestQ.period).trim().match(/^([A-Za-z]+)\s+(\d{2,4})$/);
+      if (m) {
+        const targetMon = m[1].toLowerCase().slice(0, 3);
+        const yrNum = Number(m[2]);
+        const prevYrStr = m[2].length === 4 ? String(yrNum - 1) : String(yrNum - 1).padStart(2, "0");
+        sameQLastYr = qrList.find((q) => {
+          const qm = String((q && q.period) || "").trim().match(/^([A-Za-z]+)\s+(\d{2,4})$/);
+          return qm && qm[1].toLowerCase().slice(0, 3) === targetMon && qm[2] === prevYrStr;
+        }) || null;
+      }
+    }
+
+    function extractQMetric(q, key) {
+      if (!q) return null;
+      if (key === "npm") {
+        const s = parseClientFilingNum(q.sales);
+        const p = parseClientFilingNum(q.netProfit);
+        return !isNaN(s) && s > 0 && !isNaN(p) ? (p / s) * 100 : null;
+      }
+      const raw = key === "opm" ? q.opm : key === "eps" ? q.eps : q[key];
+      const n = parseClientFilingNum(raw);
+      return !isNaN(n) ? n : null;
+    }
+
+    // 2. Align Annual P&L, Balance Sheet & Cash Flow for Latest & Previous Annual/BS periods
     const byYear = new Map();
     const ensure = (yearStr) => {
       const parsed = extractFiscalPeriodKey(yearStr);
@@ -801,25 +832,21 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       return byYear.get(key);
     };
-
     pnlList.forEach((r) => { const e = ensure(r && r.year); if (e) e.pnl = r; });
     bsList.forEach((r) => { const e = ensure(r && r.year); if (e) { e.bs = r; e.label = r.year || e.label; } });
     cfList.forEach((r) => { const e = ensure(r && r.year); if (e) e.cf = r; });
 
-    const cols = Array.from(byYear.values())
+    const annualCols = Array.from(byYear.values())
       .filter((c) => c.pnl || c.bs)
-      .sort((a, b) => a.sortKey - b.sortKey)
-      .slice(-6);
+      .sort((a, b) => a.sortKey - b.sortKey);
+    const latestAnnual = annualCols.length >= 1 ? annualCols[annualCols.length - 1] : null;
+    const prevAnnual = annualCols.length >= 2 ? annualCols[annualCols.length - 2] : null;
 
-    if (cols.length === 0) {
-      return `<div style="padding:16px; color:#64748b; background:#f8fafc; border-radius:8px;">Financial &amp; efficiency ratios pending annual exchange filing.</div>`;
-    }
-
-    let hasWorkingCap = false;
-    const computedCols = cols.map((c) => {
-      const p = c.pnl || {};
-      const b = c.bs || {};
-      const f = c.cf || {};
+    function computeAnnualMetrics(col) {
+      if (!col) return {};
+      const p = col.pnl || {};
+      const b = col.bs || {};
+      const f = col.cf || {};
       const sales = parseClientFilingNum(p.sales);
       const expenses = parseClientFilingNum(p.expenses);
       const opProfit = parseClientFilingNum(p.operatingProfit);
@@ -834,94 +861,170 @@ document.addEventListener("DOMContentLoaded", function () {
       const inventory = b.inventory !== undefined && b.inventory !== null ? parseClientFilingNum(b.inventory) : NaN;
       const payables = b.payables !== undefined && b.payables !== null ? parseClientFilingNum(b.payables) : NaN;
 
-      if (!isNaN(receivables) || !isNaN(payables)) hasWorkingCap = true;
-
       const equity = (!isNaN(eqCap) ? eqCap : 0) + (!isNaN(reserves) ? reserves : 0);
       const capEmployed = equity + (!isNaN(borrowings) ? borrowings : 0);
-
-      const roe = !isNaN(netProfit) && equity > 0 ? (netProfit / equity) * 100 : null;
-      const roce = !isNaN(opProfit) && capEmployed > 0 ? (opProfit / capEmployed) * 100 : null;
-      const de = !isNaN(borrowings) && equity > 0 ? borrowings / equity : null;
-      const opm = !isNaN(opProfit) && sales > 0 ? (opProfit / sales) * 100 : null;
-      const npm = !isNaN(netProfit) && sales > 0 ? (netProfit / sales) * 100 : null;
-      const assetTurn = sales > 0 && totalAssets > 0 ? sales / totalAssets : null;
-      const fixedTurn = sales > 0 && fixedAssets > 0 ? sales / fixedAssets : null;
-      const cfoToPat = !isNaN(cfo) && netProfit > 0 ? cfo / netProfit : null;
 
       const debtorDays = !isNaN(receivables) && sales > 0 ? (receivables / sales) * 365 : null;
       const invDays = !isNaN(inventory) && expenses > 0 ? (inventory / expenses) * 365 : null;
       const payDays = !isNaN(payables) && expenses > 0 ? (payables / expenses) * 365 : null;
-      const ccc =
-        debtorDays !== null && payDays !== null
-          ? debtorDays + (invDays !== null ? invDays : 0) - payDays
-          : null;
 
       return {
-        label: c.label,
-        roe, roce, de, opm, npm, assetTurn, fixedTurn, cfoToPat,
-        debtorDays, invDays, payDays, ccc
+        roe: !isNaN(netProfit) && equity > 0 ? (netProfit / equity) * 100 : null,
+        roce: !isNaN(opProfit) && capEmployed > 0 ? (opProfit / capEmployed) * 100 : null,
+        de: !isNaN(borrowings) && equity > 0 ? borrowings / equity : null,
+        assetTurn: sales > 0 && totalAssets > 0 ? sales / totalAssets : null,
+        fixedTurn: sales > 0 && fixedAssets > 0 ? sales / fixedAssets : null,
+        cfoToPat: !isNaN(cfo) && netProfit > 0 ? cfo / netProfit : null,
+        debtorDays,
+        invDays,
+        payDays,
+        ccc: debtorDays !== null && payDays !== null ? debtorDays + (invDays !== null ? invDays : 0) - payDays : null
       };
-    });
+    }
 
-    const ratioRows = [
-      { key: "roe", label: "ROE %", fmt: (v) => `${v.toFixed(1)}%`, higherIsBetter: true, unit: "pct" },
-      { key: "roce", label: "ROCE %", fmt: (v) => `${v.toFixed(1)}%`, higherIsBetter: true, unit: "pct" },
-      { key: "de", label: "Debt / Equity (x)", fmt: (v) => `${v.toFixed(2)}x`, higherIsBetter: false, unit: "x" },
-      { key: "opm", label: "Operating Margin (OPM %)", fmt: (v) => `${v.toFixed(1)}%`, higherIsBetter: true, unit: "pct" },
-      { key: "npm", label: "Net Profit Margin (NPM %)", fmt: (v) => `${v.toFixed(1)}%`, higherIsBetter: true, unit: "pct" },
-      { key: "assetTurn", label: "Asset Turnover (x)", fmt: (v) => `${v.toFixed(2)}x`, higherIsBetter: true, unit: "x" },
-      { key: "fixedTurn", label: "Fixed Asset Turnover (x)", fmt: (v) => `${v.toFixed(2)}x`, higherIsBetter: true, unit: "x" },
-      { key: "cfoToPat", label: "CFO / Net Profit (x)", fmt: (v) => `${v.toFixed(2)}x`, higherIsBetter: true, unit: "x" },
-      { key: "debtorDays", label: "Debtor Days", fmt: (v) => `${Math.round(v)}d`, higherIsBetter: false, unit: "days" },
-      { key: "invDays", label: "Inventory Days", fmt: (v) => `${Math.round(v)}d`, higherIsBetter: false, unit: "days" },
-      { key: "payDays", label: "Payable Days", fmt: (v) => `${Math.round(v)}d`, higherIsBetter: true, unit: "days" },
-      { key: "ccc", label: "Cash Conversion Cycle", fmt: (v) => `${Math.round(v)}d`, higherIsBetter: false, unit: "days" }
+    const latestAnnMetrics = computeAnnualMetrics(latestAnnual);
+    const prevAnnMetrics = computeAnnualMetrics(prevAnnual);
+
+    function formatCompareCell(baseVal, latestVal, fmtFn, mode, higherIsBetter, periodLabel) {
+      if (baseVal === null || baseVal === undefined) {
+        return `<span style="color:#94a3b8;">--</span>`;
+      }
+      const valHtml = `<span style="font-weight:700; color:#0f172a;">${escapeHtml(fmtFn(baseVal))}</span>`;
+      if (latestVal === null || latestVal === undefined) {
+        return periodLabel ? `${valHtml}<div style="font-size:0.74rem; color:#64748b;">${escapeHtml(periodLabel)}</div>` : valHtml;
+      }
+
+      let diffText = "";
+      let improved = null;
+      if (mode === "relPct") {
+        if (Math.abs(baseVal) > 0) {
+          const pct = ((latestVal - baseVal) / Math.abs(baseVal)) * 100;
+          if (Math.abs(pct) >= 0.2) {
+            const sign = pct > 0 ? "+" : "";
+            diffText = `${sign}${pct.toFixed(1)}%`;
+            improved = higherIsBetter ? pct > 0 : pct < 0;
+          } else {
+            diffText = "0.0%";
+          }
+        }
+      } else if (mode === "absPct") {
+        const diff = latestVal - baseVal;
+        if (Math.abs(diff) >= 0.1) {
+          const sign = diff > 0 ? "+" : "";
+          diffText = `${sign}${diff.toFixed(1)}%`;
+          improved = higherIsBetter ? diff > 0 : diff < 0;
+        } else {
+          diffText = "0.0%";
+        }
+      } else if (mode === "absX") {
+        const diff = latestVal - baseVal;
+        if (Math.abs(diff) >= 0.02) {
+          const sign = diff > 0 ? "+" : "";
+          diffText = `${sign}${diff.toFixed(2)}x`;
+          improved = higherIsBetter ? diff > 0 : diff < 0;
+        } else {
+          diffText = "0.00x";
+        }
+      } else if (mode === "absDays") {
+        const diff = Math.round(latestVal - baseVal);
+        if (Math.abs(diff) >= 1) {
+          const sign = diff > 0 ? "+" : "";
+          diffText = `${sign}${diff}d`;
+          improved = higherIsBetter ? diff > 0 : diff < 0;
+        } else {
+          diffText = "0d";
+        }
+      }
+
+      const pillStyle =
+        improved === true
+          ? "background:#dcfce7; color:#166534; border:1px solid #86efac;"
+          : improved === false
+          ? "background:#fef2f2; color:#991b1b; border:1px solid #fecaca;"
+          : "background:#f1f5f9; color:#475569; border:1px solid #cbd5e1;";
+      const subLine = periodLabel ? `<span style="color:#64748b; margin-right:6px;">${escapeHtml(periodLabel)}</span>` : "";
+      const pill = diffText ? `<span style="display:inline-block; padding:1px 7px; border-radius:999px; font-size:0.73rem; font-weight:700; ${pillStyle}">Latest ${escapeHtml(diffText)}</span>` : "";
+      return `${valHtml}<div style="margin-top:3px; font-size:0.74rem;">${subLine}${pill}</div>`;
+    }
+
+    const quarterlyRows = [
+      { label: "Sales (₹ Cr)", key: "sales", fmt: (v) => `₹ ${Math.round(v).toLocaleString("en-IN")}`, mode: "relPct", higherIsBetter: true },
+      { label: "Operating Profit (₹ Cr)", key: "operatingProfit", fmt: (v) => `₹ ${Math.round(v).toLocaleString("en-IN")}`, mode: "relPct", higherIsBetter: true },
+      { label: "Operating Margin (OPM %)", key: "opm", fmt: (v) => `${v.toFixed(1)}%`, mode: "absPct", higherIsBetter: true },
+      { label: "Net Profit (₹ Cr)", key: "netProfit", fmt: (v) => `₹ ${Math.round(v).toLocaleString("en-IN")}`, mode: "relPct", higherIsBetter: true },
+      { label: "Net Profit Margin (NPM %)", key: "npm", fmt: (v) => `${v.toFixed(1)}%`, mode: "absPct", higherIsBetter: true },
+      { label: "EPS (₹)", key: "eps", fmt: (v) => `₹ ${v.toFixed(2)}`, mode: "relPct", higherIsBetter: true }
     ];
 
-    function buildYoYPill(row) {
-      if (computedCols.length < 2) return `<span style="color:#94a3b8;">--</span>`;
-      const prev = computedCols[computedCols.length - 2][row.key];
-      const curr = computedCols[computedCols.length - 1][row.key];
-      if (prev === null || curr === null) return `<span style="color:#94a3b8;">--</span>`;
-      const diff = curr - prev;
-      const threshold = row.unit === "days" ? 2 : row.unit === "pct" ? 0.5 : 0.05;
-      if (Math.abs(diff) < threshold) {
-        return `<span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:700; background:#f1f5f9; color:#475569;">Stable</span>`;
-      }
-      const improved = row.higherIsBetter ? diff > 0 : diff < 0;
-      const sign = diff > 0 ? "+" : "";
-      const txt = row.unit === "days" ? `${sign}${Math.round(diff)}d` : row.unit === "pct" ? `${sign}${diff.toFixed(1)}%` : `${sign}${diff.toFixed(2)}x`;
-      const style = improved
-        ? "background:#dcfce7; color:#166534; border:1px solid #86efac;"
-        : "background:#fef2f2; color:#991b1b; border:1px solid #fecaca;";
-      return `<span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:700; ${style}">${txt} YoY</span>`;
-    }
+    const annualRatioRows = [
+      { label: "ROE %", key: "roe", fmt: (v) => `${v.toFixed(1)}%`, mode: "absPct", higherIsBetter: true },
+      { label: "ROCE %", key: "roce", fmt: (v) => `${v.toFixed(1)}%`, mode: "absPct", higherIsBetter: true },
+      { label: "Debt / Equity (x)", key: "de", fmt: (v) => `${v.toFixed(2)}x`, mode: "absX", higherIsBetter: false },
+      { label: "Asset Turnover (x)", key: "assetTurn", fmt: (v) => `${v.toFixed(2)}x`, mode: "absX", higherIsBetter: true },
+      { label: "Fixed Asset Turnover (x)", key: "fixedTurn", fmt: (v) => `${v.toFixed(2)}x`, mode: "absX", higherIsBetter: true },
+      { label: "CFO / Net Profit (x)", key: "cfoToPat", fmt: (v) => `${v.toFixed(2)}x`, mode: "absX", higherIsBetter: true },
+      { label: "Debtor Days", key: "debtorDays", fmt: (v) => `${Math.round(v)}d`, mode: "absDays", higherIsBetter: false },
+      { label: "Inventory Days", key: "invDays", fmt: (v) => `${Math.round(v)}d`, mode: "absDays", higherIsBetter: false },
+      { label: "Payable Days", key: "payDays", fmt: (v) => `${Math.round(v)}d`, mode: "absDays", higherIsBetter: true },
+      { label: "Cash Conversion Cycle", key: "ccc", fmt: (v) => `${Math.round(v)}d`, mode: "absDays", higherIsBetter: false }
+    ];
+
+    const prevQHeader = prevQ && prevQ.period ? `Previous Quarter (${escapeHtml(prevQ.period)})` : "Previous Quarter";
+    const latestQHeader = latestQ && latestQ.period ? `Latest Quarter (${escapeHtml(latestQ.period)})` : "Latest Quarter";
+    const sameYrHeader = sameQLastYr && sameQLastYr.period ? `Same Quarter Last Year (${escapeHtml(sameQLastYr.period)})` : "Same Quarter Last Year";
+
+    const qRowsHtml = quarterlyRows
+      .map((r, idx) => {
+        const vPrev = extractQMetric(prevQ, r.key);
+        const vLatest = extractQMetric(latestQ, r.key);
+        const vSameYr = extractQMetric(sameQLastYr, r.key);
+        return `
+          <tr style="background:${idx % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
+            <th scope="row" style="padding:10px 14px; text-align:left; font-weight:600; color:#0f172a; white-space:nowrap;">${r.label}</th>
+            <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${formatCompareCell(vPrev, vLatest, r.fmt, r.mode, r.higherIsBetter)}</td>
+            <td style="padding:10px 12px; text-align:right; font-weight:700; color:#0f172a; white-space:nowrap;">${vLatest !== null ? escapeHtml(r.fmt(vLatest)) : '<span style="color:#94a3b8;">--</span>'}</td>
+            <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${formatCompareCell(vSameYr, vLatest, r.fmt, r.mode, r.higherIsBetter)}</td>
+          </tr>`;
+      })
+      .join("");
+
+    const annHeaderRow = annualCols.length > 0
+      ? `<tr style="background:#f1f5f9; border-top:2px solid #cbd5e1; border-bottom:1px solid #e2e8f0;">
+          <th scope="colgroup" colspan="4" style="padding:8px 14px; text-align:left; font-size:0.8rem; color:#334155; font-weight:700; text-transform:uppercase;">
+            Balance Sheet &amp; Annual Capital Efficiency (${latestAnnual ? `Latest: ${escapeHtml(latestAnnual.label)}` : ""}${prevAnnual ? ` vs Previous: ${escapeHtml(prevAnnual.label)}` : ""})
+          </th>
+        </tr>`
+      : "";
+
+    const aRowsHtml = annualRatioRows
+      .map((r, idx) => {
+        const vPrev = prevAnnMetrics[r.key] !== undefined ? prevAnnMetrics[r.key] : null;
+        const vLatest = latestAnnMetrics[r.key] !== undefined ? latestAnnMetrics[r.key] : null;
+        return `
+          <tr style="background:${idx % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
+            <th scope="row" style="padding:10px 14px; text-align:left; font-weight:600; color:#0f172a; white-space:nowrap;">${r.label}</th>
+            <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${formatCompareCell(vPrev, vLatest, r.fmt, r.mode, r.higherIsBetter, prevAnnual ? prevAnnual.label : "")}</td>
+            <td style="padding:10px 12px; text-align:right; font-weight:700; color:#0f172a; white-space:nowrap;">${vLatest !== null ? `${escapeHtml(r.fmt(vLatest))}${latestAnnual ? `<div style="font-size:0.74rem; font-weight:500; color:#64748b;">${escapeHtml(latestAnnual.label)}</div>` : ""}` : '<span style="color:#94a3b8;">--</span>'}</td>
+            <td style="padding:10px 12px; text-align:right; color:#94a3b8; white-space:nowrap;">--</td>
+          </tr>`;
+      })
+      .join("");
 
     return `
       <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
-        <table class="stocks360-data-table" id="company-ratios-table" aria-label="Financial and Efficiency Ratios" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:660px;">
+        <table class="stocks360-data-table" id="company-ratios-table" aria-label="Financial and Efficiency Ratios Comparison" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:660px;">
           <thead>
             <tr style="background:#f8fafc;">
-              <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:210px;">Ratio</th>
-              ${computedCols.map((c) => `<th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${escapeHtml(String(c.label))}</th>`).join("")}
-              <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">Latest YoY</th>
+              <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:210px;">Ratio / Metric</th>
+              <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${prevQHeader}</th>
+              <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${latestQHeader}</th>
+              <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${sameYrHeader}</th>
             </tr>
           </thead>
           <tbody>
-            ${ratioRows
-              .map((row, rIdx) => `
-                <tr style="background:${rIdx % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
-                  <th scope="row" style="padding:10px 14px; text-align:left; font-weight:600; color:#0f172a; white-space:nowrap;">${row.label}</th>
-                  ${computedCols
-                    .map((c) => {
-                      const val = c[row.key];
-                      return `<td style="padding:10px 12px; text-align:right; font-weight:600; color:${val === null ? "#94a3b8" : "#0f172a"}; white-space:nowrap;">${val === null ? "--" : escapeHtml(row.fmt(val))}</td>`;
-                    })
-                    .join("")}
-                  <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${buildYoYPill(row)}</td>
-                </tr>
-              `)
-              .join("")}
+            ${qRowsHtml}
+            ${annHeaderRow}
+            ${aRowsHtml}
           </tbody>
         </table>
       </div>
