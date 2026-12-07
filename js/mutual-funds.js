@@ -940,26 +940,16 @@
             <h3 style="font-size:1.2rem; color:#0f172a; margin:0 0 14px 0; font-weight:700; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">
               Compare with Another Mutual Fund
             </h3>
-            <div style="margin-bottom:16px; max-width:520px;">
+            <div style="margin-bottom:16px; max-width:560px;">
+              <label for="mf-compare-filter" style="display:block; font-size:0.82rem; font-weight:600; color:#475569; margin-bottom:6px;">
+                Filter Schemes Across All ${allFunds.length.toLocaleString("en-IN")} Funds (Optional)
+              </label>
+              <input type="search" id="mf-compare-filter" placeholder="Type scheme, AMC, or category (e.g. UTI Nifty, HDFC Mid Cap)..." aria-label="Filter mutual funds to compare" style="padding:8px 12px; font-size:0.88rem; color:#0f172a; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; width:100%; margin-bottom:10px;">
               <label for="mf-compare-select" style="display:block; font-size:0.82rem; font-weight:600; color:#475569; margin-bottom:6px;">
-                Select Peer or Other Scheme to Compare
+                Select Peer or Other Scheme to Compare <span id="mf-compare-count" style="font-weight:500; color:#64748b;"></span>
               </label>
               <select id="mf-compare-select" style="padding:9px 14px; font-size:0.9rem; font-weight:600; color:#0f172a; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; width:100%;">
                 <option value="">Choose a scheme to compare...</option>
-                ${allFunds
-                  .filter((f) => String(f.schemeCode) !== String(scheme.schemeCode))
-                  .sort((a, b) => {
-                    const aSame = a.category === scheme.category ? 0 : 1;
-                    const bSame = b.category === scheme.category ? 0 : 1;
-                    if (aSame !== bSame) return aSame - bSame;
-                    return (a.shortName || a.name).localeCompare(b.shortName || b.name);
-                  })
-                  .slice(0, 120)
-                  .map(
-                    (f) =>
-                      `<option value="${escapeHtml(f.schemeCode)}">${escapeHtml(f.shortName || f.name)}</option>`
-                  )
-                  .join("")}
               </select>
             </div>
             <div id="mf-compare-output" style="font-size:0.88rem; color:#475569;">
@@ -1169,8 +1159,53 @@
     if (sipAmountInput) sipAmountInput.addEventListener("input", updateSipOutput);
     if (sipYearsSelect) sipYearsSelect.addEventListener("change", updateSipOutput);
 
+    const compareFilter = document.getElementById("mf-compare-filter");
+    const compareCount = document.getElementById("mf-compare-count");
     const compareSelect = document.getElementById("mf-compare-select");
     const compareOutput = document.getElementById("mf-compare-output");
+
+    function populateCompareOptions(filterText) {
+      if (!compareSelect) return;
+      const prevVal = compareSelect.value;
+      const tokens = normalizeSearchText(filterText).split(" ").filter(Boolean);
+      const candidates = allFunds
+        .filter((f) => {
+          if (String(f.schemeCode) === String(scheme.schemeCode)) return false;
+          if (tokens.length === 0) return true;
+          const blob = f._lcBlob || normalizeSearchText(`${f.name || ""} ${f.shortName || ""} ${f.category || ""} ${f.fundHouse || ""} ${f.schemeCode || ""}`);
+          return tokens.every((t) => blob.includes(t));
+        })
+        .sort((a, b) => {
+          const aSame = a.category === scheme.category ? 0 : 1;
+          const bSame = b.category === scheme.category ? 0 : 1;
+          if (aSame !== bSame) return aSame - bSame;
+          return (a.shortName || a.name).localeCompare(b.shortName || b.name);
+        });
+
+      const limit = tokens.length > 0 ? 250 : 200;
+      const shown = candidates.slice(0, limit);
+      compareSelect.innerHTML =
+        `<option value="">Choose a scheme to compare (${shown.length}${candidates.length > limit ? ` of ${candidates.length}` : ""} shown)...</option>` +
+        shown
+          .map((f) => `<option value="${escapeHtml(f.schemeCode)}">${escapeHtml(f.name || f.shortName)} (${escapeHtml(f.category || "")})</option>`)
+          .join("");
+      if (prevVal && shown.some((f) => String(f.schemeCode) === String(prevVal))) {
+        compareSelect.value = prevVal;
+      }
+      if (compareCount) {
+        compareCount.textContent = tokens.length > 0
+          ? `(${candidates.length} matching)`
+          : `(Same-category peers first; type above to search all ${(allFunds.length - 1).toLocaleString("en-IN")})`;
+      }
+    }
+
+    populateCompareOptions("");
+    if (compareFilter) {
+      compareFilter.addEventListener("input", function () {
+        populateCompareOptions(this.value);
+      });
+    }
+
     if (compareSelect && compareOutput) {
       compareSelect.addEventListener("change", async function () {
         const peerCode = this.value;

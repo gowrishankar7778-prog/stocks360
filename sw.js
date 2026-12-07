@@ -1,4 +1,4 @@
-const CACHE_NAME = "stocks360-pwa-202612071206";
+const CACHE_NAME = "stocks360-pwa-202612071209";
 const SHELL_ASSETS = [
   "/index.html",
   "/css/styles.css",
