@@ -2577,12 +2577,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function buildPeerCompareControlHtml(sectionKey, btnLabel, stock, selectedPeers) {
     if (!stock || stock.exchanges === "BSE") return "";
-    const candidates = getIndustryPeerCandidates(stock, 5);
+    const candidates = getIndustryPeerCandidates(stock, 30);
     if (candidates.length === 0) return "";
     const selected = Array.isArray(selectedPeers) ? selectedPeers : [];
     const btnId = `peer-combo-btn-${sectionKey}`;
     const listId = `peer-combo-list-${sectionKey}`;
     const activeText = selected.length > 0 ? `Compare: ${selected.join(", ")}` : (btnLabel || "Compare with Peers");
+    const maxReached = selected.length >= 2;
 
     return `
       <div class="deals-combo-wrapper peer-compare-block" data-peer-section="${escapeHtml(sectionKey)}" style="position:relative; display:inline-block;">
@@ -2606,15 +2607,16 @@ document.addEventListener("DOMContentLoaded", function () {
           aria-multiselectable="true"
           aria-label="Compare ${escapeHtml(sectionKey)} peers"
           hidden
-          style="position:absolute; top:calc(100% + 4px); right:0; min-width:240px; max-width:300px; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 10px 24px rgba(15,23,42,0.14); z-index:200; padding:6px;"
+          style="position:absolute; top:calc(100% + 4px); right:0; min-width:260px; max-width:320px; max-height:280px; overflow-y:auto; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 10px 24px rgba(15,23,42,0.14); z-index:200; padding:6px;"
         >
           ${candidates
             .map((p) => {
               const isSel = selected.includes(p.symbol);
+              const isDisabled = !isSel && maxReached;
               return `
-                <label role="option" aria-selected="${isSel ? "true" : "false"}" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; cursor:pointer; font-size:0.84rem; font-weight:600; color:#0f172a; background:${isSel ? "#eff6ff" : "transparent"};">
-                  <input type="checkbox" class="peer-cmp-checkbox" data-section="${escapeHtml(sectionKey)}" value="${escapeHtml(p.symbol)}" ${isSel ? "checked" : ""}>
-                  <span>${escapeHtml(p.symbol)}${p.name ? ` — ${escapeHtml(String(p.name).slice(0, 22))}` : ""}</span>
+                <label role="option" aria-selected="${isSel ? "true" : "false"}" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; cursor:${isDisabled ? "not-allowed" : "pointer"}; font-size:0.84rem; font-weight:600; color:#0f172a; opacity:${isDisabled ? "0.5" : "1"}; background:${isSel ? "#eff6ff" : "transparent"};">
+                  <input type="checkbox" class="peer-cmp-checkbox" data-section="${escapeHtml(sectionKey)}" value="${escapeHtml(p.symbol)}" ${isSel ? "checked" : ""} ${isDisabled ? "disabled" : ""}>
+                  <span>${escapeHtml(p.symbol)}${p.name ? ` — ${escapeHtml(String(p.name).slice(0, 24))}` : ""}</span>
                 </label>
               `;
             })
@@ -2717,11 +2719,16 @@ document.addEventListener("DOMContentLoaded", function () {
           cb.checked = false;
           return;
         }
+        const maxReached = checkedBoxes.length >= 2;
         listEl.querySelectorAll("label[role='option']").forEach((lbl) => {
           const box = lbl.querySelector(".peer-cmp-checkbox");
           const sel = Boolean(box && box.checked);
+          const dis = !sel && maxReached;
+          if (box) box.disabled = dis;
           lbl.setAttribute("aria-selected", String(sel));
           lbl.style.background = sel ? "#eff6ff" : "transparent";
+          lbl.style.opacity = dis ? "0.5" : "1";
+          lbl.style.cursor = dis ? "not-allowed" : "pointer";
         });
         const selectedSyms = checkedBoxes.map((x) => x.value);
         if (btn) {
@@ -5696,6 +5703,17 @@ document.addEventListener("DOMContentLoaded", function () {
   // Keyboard shortcut: Escape key closes stock analysis view and restores focus to search
   document.addEventListener("keydown", function (e) {
     if ((e.key === "Escape" || e.key === "Esc") && stockResult && !stockResult.hidden && stockResult.style.display !== "none") {
+      const openPeerList = stockResult.querySelector(".peer-compare-listbox:not([hidden])");
+      if (openPeerList) {
+        openPeerList.hidden = true;
+        const sec = openPeerList.id.replace("peer-combo-list-", "");
+        const comboBtn = stockResult.querySelector(`#peer-combo-btn-${sec}`);
+        if (comboBtn) {
+          comboBtn.setAttribute("aria-expanded", "false");
+          comboBtn.focus();
+        }
+        return;
+      }
       const openBox = stockResult.querySelector(".ratio-info-box:not([hidden])");
       if (openBox) {
         openBox.setAttribute("hidden", "");
