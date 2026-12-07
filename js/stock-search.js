@@ -885,23 +885,17 @@ document.addEventListener("DOMContentLoaded", function () {
     const latestAnnMetrics = computeAnnualMetrics(latestAnnual);
     const prevAnnMetrics = computeAnnualMetrics(prevAnnual);
 
-    function formatCompareCell(baseVal, latestVal, fmtFn, mode, higherIsBetter, periodLabel) {
-      if (baseVal === null || baseVal === undefined) {
-        return `<span style="color:#94a3b8;">--</span>`;
+    function buildDeltaBadge(baseVal, latestVal, mode, higherIsBetter) {
+      if (baseVal === null || baseVal === undefined || latestVal === null || latestVal === undefined) {
+        return "";
       }
-      const valHtml = `<span style="font-weight:700; color:#0f172a;">${escapeHtml(fmtFn(baseVal))}</span>`;
-      if (latestVal === null || latestVal === undefined) {
-        return periodLabel ? `${valHtml}<div style="font-size:0.74rem; color:#64748b;">${escapeHtml(periodLabel)}</div>` : valHtml;
-      }
-
       let diffText = "";
       let improved = null;
       if (mode === "relPct") {
         if (Math.abs(baseVal) > 0) {
           const pct = ((latestVal - baseVal) / Math.abs(baseVal)) * 100;
           if (Math.abs(pct) >= 0.2) {
-            const sign = pct > 0 ? "+" : "";
-            diffText = `${sign}${pct.toFixed(1)}%`;
+            diffText = `${pct > 0 ? "+" : ""}${pct.toFixed(1)}%`;
             improved = higherIsBetter ? pct > 0 : pct < 0;
           } else {
             diffText = "0.0%";
@@ -910,8 +904,7 @@ document.addEventListener("DOMContentLoaded", function () {
       } else if (mode === "absPct") {
         const diff = latestVal - baseVal;
         if (Math.abs(diff) >= 0.1) {
-          const sign = diff > 0 ? "+" : "";
-          diffText = `${sign}${diff.toFixed(1)}%`;
+          diffText = `${diff > 0 ? "+" : ""}${diff.toFixed(1)}%`;
           improved = higherIsBetter ? diff > 0 : diff < 0;
         } else {
           diffText = "0.0%";
@@ -919,8 +912,7 @@ document.addEventListener("DOMContentLoaded", function () {
       } else if (mode === "absX") {
         const diff = latestVal - baseVal;
         if (Math.abs(diff) >= 0.02) {
-          const sign = diff > 0 ? "+" : "";
-          diffText = `${sign}${diff.toFixed(2)}x`;
+          diffText = `${diff > 0 ? "+" : ""}${diff.toFixed(2)}x`;
           improved = higherIsBetter ? diff > 0 : diff < 0;
         } else {
           diffText = "0.00x";
@@ -928,23 +920,29 @@ document.addEventListener("DOMContentLoaded", function () {
       } else if (mode === "absDays") {
         const diff = Math.round(latestVal - baseVal);
         if (Math.abs(diff) >= 1) {
-          const sign = diff > 0 ? "+" : "";
-          diffText = `${sign}${diff}d`;
+          diffText = `${diff > 0 ? "+" : ""}${diff}d`;
           improved = higherIsBetter ? diff > 0 : diff < 0;
         } else {
           diffText = "0d";
         }
       }
-
+      if (!diffText) return "";
       const pillStyle =
         improved === true
-          ? "background:#dcfce7; color:#166534; border:1px solid #86efac;"
+          ? "background:#dcfce7; color:#166534;"
           : improved === false
-          ? "background:#fef2f2; color:#991b1b; border:1px solid #fecaca;"
-          : "background:#f1f5f9; color:#475569; border:1px solid #cbd5e1;";
-      const subLine = periodLabel ? `<span style="color:#64748b; margin-right:6px;">${escapeHtml(periodLabel)}</span>` : "";
-      const pill = diffText ? `<span style="display:inline-block; padding:1px 7px; border-radius:999px; font-size:0.73rem; font-weight:700; ${pillStyle}">Latest ${escapeHtml(diffText)}</span>` : "";
-      return `${valHtml}<div style="margin-top:3px; font-size:0.74rem;">${subLine}${pill}</div>`;
+          ? "background:#fef2f2; color:#991b1b;"
+          : "background:#f1f5f9; color:#475569;";
+      return `<span style="display:inline-block; margin-left:6px; padding:1px 6px; border-radius:999px; font-size:0.74rem; font-weight:700; ${pillStyle}">${escapeHtml(diffText)}</span>`;
+    }
+
+    function formatInlineCompareCell(baseVal, latestVal, fmtFn, mode, higherIsBetter) {
+      if (baseVal === null || baseVal === undefined) {
+        return `<span style="color:#94a3b8;">--</span>`;
+      }
+      const valHtml = `<span style="font-weight:600; color:#0f172a;">${escapeHtml(fmtFn(baseVal))}</span>`;
+      const badge = buildDeltaBadge(baseVal, latestVal, mode, higherIsBetter);
+      return `${valHtml}${badge}`;
     }
 
     const quarterlyRows = [
@@ -969,9 +967,9 @@ document.addEventListener("DOMContentLoaded", function () {
       { label: "Cash Conversion Cycle", key: "ccc", fmt: (v) => `${Math.round(v)}d`, mode: "absDays", higherIsBetter: false }
     ];
 
-    const prevQHeader = prevQ && prevQ.period ? `Previous Quarter (${escapeHtml(prevQ.period)})` : "Previous Quarter";
+    const prevQHeader = prevQ && prevQ.period ? `Prev Quarter (${escapeHtml(prevQ.period)})` : "Prev Quarter";
     const latestQHeader = latestQ && latestQ.period ? `Latest Quarter (${escapeHtml(latestQ.period)})` : "Latest Quarter";
-    const sameYrHeader = sameQLastYr && sameQLastYr.period ? `Same Quarter Last Year (${escapeHtml(sameQLastYr.period)})` : "Same Quarter Last Year";
+    const sameYrHeader = sameQLastYr && sameQLastYr.period ? `Same Qtr Last Yr (${escapeHtml(sameQLastYr.period)})` : "Same Qtr Last Yr";
 
     const qRowsHtml = quarterlyRows
       .map((r, idx) => {
@@ -981,53 +979,72 @@ document.addEventListener("DOMContentLoaded", function () {
         return `
           <tr style="background:${idx % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
             <th scope="row" style="padding:10px 14px; text-align:left; font-weight:600; color:#0f172a; white-space:nowrap;">${r.label}</th>
-            <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${formatCompareCell(vPrev, vLatest, r.fmt, r.mode, r.higherIsBetter)}</td>
+            <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${formatInlineCompareCell(vPrev, vLatest, r.fmt, r.mode, r.higherIsBetter)}</td>
             <td style="padding:10px 12px; text-align:right; font-weight:700; color:#0f172a; white-space:nowrap;">${vLatest !== null ? escapeHtml(r.fmt(vLatest)) : '<span style="color:#94a3b8;">--</span>'}</td>
-            <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${formatCompareCell(vSameYr, vLatest, r.fmt, r.mode, r.higherIsBetter)}</td>
+            <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${formatInlineCompareCell(vSameYr, vLatest, r.fmt, r.mode, r.higherIsBetter)}</td>
           </tr>`;
       })
       .join("");
 
-    const annHeaderRow = annualCols.length > 0
-      ? `<tr style="background:#f1f5f9; border-top:2px solid #cbd5e1; border-bottom:1px solid #e2e8f0;">
-          <th scope="colgroup" colspan="4" style="padding:8px 14px; text-align:left; font-size:0.8rem; color:#334155; font-weight:700; text-transform:uppercase;">
-            Balance Sheet &amp; Annual Capital Efficiency (${latestAnnual ? `Latest: ${escapeHtml(latestAnnual.label)}` : ""}${prevAnnual ? ` vs Previous: ${escapeHtml(prevAnnual.label)}` : ""})
-          </th>
-        </tr>`
-      : "";
+    const prevAnnHeader = prevAnnual && prevAnnual.label ? `Previous (${escapeHtml(prevAnnual.label)})` : "Previous Period";
+    const latestAnnHeader = latestAnnual && latestAnnual.label ? `Latest (${escapeHtml(latestAnnual.label)})` : "Latest Period";
 
     const aRowsHtml = annualRatioRows
       .map((r, idx) => {
         const vPrev = prevAnnMetrics[r.key] !== undefined ? prevAnnMetrics[r.key] : null;
         const vLatest = latestAnnMetrics[r.key] !== undefined ? latestAnnMetrics[r.key] : null;
+        const deltaBadge = buildDeltaBadge(vPrev, vLatest, r.mode, r.higherIsBetter) || `<span style="color:#94a3b8;">--</span>`;
         return `
           <tr style="background:${idx % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
             <th scope="row" style="padding:10px 14px; text-align:left; font-weight:600; color:#0f172a; white-space:nowrap;">${r.label}</th>
-            <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${formatCompareCell(vPrev, vLatest, r.fmt, r.mode, r.higherIsBetter, prevAnnual ? prevAnnual.label : "")}</td>
-            <td style="padding:10px 12px; text-align:right; font-weight:700; color:#0f172a; white-space:nowrap;">${vLatest !== null ? `${escapeHtml(r.fmt(vLatest))}${latestAnnual ? `<div style="font-size:0.74rem; font-weight:500; color:#64748b;">${escapeHtml(latestAnnual.label)}</div>` : ""}` : '<span style="color:#94a3b8;">--</span>'}</td>
-            <td style="padding:10px 12px; text-align:right; color:#94a3b8; white-space:nowrap;">--</td>
+            <td style="padding:10px 12px; text-align:right; font-weight:600; color:${vPrev === null ? "#94a3b8" : "#0f172a"}; white-space:nowrap;">${vPrev !== null ? escapeHtml(r.fmt(vPrev)) : "--"}</td>
+            <td style="padding:10px 12px; text-align:right; font-weight:700; color:${vLatest === null ? "#94a3b8" : "#0f172a"}; white-space:nowrap;">${vLatest !== null ? escapeHtml(r.fmt(vLatest)) : "--"}</td>
+            <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${deltaBadge}</td>
           </tr>`;
       })
       .join("");
 
     return `
-      <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
-        <table class="stocks360-data-table" id="company-ratios-table" aria-label="Financial and Efficiency Ratios Comparison" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:660px;">
-          <thead>
-            <tr style="background:#f8fafc;">
-              <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:210px;">Ratio / Metric</th>
-              <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${prevQHeader}</th>
-              <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${latestQHeader}</th>
-              <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${sameYrHeader}</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${qRowsHtml}
-            ${annHeaderRow}
-            ${aRowsHtml}
-          </tbody>
-        </table>
-      </div>
+      ${qrList.length > 0 ? `
+        <div style="margin-bottom:18px;">
+          <h5 style="font-size:0.95rem; font-weight:700; color:#1e293b; margin:0 0 8px 0;">Quarterly Performance &amp; Margins</h5>
+          <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+            <table class="stocks360-data-table" id="company-q-ratios-table" aria-label="Quarterly Performance and Margin Comparison" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:620px;">
+              <thead>
+                <tr style="background:#f8fafc;">
+                  <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:200px;">Metric</th>
+                  <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${prevQHeader}</th>
+                  <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${latestQHeader}</th>
+                  <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${sameYrHeader}</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${qRowsHtml}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ` : ""}
+      ${annualCols.length > 0 ? `
+        <div>
+          <h5 style="font-size:0.95rem; font-weight:700; color:#1e293b; margin:0 0 8px 0;">Annual Capital Efficiency &amp; Working Capital Ratios</h5>
+          <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+            <table class="stocks360-data-table" id="company-ratios-table" aria-label="Annual Capital Efficiency and Working Capital Ratios" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:620px;">
+              <thead>
+                <tr style="background:#f8fafc;">
+                  <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:200px;">Ratio</th>
+                  <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${prevAnnHeader}</th>
+                  <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${latestAnnHeader}</th>
+                  <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">YoY Change</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${aRowsHtml}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ` : ""}
     `;
   }
 
