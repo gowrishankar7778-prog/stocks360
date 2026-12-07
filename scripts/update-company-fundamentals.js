@@ -218,6 +218,21 @@ async function fetchAndParseNseXbrl(xbrlUrl) {
     'Investments',
     'InvestmentsShareholders'
   ], bsCtxs);
+  const receivables = extractXbrlFact(xml, [
+    'TradeReceivablesCurrent',
+    'TradeReceivables',
+    'SundryDebtors'
+  ], bsCtxs);
+  const inventory = extractXbrlFact(xml, [
+    'Inventories',
+    'InventoriesFinishedGoods',
+    'StockInTrade'
+  ], bsCtxs);
+  const payables = extractXbrlFact(xml, [
+    'TradePayablesCurrent',
+    'TradePayables',
+    'SundryCreditors'
+  ], bsCtxs);
 
   const cfo = extractXbrlFact(xml, 'CashFlowsFromUsedInOperatingActivities', ['FourD', 'OneD']);
   const cfi = extractXbrlFact(xml, 'CashFlowsFromUsedInInvestingActivities', ['FourD', 'OneD']);
@@ -241,7 +256,10 @@ async function fetchAndParseNseXbrl(xbrlUrl) {
       fixedAssets: formatInr(fixedAssets || 0),
       investments: formatInr(investments || 0),
       otherAssets: formatInr(Math.max(0, (totalAssets || 0) - (fixedAssets || 0) - (investments || 0))),
-      totalAssets: formatInr(totalAssets || 0)
+      totalAssets: formatInr(totalAssets || 0),
+      ...(receivables !== null ? { receivables: formatInr(receivables) } : {}),
+      ...(inventory !== null ? { inventory: formatInr(inventory) } : {}),
+      ...(payables !== null ? { payables: formatInr(payables) } : {})
     } : null,
     cashFlowRow: cfValid ? {
       year: cfPeriod,
