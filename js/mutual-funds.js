@@ -526,8 +526,10 @@
                 const r = s.returns || {};
                 const rk = s.riskRatios || {};
                 return `
-                  <tr class="mf-amc-scheme-row" data-code="${escapeHtml(s.schemeCode)}" tabindex="0" role="button" aria-label="Open ${escapeHtml(s.name)}" style="cursor:pointer; background:${i % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
-                    <td style="padding:12px 14px; font-weight:700; color:#2563eb;">${escapeHtml(s.shortName || s.name)}</td>
+                  <tr class="mf-amc-scheme-row" data-code="${escapeHtml(s.schemeCode)}" style="cursor:pointer; background:${i % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
+                    <td style="padding:12px 14px;">
+                      <button type="button" class="mf-scheme-open-btn" data-code="${escapeHtml(s.schemeCode)}" style="background:none; border:none; padding:0; font:inherit; font-weight:700; color:#2563eb; text-align:left; cursor:pointer; text-decoration:underline;">${escapeHtml(s.shortName || s.name)}</button>
+                    </td>
                     <td style="padding:12px 14px; text-align:right; font-weight:600; color:#0f172a;">&#8377; ${Number(s.nav).toFixed(2)}</td>
                     <td style="padding:12px 14px; text-align:right; white-space:nowrap;">${fmtNavChangeHtml(s, true)}</td>
                     <td style="padding:12px 14px; text-align:right; color:#0f172a;">${r["1Y"] !== undefined && r["1Y"] !== null ? `${r["1Y"]}%` : "--"}</td>
@@ -547,17 +549,6 @@
     if (backBtn) backBtn.addEventListener("click", (e) => { e.preventDefault(); closeAmcView(); });
     const sortSel = document.getElementById("mf-cat-sort");
     if (sortSel) sortSel.addEventListener("change", () => renderCategorySchemesView(categoryLabel, sortSel.value));
-    amcSection.querySelectorAll(".mf-amc-scheme-row").forEach((row) => {
-      const openScheme = () => {
-        const code = row.getAttribute("data-code");
-        const found = allFunds.find((f) => String(f.schemeCode) === String(code));
-        if (found) renderSchemeOverview(found);
-      };
-      row.addEventListener("click", openScheme);
-      row.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openScheme(); }
-      });
-    });
     const heading = document.getElementById("mf-cat-heading");
     scrollToElementHeading(heading);
     const srEl = document.getElementById("mf-sr-status");
@@ -631,24 +622,26 @@
         </div>
 
         <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
-          <table style="width:100%; border-collapse:collapse; min-width:640px; font-size:0.9rem;">
+          <table aria-label="${escapeHtml(displayAmcTitle)} mutual funds list" style="width:100%; border-collapse:collapse; min-width:640px; font-size:0.9rem;">
             <thead>
               <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; text-align:left;">
-                <th style="padding:11px 14px; color:#1e293b; font-weight:700;">Scheme Name</th>
-                <th style="padding:11px 14px; color:#1e293b; font-weight:700;">Category</th>
-                <th style="padding:11px 14px; color:#1e293b; font-weight:700;">AMFI Code</th>
-                <th style="padding:11px 14px; color:#1e293b; font-weight:700; text-align:center;">Plans</th>
-                <th style="padding:11px 14px; color:#1e293b; font-weight:700; text-align:right;">Latest NAV (₹)</th>
-                <th style="padding:11px 14px; color:#1e293b; font-weight:700; text-align:right;">1D Change</th>
-                <th style="padding:11px 14px; color:#1e293b; font-weight:700; text-align:right;">NAV Date</th>
+                <th scope="col" style="padding:11px 14px; color:#1e293b; font-weight:700;">Scheme Name</th>
+                <th scope="col" style="padding:11px 14px; color:#1e293b; font-weight:700;">Category</th>
+                <th scope="col" style="padding:11px 14px; color:#1e293b; font-weight:700;">AMFI Code</th>
+                <th scope="col" style="padding:11px 14px; color:#1e293b; font-weight:700; text-align:center;">Plans</th>
+                <th scope="col" style="padding:11px 14px; color:#1e293b; font-weight:700; text-align:right;">Latest NAV (₹)</th>
+                <th scope="col" style="padding:11px 14px; color:#1e293b; font-weight:700; text-align:right;">1D Change</th>
+                <th scope="col" style="padding:11px 14px; color:#1e293b; font-weight:700; text-align:right;">NAV Date</th>
               </tr>
             </thead>
             <tbody>
               ${matchingSchemes
                 .map(
                   (s, i) => `
-                <tr class="mf-amc-scheme-row" data-code="${escapeHtml(s.schemeCode)}" tabindex="0" role="button" aria-label="Open ${escapeHtml(s.name)}" style="cursor:pointer; background:${i % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
-                  <td style="padding:12px 14px; font-weight:700; color:#2563eb;">${escapeHtml(s.name)}</td>
+                <tr class="mf-amc-scheme-row" data-code="${escapeHtml(s.schemeCode)}" style="cursor:pointer; background:${i % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
+                  <td style="padding:12px 14px;">
+                    <button type="button" class="mf-scheme-open-btn" data-code="${escapeHtml(s.schemeCode)}" style="background:none; border:none; padding:0; font:inherit; font-weight:700; color:#2563eb; text-align:left; cursor:pointer; text-decoration:underline;">${escapeHtml(s.name)}</button>
+                  </td>
                   <td style="padding:12px 14px; color:#475569;">${escapeHtml(s.category)}</td>
                   <td style="padding:12px 14px; color:#475569;">${escapeHtml(s.schemeCode)}</td>
                   <td style="padding:12px 14px; text-align:center; color:#475569;">${Array.isArray(s.plans) ? s.plans.length : 1}</td>
