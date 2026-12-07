@@ -1,16 +1,10 @@
-name: Daily NSE Bulk & Block Deals Sync (6:43 PM IST)
+name: Daily NSE Bulk & Block Deals Sync (7:00 PM IST)
 
-# Runs automatically on weekdays after NSE Bulk/Block Deals & Delivery publish:
-# - 13:18 UTC = 6:48 PM IST (Primary sync)
-# - 14:58 UTC = 8:28 PM IST (Backup catch-up slot after late ~8:22 PM IST NSE bulk/block publish; skips in 1s once synced)
-# - 16:08 UTC = 9:38 PM IST (Late-evening backup slot; skips in 1s via dataset gate once synced)
-# - 01:03 UTC = 6:33 AM IST Tue-Sat (Overnight safety net if GitHub Actions delayed/dropped evening crons)
+# Runs automatically on weekdays at 7:00 PM IST after NSE Bulk/Block Deals & Delivery publish:
+# - 13:30 UTC = 7:00 PM IST (Single daily sync)
 on:
   schedule:
-    - cron: '18 13 * * 1-5'
-    - cron: '58 14 * * 1-5'
-    - cron: '8 16 * * 1-5'
-    - cron: '3 1 * * 2-6'
+    - cron: '30 13 * * 1-5'
   workflow_dispatch: # Allows manual 1-click trigger anytime from GitHub Actions tab
 
 permissions:

@@ -1,16 +1,10 @@
 name: Daily Stock Screener Auto-Sync
 
-# Runs automatically on weekdays after official BSE (~4:40 PM IST) and NSE (~4:55 PM IST) Bhavcopies settle:
-# - 11:42 UTC = 5:12 PM IST (Primary EOD Bhavcopy, Fundamentals, Filings, FII/DII & IPO Sync)
-# - 13:07 UTC = 6:37 PM IST (Fast 10s pass after 6:25 PM IST NSE Delivery file publishes + backup if 5:12 PM was delayed)
-# - 14:37 UTC = 8:07 PM IST (Backup catch-up slot; skips in 1s via dataset gate once synced)
-# - 00:48 UTC = 6:18 AM IST Tue-Sat (Overnight safety net if GitHub Actions delayed/dropped evening crons)
+# Runs automatically on weekdays at 6:30 PM IST (after official BSE, NSE Bhavcopy & Delivery files settle):
+# - 13:00 UTC = 6:30 PM IST (Single daily EOD Bhavcopy, Delivery, Fundamentals, Filings, FII/DII & IPO Sync)
 on:
   schedule:
-    - cron: '42 11 * * 1-5'
-    - cron: '7 13 * * 1-5'
-    - cron: '37 14 * * 1-5'
-    - cron: '48 0 * * 2-6'
+    - cron: '0 13 * * 1-5'
   workflow_dispatch: # Allows manual 1-click trigger anytime from GitHub Actions tab
 
 permissions:

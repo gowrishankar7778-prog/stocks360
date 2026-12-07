@@ -1,16 +1,10 @@
 name: Daily Mutual Funds AMFI NAV Sync (9:32 PM IST)
 
-# Runs automatically after AMFI publishes daily scheme NAVs (~9:00 PM - 11:00 PM IST):
-# - 16:02 UTC = 9:32 PM IST (Primary Mon-Fri sync)
-# - 17:02 UTC = 10:32 PM IST (Catches late AMC NAV uploads; skips in 1s if >=65% already updated)
-# - 17:52 UTC = 11:22 PM IST (Late-night backup slot)
-# - 01:18 UTC = 6:48 AM IST Tue-Sat (Morning safety net if AMFI/GitHub delayed past midnight; check-market-open.js evaluates previous EOD session)
+# Runs automatically on weekdays at 9:32 PM IST after AMFI publishes daily scheme NAVs:
+# - 16:02 UTC = 9:32 PM IST (Single daily Mon-Fri sync)
 on:
   schedule:
     - cron: '2 16 * * 1-5'
-    - cron: '2 17 * * 1-5'
-    - cron: '52 17 * * 1-5'
-    - cron: '18 1 * * 2-6'
   workflow_dispatch: # Allows manual 1-click trigger anytime from GitHub Actions tab
 
 permissions:
