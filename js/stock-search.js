@@ -2461,6 +2461,92 @@ document.addEventListener("DOMContentLoaded", function () {
     );
   }
 
+  const concallShardCache = {};
+
+  function loadCompanyConcalls(symbol) {
+    return fetchDatasetShard("data/concalls", symbol, concallShardCache).then(
+      (shard) => (shard && shard[String(symbol).toUpperCase()]) || []
+    );
+  }
+
+  function buildConcallsTableHtml(concalls, isLoading, symbol) {
+    if (isLoading) {
+      return `<div style="padding:16px; color:#64748b; background:#f8fafc; border-radius:8px;">Loading official NSE concall transcripts &amp; presentations...</div>`;
+    }
+    if (!Array.isArray(concalls) || concalls.length === 0) {
+      return `<div style="padding:16px; color:#64748b; background:#f8fafc; border-radius:8px;">No concall transcripts or investor presentations filed with NSE for this company in the tracked window.</div>`;
+    }
+    const visibleDefault = 4;
+    const rowsHtml = concalls
+      .map((item, idx) => {
+        const qLabel = escapeHtml(item.quarter || "Latest");
+        const dateLabel = item.date ? escapeHtml(item.date) : "";
+        const pdfLinks = [];
+        if (item.transcriptUrl && /^https:\/\//i.test(item.transcriptUrl)) {
+          pdfLinks.push(
+            `<a href="${escapeHtml(item.transcriptUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${qLabel} official concall transcript PDF for ${escapeHtml(symbol || "")}" style="display:inline-block; padding:5px 10px; border-radius:6px; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-weight:600; font-size:0.84rem; text-decoration:none; margin-right:6px;">Transcript PDF</a>`
+          );
+        }
+        if (item.presentationUrl && /^https:\/\//i.test(item.presentationUrl)) {
+          pdfLinks.push(
+            `<a href="${escapeHtml(item.presentationUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${qLabel} investor presentation PDF for ${escapeHtml(symbol || "")}" style="display:inline-block; padding:5px 10px; border-radius:6px; background:#f8fafc; color:#334155; border:1px solid #cbd5e1; font-weight:600; font-size:0.84rem; text-decoration:none;">Presentation PDF</a>`
+          );
+        }
+        const pdfCell = pdfLinks.length > 0 ? pdfLinks.join("") : `<span style="color:#94a3b8;">Pending PDF</span>`;
+        const primaryPdfUrl = item.transcriptUrl || item.presentationUrl || "";
+        const hiddenAttr = idx >= visibleDefault ? ' data-concall-extra="true" hidden' : "";
+        const summaryRowId = `concall-summary-row-${idx}`;
+        return `
+          <tr data-concall-idx="${idx}"${hiddenAttr} style="border-bottom:1px solid #f1f5f9;">
+            <td style="padding:10px 12px; font-weight:700; color:#0f172a; white-space:nowrap;">
+              ${qLabel}${dateLabel ? `<div style="font-size:0.78rem; font-weight:500; color:#64748b; margin-top:2px;">${dateLabel}</div>` : ""}
+            </td>
+            <td style="padding:10px 12px;">${pdfCell}</td>
+            <td style="padding:10px 12px;">
+              <button type="button" class="concall-summary-toggle" data-idx="${idx}" data-quarter="${qLabel}" data-pdf="${escapeHtml(primaryPdfUrl)}" aria-expanded="false" aria-controls="${summaryRowId}" style="padding:6px 12px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-weight:600; font-size:0.84rem; cursor:pointer;">
+                AI Summary
+              </button>
+            </td>
+            <td style="padding:10px 12px;">
+              <button type="button" class="concall-listen-btn" data-idx="${idx}" data-quarter="${qLabel}" data-pdf="${escapeHtml(primaryPdfUrl)}" aria-label="Listen to ${qLabel} concall summary" style="padding:6px 12px; border-radius:6px; border:1px solid #bae6fd; background:#f0f9ff; color:#0369a1; font-weight:600; font-size:0.84rem; cursor:pointer;">
+                Listen
+              </button>
+            </td>
+          </tr>
+          <tr id="${summaryRowId}" data-concall-summary-row="${idx}" hidden style="background:#f8fafc; border-bottom:1px solid #e2e8f0;">
+            <td colspan="4" style="padding:12px 14px; color:#334155; font-size:0.9rem; line-height:1.55;">
+              <div class="concall-summary-body" data-idx="${idx}"></div>
+            </td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    const toggleOlderBtn =
+      concalls.length > visibleDefault
+        ? `<div style="margin-top:10px;"><button type="button" id="btn-toggle-older-concalls" aria-expanded="false" style="padding:6px 12px; border-radius:6px; border:1px solid #cbd5e1; background:#f8fafc; color:#334155; font-weight:600; font-size:0.84rem; cursor:pointer;">Show all ${concalls.length} quarters (${concalls.length - visibleDefault} older)</button></div>`
+        : "";
+
+    return `
+      <div style="overflow-x:auto;">
+        <table class="stocks360-data-table" id="company-concalls-table" style="font-size:0.9rem; width:100%; border-collapse:collapse; min-width:560px;">
+          <thead>
+            <tr style="background:#f8fafc; border-bottom:2px solid #e2e8f0; text-align:left;">
+              <th scope="col" style="padding:10px 12px; color:#334155; font-weight:700;">Quarter</th>
+              <th scope="col" style="padding:10px 12px; color:#334155; font-weight:700;">Official PDF</th>
+              <th scope="col" style="padding:10px 12px; color:#334155; font-weight:700;">AI Summary</th>
+              <th scope="col" style="padding:10px 12px; color:#334155; font-weight:700;">Listen</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+      </div>
+      ${toggleOlderBtn}
+    `;
+  }
+
   function renderNewsItems(items, stock) {
     if (!items || items.length === 0) {
       const nseUrl = "https://www.nseindia.com/get-quotes/equity?symbol=" + encodeURIComponent(stock.symbol);
@@ -2864,6 +2950,14 @@ document.addEventListener("DOMContentLoaded", function () {
               <h4 style="font-size:1.15rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Quarterly Results (₹ Crores)</h4>
               <div id="company-quarterly-container">
                 ${buildQuarterlyTableHtml(quarterlyResults, isProfileLoading)}
+              </div>
+            </div>
+
+            <!-- 4.1B: CONCALL TRANSCRIPTS & PRESENTATIONS -->
+            <div id="sec-concalls" class="company-section-card" style="margin-bottom:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
+              <h4 style="font-size:1.15rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Concall Transcripts &amp; Presentations</h4>
+              <div id="company-concalls-container">
+                ${buildConcallsTableHtml([], true, stock.symbol)}
               </div>
             </div>
 
@@ -3401,6 +3495,55 @@ document.addEventListener("DOMContentLoaded", function () {
         const tvBseBtn = document.getElementById("tv-btn-open-bse");
         if (tvBseBtn) tvBseBtn.style.display = "none";
       }
+    });
+
+    // Load real NSE concall transcripts & investor presentations for this company
+    if (!isBseOnly) loadCompanyConcalls(stock.symbol).then((concalls) => {
+      if (!activeCompanyData || activeCompanyData.symbol !== stock.symbol) return;
+      stock.concalls = concalls;
+      const concallsEl = document.getElementById("company-concalls-container");
+      if (!concallsEl) return;
+      concallsEl.innerHTML = buildConcallsTableHtml(concalls, false, stock.symbol);
+
+      const toggleOlderBtn = document.getElementById("btn-toggle-older-concalls");
+      if (toggleOlderBtn) {
+        toggleOlderBtn.addEventListener("click", () => {
+          const expanded = toggleOlderBtn.getAttribute("aria-expanded") === "true";
+          const nextExpanded = !expanded;
+          toggleOlderBtn.setAttribute("aria-expanded", String(nextExpanded));
+          concallsEl.querySelectorAll('tr[data-concall-extra="true"]').forEach((row) => {
+            row.hidden = !nextExpanded;
+            if (!nextExpanded) {
+              const idx = row.getAttribute("data-concall-idx");
+              const sRow = concallsEl.querySelector(`tr[data-concall-summary-row="${idx}"]`);
+              const sBtn = concallsEl.querySelector(`.concall-summary-toggle[data-idx="${idx}"]`);
+              if (sRow) sRow.hidden = true;
+              if (sBtn) sBtn.setAttribute("aria-expanded", "false");
+            }
+          });
+          toggleOlderBtn.textContent = nextExpanded
+            ? "Show latest 4 quarters"
+            : `Show all ${concalls.length} quarters (${concalls.length - 4} older)`;
+        });
+      }
+
+      concallsEl.querySelectorAll(".concall-summary-toggle").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const idx = btn.getAttribute("data-idx");
+          const sRow = concallsEl.querySelector(`tr[data-concall-summary-row="${idx}"]`);
+          const bodyEl = concallsEl.querySelector(`.concall-summary-body[data-idx="${idx}"]`);
+          if (!sRow || !bodyEl) return;
+          const isOpen = btn.getAttribute("aria-expanded") === "true";
+          const nextOpen = !isOpen;
+          btn.setAttribute("aria-expanded", String(nextOpen));
+          sRow.hidden = !nextOpen;
+          btn.textContent = nextOpen ? "Hide AI Summary" : "AI Summary";
+          if (nextOpen && !bodyEl.dataset.loaded) {
+            bodyEl.dataset.loaded = "1";
+            bodyEl.innerHTML = `<span style="color:#475569;">AI Concall Summary endpoint is being connected in Phase 3. Official PDF is ready in the column to the left.</span>`;
+          }
+        });
+      });
     });
 
     // Load real NSE announcements for this company (free, refreshed daily by the sync script)
