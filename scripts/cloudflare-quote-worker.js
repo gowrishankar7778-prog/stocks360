@@ -104,6 +104,58 @@ async function tryFetchYahooChart(ticker) {
   return { ok: false, sawOkWithoutQuote };
 }
 
+async function extractPdfTextInWorker(bytes) {
+  const latin = new TextDecoder('latin1').decode(bytes);
+  const chunks = [];
+  let pos = 0;
+  let streamsChecked = 0;
+
+  while (streamsChecked < 120) {
+    const startIdx = latin.indexOf('stream', pos);
+    if (startIdx === -1) break;
+    let dataStart = startIdx + 6;
+    if (latin[dataStart] === '\r' && latin[dataStart + 1] === '\n') dataStart += 2;
+    else if (latin[dataStart] === '\n' || latin[dataStart] === '\r') dataStart += 1;
+
+    const endIdx = latin.indexOf('endstream', dataStart);
+    if (endIdx === -1) break;
+    pos = endIdx + 9;
+    streamsChecked++;
+
+    const rawSlice = bytes.subarray(dataStart, endIdx);
+    let textStream = '';
+    try {
+      const ds = new DecompressionStream('deflate');
+      const writer = ds.writable.getWriter();
+      writer.write(rawSlice);
+      writer.close();
+      const outBuf = await new Response(ds.readable).arrayBuffer();
+      textStream = new TextDecoder('latin1').decode(outBuf);
+    } catch (_) {
+      textStream = latin.slice(dataStart, endIdx);
+    }
+
+    if (textStream.includes('BT') && (textStream.includes('Tj') || textStream.includes('TJ'))) {
+      const litMatches = textStream.match(/\((?:\\.|[^\\()])*\)/g);
+      if (litMatches && litMatches.length > 0) {
+        const joined = litMatches
+          .map((m) =>
+            m
+              .slice(1, -1)
+              .replace(/\\([()\\])/g, '$1')
+              .replace(/\\n/g, ' ')
+              .replace(/\\r/g, ' ')
+          )
+          .join(' ');
+        chunks.push(joined);
+      }
+    }
+    if (chunks.join(' ').length > 30000) break;
+  }
+
+  return chunks.join(' ').replace(/\s+/g, ' ').trim();
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -292,6 +344,195 @@ export default {
       } catch (err) {
         return new Response(JSON.stringify({ error: 'TTS proxy error', message: String(err && err.message ? err.message : err) }), {
           status: 502,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+    }
+
+    // -------------------------------------------------------------
+    // CONCALL PDF AI SUMMARIZER (/api/concall-summary)
+    // Cloudflare Workers AI primary + TTS_AUDIO_KV URL-hashed cache
+    // + Gemini PDF inline_data fallback for scanned/custom-font PDFs
+    // -------------------------------------------------------------
+    if (url.pathname === '/api/concall-summary') {
+      try {
+        let payload = {};
+        if (request.method === 'POST') {
+          payload = await request.json().catch(() => ({}));
+        } else {
+          payload = {
+            symbol: url.searchParams.get('symbol') || '',
+            quarter: url.searchParams.get('quarter') || '',
+            pdfUrl: url.searchParams.get('pdfUrl') || '',
+            companyName: url.searchParams.get('companyName') || ''
+          };
+        }
+
+        const symbol = String(payload.symbol || '').trim().toUpperCase();
+        const quarter = String(payload.quarter || '').trim() || 'Latest';
+        const pdfUrl = String(payload.pdfUrl || '').trim();
+        const companyName = String(payload.companyName || symbol).trim();
+
+        const allowedHosts = /^https:\/\/(?:nsearchives\.nseindia\.com|www\.nseindia\.com|www\.bseindia\.com)\//i;
+        if (!symbol || !pdfUrl || !allowedHosts.test(pdfUrl)) {
+          return new Response(JSON.stringify({ error: 'Valid symbol and official NSE/BSE pdfUrl are required' }), {
+            status: 400,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+
+        const hashBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pdfUrl));
+        const urlHash = Array.from(new Uint8Array(hashBuf))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('')
+          .slice(0, 12);
+        const kvKey = `concall:v1:${symbol}:${quarter.replace(/\s+/g, '')}:${urlHash}`;
+
+        if (env && env.TTS_AUDIO_KV) {
+          const cached = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
+          if (cached && cached.spokenScript) {
+            return new Response(JSON.stringify({ ...cached, cached: true }), {
+              status: 200,
+              headers: { ...headers, 'Content-Type': 'application/json', 'X-Cache': 'HIT' }
+            });
+          }
+        }
+
+        const pdfRes = await fetch(pdfUrl, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+            Referer: 'https://www.nseindia.com/',
+            Accept: 'application/pdf,*/*'
+          }
+        });
+
+        if (!pdfRes.ok) {
+          return new Response(JSON.stringify({ error: `Exchange PDF fetch failed (HTTP ${pdfRes.status})`, pdfUrl }), {
+            status: 502,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+
+        const pdfBuf = await pdfRes.arrayBuffer();
+        if (pdfBuf.byteLength > 10 * 1024 * 1024) {
+          return new Response(JSON.stringify({ error: 'PDF exceeds 10 MB Worker limit; please open the Official PDF directly.', pdfUrl }), {
+            status: 413,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+
+        const summaryPrompt =
+          `Analyze this official ${quarter} earnings call / investor presentation PDF for ${companyName} (${symbol}). ` +
+          `Return ONLY valid JSON (no markdown fences) with these exact keys:\n` +
+          `{\n` +
+          `  "headline": "1-sentence core takeaway",\n` +
+          `  "sentiment": "Positive" | "Neutral" | "Cautious",\n` +
+          `  "keyTakeaways": ["3 to 5 concise factual bullet points with numbers from the filing"],\n` +
+          `  "guidance": "1-2 sentences on management outlook/guidance or Not explicitly stated",\n` +
+          `  "qaHighlights": ["2 to 3 key analyst Q&A points or presentation highlights"],\n` +
+          `  "spokenScript": "A natural 1200 to 2000 character spoken summary for Indian investors with zero bullet symbols or markdown, starting with '${companyName} ${quarter} concall summary.'"\n` +
+          `}`;
+
+        let summaryObj = null;
+        let provider = '';
+
+        if (env && env.AI && typeof env.AI.run === 'function') {
+          try {
+            const extractedText = await extractPdfTextInWorker(new Uint8Array(pdfBuf));
+            if (extractedText && extractedText.length >= 500) {
+              const clipped = extractedText.slice(0, 26000);
+              const aiRes = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fast', {
+                messages: [
+                  { role: 'system', content: 'You are an institutional Indian equity research analyst. Never invent numbers not present in the source text.' },
+                  { role: 'user', content: `${summaryPrompt}\n\nSOURCE DOCUMENT TEXT:\n${clipped}` }
+                ],
+                temperature: 0.15,
+                max_tokens: 900
+              });
+              const rawText = String((aiRes && (aiRes.response || aiRes.text)) || '').trim();
+              const match = rawText.match(/\{[\s\S]*\}/);
+              if (match) {
+                const parsed = JSON.parse(match[0]);
+                if (parsed && parsed.spokenScript && Array.isArray(parsed.keyTakeaways)) {
+                  summaryObj = parsed;
+                  provider = 'cloudflare-workers-ai';
+                }
+              }
+            }
+          } catch (_) {
+            // Fall through to Gemini PDF fallback
+          }
+        }
+
+        const geminiKey = env && env.GEMINI_API_KEY ? env.GEMINI_API_KEY.trim() : null;
+        if (!summaryObj && geminiKey) {
+          const bytes = new Uint8Array(pdfBuf);
+          let bin = '';
+          const chunk = 0x8000;
+          for (let i = 0; i < bytes.length; i += chunk) {
+            bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+          }
+          const base64Pdf = btoa(bin);
+          const gemRes = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [
+                  {
+                    role: 'user',
+                    parts: [
+                      { text: summaryPrompt },
+                      { inline_data: { mime_type: 'application/pdf', data: base64Pdf } }
+                    ]
+                  }
+                ],
+                generationConfig: { temperature: 0.15, maxOutputTokens: 1200 }
+              })
+            }
+          );
+          if (gemRes.ok) {
+            const gemJson = await gemRes.json().catch(() => null);
+            const rawText = gemJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            const match = rawText.match(/\{[\s\S]*\}/);
+            if (match) {
+              const parsed = JSON.parse(match[0]);
+              if (parsed && parsed.spokenScript && Array.isArray(parsed.keyTakeaways)) {
+                summaryObj = parsed;
+                provider = 'gemini-pdf';
+              }
+            }
+          }
+        }
+
+        if (!summaryObj) {
+          return new Response(
+            JSON.stringify({ error: 'Unable to extract/summarize this PDF automatically; please open the Official PDF link.', pdfUrl }),
+            { status: 502, headers: { ...headers, 'Content-Type': 'application/json' } }
+          );
+        }
+
+        const result = {
+          symbol,
+          quarter,
+          pdfUrl,
+          provider,
+          generatedAt: new Date().toISOString(),
+          ...summaryObj
+        };
+
+        if (env && env.TTS_AUDIO_KV) {
+          await env.TTS_AUDIO_KV.put(kvKey, JSON.stringify(result), { expirationTtl: 60 * 60 * 24 * 180 }).catch(() => {});
+        }
+
+        return new Response(JSON.stringify({ ...result, cached: false }), {
+          status: 200,
+          headers: { ...headers, 'Content-Type': 'application/json', 'X-Cache': 'MISS' }
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ error: String((err && err.message) || err) }), {
+          status: 500,
           headers: { ...headers, 'Content-Type': 'application/json' }
         });
       }

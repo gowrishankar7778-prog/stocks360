@@ -2462,11 +2462,74 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   const concallShardCache = {};
+  const concallSummaryCache = new Map();
+  const CONCALL_SUMMARY_ENDPOINT = "https://stocks360-quotes.stocks360-app.workers.dev/api/concall-summary";
 
   function loadCompanyConcalls(symbol) {
     return fetchDatasetShard("data/concalls", symbol, concallShardCache).then(
       (shard) => (shard && shard[String(symbol).toUpperCase()]) || []
     );
+  }
+
+  function fetchConcallSummary(stock, item) {
+    const symbol = String((stock && stock.symbol) || "").toUpperCase();
+    const quarter = String((item && item.quarter) || "Latest");
+    const pdfUrl = String((item && (item.transcriptUrl || item.presentationUrl)) || "");
+    if (!symbol || !pdfUrl) {
+      return Promise.reject(new Error("Official PDF URL is unavailable for this quarter."));
+    }
+    const cacheKey = `${symbol}|${quarter}|${pdfUrl}`;
+    if (concallSummaryCache.has(cacheKey)) {
+      return concallSummaryCache.get(cacheKey);
+    }
+    const req = fetch(CONCALL_SUMMARY_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        symbol,
+        quarter,
+        pdfUrl,
+        companyName: (stock && stock.name) || symbol
+      })
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data || data.error) {
+          throw new Error((data && data.error) || `HTTP ${res.status}`);
+        }
+        return data;
+      })
+      .catch((err) => {
+        concallSummaryCache.delete(cacheKey);
+        throw err;
+      });
+    concallSummaryCache.set(cacheKey, req);
+    return req;
+  }
+
+  function renderConcallSummaryHtml(summary) {
+    const sentiment = String(summary.sentiment || "Neutral");
+    const badgeColor =
+      sentiment === "Positive"
+        ? "background:#dcfce7; color:#166534; border:1px solid #86efac;"
+        : sentiment === "Cautious"
+        ? "background:#fef3c7; color:#92400e; border:1px solid #fcd34d;"
+        : "background:#f1f5f9; color:#334155; border:1px solid #cbd5e1;";
+    const takeaways = Array.isArray(summary.keyTakeaways)
+      ? summary.keyTakeaways.map((t) => `<li style="margin-bottom:4px;">${escapeHtml(t)}</li>`).join("")
+      : "";
+    const qaItems = Array.isArray(summary.qaHighlights)
+      ? summary.qaHighlights.map((q) => `<li style="margin-bottom:4px;">${escapeHtml(q)}</li>`).join("")
+      : "";
+    return `
+      <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+        <strong style="color:#0f172a; font-size:0.95rem;">${escapeHtml(summary.headline || "Concall Summary")}</strong>
+        <span style="padding:2px 8px; border-radius:999px; font-size:0.78rem; font-weight:700; ${badgeColor}">${escapeHtml(sentiment)} Tone</span>
+      </div>
+      ${takeaways ? `<div style="margin-bottom:8px;"><div style="font-weight:700; color:#1e293b; margin-bottom:4px;">Key Takeaways</div><ul style="margin:0; padding-left:18px;">${takeaways}</ul></div>` : ""}
+      ${summary.guidance ? `<div style="margin-bottom:8px;"><span style="font-weight:700; color:#1e293b;">Management Outlook:</span> ${escapeHtml(summary.guidance)}</div>` : ""}
+      ${qaItems ? `<div><div style="font-weight:700; color:#1e293b; margin-bottom:4px;">Q&amp;A / Presentation Highlights</div><ul style="margin:0; padding-left:18px;">${qaItems}</ul></div>` : ""}
+    `;
   }
 
   function buildConcallsTableHtml(concalls, isLoading, symbol) {
@@ -3538,9 +3601,25 @@ document.addEventListener("DOMContentLoaded", function () {
           btn.setAttribute("aria-expanded", String(nextOpen));
           sRow.hidden = !nextOpen;
           btn.textContent = nextOpen ? "Hide AI Summary" : "AI Summary";
-          if (nextOpen && !bodyEl.dataset.loaded) {
-            bodyEl.dataset.loaded = "1";
-            bodyEl.innerHTML = `<span style="color:#475569;">AI Concall Summary endpoint is being connected in Phase 3. Official PDF is ready in the column to the left.</span>`;
+          if (nextOpen && !bodyEl.dataset.loaded && !bodyEl.dataset.loading) {
+            const item = concalls[Number(idx)];
+            bodyEl.dataset.loading = "1";
+            bodyEl.innerHTML = `<span style="color:#475569;">Summarizing ${escapeHtml((item && item.quarter) || "concall")} official PDF...</span>`;
+            fetchConcallSummary(stock, item)
+              .then((summary) => {
+                if (!activeCompanyData || activeCompanyData.symbol !== stock.symbol) return;
+                bodyEl.dataset.loaded = "1";
+                delete bodyEl.dataset.loading;
+                bodyEl.innerHTML = renderConcallSummaryHtml(summary);
+              })
+              .catch((err) => {
+                delete bodyEl.dataset.loading;
+                const pdfHref = (item && (item.transcriptUrl || item.presentationUrl)) || "";
+                const fallbackLink = pdfHref
+                  ? ` <a href="${escapeHtml(pdfHref)}" target="_blank" rel="noopener noreferrer" style="color:#1d4ed8; font-weight:600;">Open Official PDF</a>`
+                  : "";
+                bodyEl.innerHTML = `<span style="color:#b45309;">Could not generate AI summary right now (${escapeHtml((err && err.message) || "unavailable")}).${fallbackLink}</span>`;
+              });
           }
         });
       });
