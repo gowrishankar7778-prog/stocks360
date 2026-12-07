@@ -562,11 +562,43 @@ document.addEventListener("DOMContentLoaded", function () {
     return isFinite(n) ? n : NaN;
   }
 
-  function buildQuarterlyTableHtml(quarterlyResults, isLoading) {
+  function mergePeerCellHtml(entries) {
+    if (!Array.isArray(entries) || entries.length === 0) return "--";
+    if (entries.length === 1) return escapeHtml(String(entries[0].text));
+    return entries
+      .map(
+        (e, i) =>
+          `<div style="line-height:1.4;"><span style="font-weight:700; color:${i === 0 ? "#1d4ed8" : "#475569"};">${escapeHtml(e.symbol)}:</span> <span style="color:${e.color || "#0f172a"}; font-weight:${i === 0 ? "700" : "600"};">${escapeHtml(String(e.text))}</span></div>`
+      )
+      .join("");
+  }
+
+  function findMatchingPeriodItem(list, periodField, targetPeriod) {
+    if (!Array.isArray(list) || !targetPeriod) return null;
+    const norm = String(targetPeriod).trim().toLowerCase();
+    return list.find((item) => item && String(item[periodField] || "").trim().toLowerCase() === norm) || null;
+  }
+
+  function buildQuarterlyTableHtml(quarterlyResults, isLoading, mainSymbol, peerList) {
     if (!Array.isArray(quarterlyResults) || quarterlyResults.length === 0) {
       return `<div style="padding:16px; color:#64748b; background:#f8fafc; border-radius:8px;">${isLoading ? "Loading official NSE quarterly results..." : "Quarterly results pending exchange filing."}</div>`;
     }
     const cols = quarterlyResults.slice(-10);
+    const peers = Array.isArray(peerList) ? peerList : [];
+    const baseSym = mainSymbol || "Company";
+    const renderQCell = (q, field, prefix, colorFn) => {
+      const val = q[field];
+      const txt = val !== undefined && val !== null && val !== "" ? `${prefix}${val}` : "--";
+      if (peers.length === 0) return escapeHtml(String(txt));
+      const entries = [{ symbol: baseSym, text: txt, color: colorFn ? colorFn(val) : "#0f172a" }];
+      peers.forEach((p) => {
+        const match = findMatchingPeriodItem(p.quarterlyResults, "period", q.period);
+        const pv = match ? match[field] : null;
+        const pTxt = pv !== undefined && pv !== null && pv !== "" ? `${prefix}${pv}` : "--";
+        entries.push({ symbol: p.symbol, text: pTxt, color: colorFn ? colorFn(pv) : "#0f172a" });
+      });
+      return mergePeerCellHtml(entries);
+    };
     return `
       <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
         <table class="stocks360-data-table" id="company-quarterly-table" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:720px;">
@@ -579,35 +611,35 @@ document.addEventListener("DOMContentLoaded", function () {
           <tbody>
             <tr>
               <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; font-weight:600; white-space:nowrap;">Sales / Revenue</td>
-              ${cols.map(q => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">₹ ${escapeHtml(String(q.sales))}</td>`).join('')}
+              ${cols.map(q => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">${renderQCell(q, "sales", "₹ ")}</td>`).join('')}
             </tr>
             <tr>
               <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">Expenses</td>
-              ${cols.map(q => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; color:#64748b; white-space:nowrap;">₹ ${escapeHtml(String(q.expenses))}</td>`).join('')}
+              ${cols.map(q => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; color:#64748b; white-space:nowrap;">${renderQCell(q, "expenses", "₹ ")}</td>`).join('')}
             </tr>
             <tr>
               <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; font-weight:600; white-space:nowrap;">Operating Profit</td>
               ${cols.map(q => {
                 const n = parseClientFilingNum(q.operatingProfit);
                 const col = !isNaN(n) && n < 0 ? "#dc2626" : "#0f172a";
-                return `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-weight:600; color:${col}; white-space:nowrap;">₹ ${escapeHtml(String(q.operatingProfit))}</td>`;
+                return `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-weight:600; color:${col}; white-space:nowrap;">${renderQCell(q, "operatingProfit", "₹ ", (v) => { const x = parseClientFilingNum(v); return !isNaN(x) && x < 0 ? "#dc2626" : "#0f172a"; })}</td>`;
               }).join('')}
             </tr>
             <tr>
               <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">OPM %</td>
-              ${cols.map(q => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">${escapeHtml(String(q.opm))}</td>`).join('')}
+              ${cols.map(q => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">${renderQCell(q, "opm", "")}</td>`).join('')}
             </tr>
             <tr style="background:#fafafa;">
               <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; font-weight:700; color:#0f172a; white-space:nowrap;">Net Profit (PAT)</td>
               ${cols.map(q => {
                 const n = parseClientFilingNum(q.netProfit);
                 const col = !isNaN(n) && n < 0 ? "#dc2626" : "#16a34a";
-                return `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-weight:700; color:${col}; white-space:nowrap;">₹ ${escapeHtml(String(q.netProfit))}</td>`;
+                return `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-weight:700; color:${col}; white-space:nowrap;">${renderQCell(q, "netProfit", "₹ ", (v) => { const x = parseClientFilingNum(v); return !isNaN(x) && x < 0 ? "#dc2626" : "#16a34a"; })}</td>`;
               }).join('')}
             </tr>
             <tr>
               <td style="padding:10px 14px; white-space:nowrap;">EPS in Rs</td>
-              ${cols.map(q => `<td style="padding:10px 12px; text-align:right; white-space:nowrap;">${escapeHtml(String(q.eps))}</td>`).join('')}
+              ${cols.map(q => `<td style="padding:10px 12px; text-align:right; white-space:nowrap;">${renderQCell(q, "eps", "")}</td>`).join('')}
             </tr>
           </tbody>
         </table>
@@ -615,11 +647,26 @@ document.addEventListener("DOMContentLoaded", function () {
     `;
   }
 
-  function buildAnnualPnlTableHtml(annualPnl, isLoading) {
+  function buildAnnualPnlTableHtml(annualPnl, isLoading, mainSymbol, peerList) {
     if (!Array.isArray(annualPnl) || annualPnl.length === 0) {
       return `<div style="padding:16px; color:#64748b; background:#f8fafc; border-radius:8px;">${isLoading ? "Loading official NSE annual profit &amp; loss statements..." : "Annual profit &amp; loss statements pending official exchange filings."}</div>`;
     }
     const cols = annualPnl.slice(-4);
+    const peers = Array.isArray(peerList) ? peerList : [];
+    const baseSym = mainSymbol || "Company";
+    const renderACell = (a, field, prefix, colorFn) => {
+      const val = a[field];
+      const txt = val !== undefined && val !== null && val !== "" ? `${prefix}${val}` : "--";
+      if (peers.length === 0) return escapeHtml(String(txt));
+      const entries = [{ symbol: baseSym, text: txt, color: colorFn ? colorFn(val) : "#0f172a" }];
+      peers.forEach((p) => {
+        const match = findMatchingPeriodItem(p.annualPnl, "year", a.year);
+        const pv = match ? match[field] : null;
+        const pTxt = pv !== undefined && pv !== null && pv !== "" ? `${prefix}${pv}` : "--";
+        entries.push({ symbol: p.symbol, text: pTxt, color: colorFn ? colorFn(pv) : "#0f172a" });
+      });
+      return mergePeerCellHtml(entries);
+    };
     return `
       <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
         <table class="stocks360-data-table" id="company-annual-pnl-table" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:540px;">
@@ -632,35 +679,35 @@ document.addEventListener("DOMContentLoaded", function () {
           <tbody>
             <tr>
               <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; font-weight:600; white-space:nowrap;">Sales / Revenue</td>
-              ${cols.map(a => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">₹ ${escapeHtml(String(a.sales))}</td>`).join('')}
+              ${cols.map(a => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">${renderACell(a, "sales", "₹ ")}</td>`).join('')}
             </tr>
             <tr>
               <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">Expenses</td>
-              ${cols.map(a => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; color:#64748b; white-space:nowrap;">₹ ${escapeHtml(String(a.expenses))}</td>`).join('')}
+              ${cols.map(a => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; color:#64748b; white-space:nowrap;">${renderACell(a, "expenses", "₹ ")}</td>`).join('')}
             </tr>
             <tr>
               <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; font-weight:600; white-space:nowrap;">Operating Profit (PBT)</td>
               ${cols.map(a => {
                 const n = parseClientFilingNum(a.operatingProfit);
                 const col = !isNaN(n) && n < 0 ? "#dc2626" : "#0f172a";
-                return `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-weight:600; color:${col}; white-space:nowrap;">₹ ${escapeHtml(String(a.operatingProfit))}</td>`;
+                return `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-weight:600; color:${col}; white-space:nowrap;">${renderACell(a, "operatingProfit", "₹ ", (v) => { const x = parseClientFilingNum(v); return !isNaN(x) && x < 0 ? "#dc2626" : "#0f172a"; })}</td>`;
               }).join('')}
             </tr>
             <tr>
               <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">OPM %</td>
-              ${cols.map(a => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">${escapeHtml(String(a.opm))}</td>`).join('')}
+              ${cols.map(a => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">${renderACell(a, "opm", "")}</td>`).join('')}
             </tr>
             <tr style="background:#fafafa;">
               <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; font-weight:700; color:#0f172a; white-space:nowrap;">Net Profit (PAT)</td>
               ${cols.map(a => {
                 const n = parseClientFilingNum(a.netProfit);
                 const col = !isNaN(n) && n < 0 ? "#dc2626" : "#16a34a";
-                return `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-weight:700; color:${col}; white-space:nowrap;">₹ ${escapeHtml(String(a.netProfit))}</td>`;
+                return `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-weight:700; color:${col}; white-space:nowrap;">${renderACell(a, "netProfit", "₹ ", (v) => { const x = parseClientFilingNum(v); return !isNaN(x) && x < 0 ? "#dc2626" : "#16a34a"; })}</td>`;
               }).join('')}
             </tr>
             <tr>
               <td style="padding:10px 14px; white-space:nowrap;">EPS in Rs</td>
-              ${cols.map(a => `<td style="padding:10px 12px; text-align:right; white-space:nowrap;">${escapeHtml(String(a.eps))}</td>`).join('')}
+              ${cols.map(a => `<td style="padding:10px 12px; text-align:right; white-space:nowrap;">${renderACell(a, "eps", "")}</td>`).join('')}
             </tr>
           </tbody>
         </table>
@@ -668,11 +715,24 @@ document.addEventListener("DOMContentLoaded", function () {
     `;
   }
 
-  function buildBalanceSheetTableHtml(balanceSheet, isLoading) {
+  function buildBalanceSheetTableHtml(balanceSheet, isLoading, mainSymbol, peerList) {
     if (!Array.isArray(balanceSheet) || balanceSheet.length === 0) {
       return `<div style="padding:16px; color:#64748b; background:#f8fafc; border-radius:8px;">${isLoading ? "Loading official NSE XBRL balance sheet..." : "Balance sheet statements pending exchange filing."}</div>`;
     }
     const cols = balanceSheet.slice(-6);
+    const peers = Array.isArray(peerList) ? peerList : [];
+    const baseSym = mainSymbol || "Company";
+    const fmtBs = (v) => (v === "Nil" ? "Nil" : (v !== undefined && v !== null && v !== "" ? `₹ ${v}` : "--"));
+    const renderBsCell = (b, field) => {
+      const txt = fmtBs(b[field]);
+      if (peers.length === 0) return escapeHtml(String(txt));
+      const entries = [{ symbol: baseSym, text: txt }];
+      peers.forEach((p) => {
+        const match = findMatchingPeriodItem(p.balanceSheet, "year", b.year);
+        entries.push({ symbol: p.symbol, text: match ? fmtBs(match[field]) : "--" });
+      });
+      return mergePeerCellHtml(entries);
+    };
     return `
       <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
         <table class="stocks360-data-table" id="company-balancesheet-table" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:620px;">
@@ -685,39 +745,39 @@ document.addEventListener("DOMContentLoaded", function () {
           <tbody>
             <tr>
               <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">Equity Capital</td>
-              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">₹ ${escapeHtml(String(b.equityCapital))}</td>`).join('')}
+              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">${renderBsCell(b, "equityCapital")}</td>`).join('')}
             </tr>
             <tr>
               <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">Reserves &amp; Surplus</td>
-              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">₹ ${escapeHtml(String(b.reserves))}</td>`).join('')}
+              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">${renderBsCell(b, "reserves")}</td>`).join('')}
             </tr>
             <tr>
               <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; font-weight:600; white-space:nowrap;">Borrowings (Debt)</td>
-              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-weight:600; color:${b.borrowings === 'Nil' || b.borrowings === '0' ? '#16a34a' : '#0f172a'}; white-space:nowrap;">${b.borrowings === 'Nil' ? 'Nil' : '₹ ' + escapeHtml(String(b.borrowings))}</td>`).join('')}
+              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-weight:600; color:${b.borrowings === 'Nil' || b.borrowings === '0' ? '#16a34a' : '#0f172a'}; white-space:nowrap;">${renderBsCell(b, "borrowings")}</td>`).join('')}
             </tr>
             <tr>
               <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">Other Liabilities</td>
-              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; color:#64748b; white-space:nowrap;">₹ ${escapeHtml(String(b.otherLiabilities))}</td>`).join('')}
+              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; color:#64748b; white-space:nowrap;">${renderBsCell(b, "otherLiabilities")}</td>`).join('')}
             </tr>
             <tr style="background:#fafafa;">
               <td style="padding:10px 14px; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">Total Liabilities</td>
-              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">₹ ${escapeHtml(String(b.totalLiabilities))}</td>`).join('')}
+              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${renderBsCell(b, "totalLiabilities")}</td>`).join('')}
             </tr>
             <tr>
               <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">Fixed Assets</td>
-              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">₹ ${escapeHtml(String(b.fixedAssets))}</td>`).join('')}
+              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">${renderBsCell(b, "fixedAssets")}</td>`).join('')}
             </tr>
             <tr>
               <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">Investments</td>
-              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">₹ ${escapeHtml(String(b.investments))}</td>`).join('')}
+              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">${renderBsCell(b, "investments")}</td>`).join('')}
             </tr>
             <tr>
               <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">Other Assets</td>
-              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; color:#64748b; white-space:nowrap;">₹ ${escapeHtml(String(b.otherAssets))}</td>`).join('')}
+              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; color:#64748b; white-space:nowrap;">${renderBsCell(b, "otherAssets")}</td>`).join('')}
             </tr>
             <tr style="background:#fafafa;">
               <td style="padding:10px 14px; font-weight:700; white-space:nowrap;">Total Assets</td>
-              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; font-weight:700; white-space:nowrap;">₹ ${escapeHtml(String(b.totalAssets))}</td>`).join('')}
+              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; font-weight:700; white-space:nowrap;">${renderBsCell(b, "totalAssets")}</td>`).join('')}
             </tr>
           </tbody>
         </table>
@@ -725,11 +785,25 @@ document.addEventListener("DOMContentLoaded", function () {
     `;
   }
 
-  function buildCashFlowTableHtml(cashFlows, isLoading) {
+  function buildCashFlowTableHtml(cashFlows, isLoading, mainSymbol, peerList) {
     if (!Array.isArray(cashFlows) || cashFlows.length === 0) {
       return `<div style="padding:16px; color:#64748b; background:#f8fafc; border-radius:8px;">${isLoading ? "Loading official NSE XBRL cash flows..." : "Cash flow statements pending exchange filing."}</div>`;
     }
     const cols = cashFlows.slice(-6);
+    const peers = Array.isArray(peerList) ? peerList : [];
+    const baseSym = mainSymbol || "Company";
+    const renderCfCell = (c, field) => {
+      const raw = field === "netCash" ? (c.netCash ?? c.netCashFlow) : c[field];
+      const txt = raw !== undefined && raw !== null && raw !== "" ? `₹ ${raw}` : "--";
+      if (peers.length === 0) return escapeHtml(String(txt));
+      const entries = [{ symbol: baseSym, text: txt }];
+      peers.forEach((p) => {
+        const match = findMatchingPeriodItem(p.cashFlows, "year", c.year);
+        const pv = match ? (field === "netCash" ? (match.netCash ?? match.netCashFlow) : match[field]) : null;
+        entries.push({ symbol: p.symbol, text: pv !== undefined && pv !== null && pv !== "" ? `₹ ${pv}` : "--" });
+      });
+      return mergePeerCellHtml(entries);
+    };
     return `
       <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
         <table class="stocks360-data-table" id="company-cashflow-table" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:620px;">
@@ -745,16 +819,16 @@ document.addEventListener("DOMContentLoaded", function () {
               ${cols.map(c => {
                 const n = parseClientFilingNum(c.cfo);
                 const col = !isNaN(n) && n < 0 ? "#dc2626" : "#16a34a";
-                return `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-weight:600; color:${col}; white-space:nowrap;">₹ ${escapeHtml(String(c.cfo))}</td>`;
+                return `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-weight:600; color:${col}; white-space:nowrap;">${renderCfCell(c, "cfo")}</td>`;
               }).join('')}
             </tr>
             <tr>
               <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">Cash from Investing Activity (CFI)</td>
-              ${cols.map(c => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; color:#64748b; white-space:nowrap;">₹ ${escapeHtml(String(c.cfi))}</td>`).join('')}
+              ${cols.map(c => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; color:#64748b; white-space:nowrap;">${renderCfCell(c, "cfi")}</td>`).join('')}
             </tr>
             <tr>
               <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">Cash from Financing Activity (CFF)</td>
-              ${cols.map(c => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; color:#64748b; white-space:nowrap;">₹ ${escapeHtml(String(c.cff))}</td>`).join('')}
+              ${cols.map(c => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; color:#64748b; white-space:nowrap;">${renderCfCell(c, "cff")}</td>`).join('')}
             </tr>
             <tr style="background:#fafafa;">
               <td style="padding:10px 14px; font-weight:700; white-space:nowrap;">Net Cash Flow</td>
@@ -762,7 +836,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 const val = c.netCash ?? c.netCashFlow ?? '--';
                 const n = parseClientFilingNum(val);
                 const col = !isNaN(n) && n < 0 ? "#dc2626" : "#0f172a";
-                return `<td style="padding:10px 12px; text-align:right; font-weight:700; color:${col}; white-space:nowrap;">₹ ${escapeHtml(String(val))}</td>`;
+                return `<td style="padding:10px 12px; text-align:right; font-weight:700; color:${col}; white-space:nowrap;">${renderCfCell(c, "netCash")}</td>`;
               }).join('')}
             </tr>
           </tbody>
@@ -782,7 +856,8 @@ document.addEventListener("DOMContentLoaded", function () {
     return { label: s, sortKey: 0 };
   }
 
-  function buildFinancialRatiosTableHtml(stock, isLoading) {
+  function buildFinancialRatiosTableHtml(stock, isLoading, peerList) {
+    const peers = Array.isArray(peerList) ? peerList : [];
     const qrList = Array.isArray(stock && stock.quarterlyResults) ? stock.quarterlyResults : [];
     const pnlList = Array.isArray(stock && stock.annualPnl) ? stock.annualPnl : [];
     const bsList = Array.isArray(stock && stock.balanceSheet) ? stock.balanceSheet : [];
@@ -973,15 +1048,40 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const qRowsHtml = quarterlyRows
       .map((r, idx) => {
-        const vPrev = extractQMetric(prevQ, r.key);
-        const vLatest = extractQMetric(latestQ, r.key);
-        const vSameYr = extractQMetric(sameQLastYr, r.key);
+        if (peers.length === 0) {
+          const vPrev = extractQMetric(prevQ, r.key);
+          const vLatest = extractQMetric(latestQ, r.key);
+          const vSameYr = extractQMetric(sameQLastYr, r.key);
+          return `
+            <tr style="background:${idx % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
+              <th scope="row" style="padding:10px 14px; text-align:left; font-weight:600; color:#0f172a; white-space:nowrap;">${r.label}</th>
+              <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${formatInlineCompareCell(vPrev, vLatest, r.fmt, r.mode, r.higherIsBetter)}</td>
+              <td style="padding:10px 12px; text-align:right; font-weight:700; color:#0f172a; white-space:nowrap;">${vLatest !== null ? escapeHtml(r.fmt(vLatest)) : '<span style="color:#94a3b8;">--</span>'}</td>
+              <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${formatInlineCompareCell(vSameYr, vLatest, r.fmt, r.mode, r.higherIsBetter)}</td>
+            </tr>`;
+        }
+        const allCos = [stock, ...peers];
+        const prevEntries = [];
+        const latEntries = [];
+        const sameEntries = [];
+        allCos.forEach((co) => {
+          const qArr = Array.isArray(co.quarterlyResults) ? co.quarterlyResults : [];
+          const pMatch = prevQ && prevQ.period ? findMatchingPeriodItem(qArr, "period", prevQ.period) : null;
+          const lMatch = latestQ && latestQ.period ? findMatchingPeriodItem(qArr, "period", latestQ.period) : null;
+          const sMatch = sameQLastYr && sameQLastYr.period ? findMatchingPeriodItem(qArr, "period", sameQLastYr.period) : null;
+          const vp = extractQMetric(pMatch, r.key);
+          const vl = extractQMetric(lMatch, r.key);
+          const vs = extractQMetric(sMatch, r.key);
+          prevEntries.push({ symbol: co.symbol, text: vp !== null ? r.fmt(vp) : "--" });
+          latEntries.push({ symbol: co.symbol, text: vl !== null ? r.fmt(vl) : "--" });
+          sameEntries.push({ symbol: co.symbol, text: vs !== null ? r.fmt(vs) : "--" });
+        });
         return `
           <tr style="background:${idx % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
             <th scope="row" style="padding:10px 14px; text-align:left; font-weight:600; color:#0f172a; white-space:nowrap;">${r.label}</th>
-            <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${formatInlineCompareCell(vPrev, vLatest, r.fmt, r.mode, r.higherIsBetter)}</td>
-            <td style="padding:10px 12px; text-align:right; font-weight:700; color:#0f172a; white-space:nowrap;">${vLatest !== null ? escapeHtml(r.fmt(vLatest)) : '<span style="color:#94a3b8;">--</span>'}</td>
-            <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${formatInlineCompareCell(vSameYr, vLatest, r.fmt, r.mode, r.higherIsBetter)}</td>
+            <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${mergePeerCellHtml(prevEntries)}</td>
+            <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${mergePeerCellHtml(latEntries)}</td>
+            <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${mergePeerCellHtml(sameEntries)}</td>
           </tr>`;
       })
       .join("");
@@ -991,15 +1091,52 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const aRowsHtml = annualRatioRows
       .map((r, idx) => {
-        const vPrev = prevAnnMetrics[r.key] !== undefined ? prevAnnMetrics[r.key] : null;
-        const vLatest = latestAnnMetrics[r.key] !== undefined ? latestAnnMetrics[r.key] : null;
-        const deltaBadge = buildDeltaBadge(vPrev, vLatest, r.mode, r.higherIsBetter) || `<span style="color:#94a3b8;">--</span>`;
+        if (peers.length === 0) {
+          const vPrev = prevAnnMetrics[r.key] !== undefined ? prevAnnMetrics[r.key] : null;
+          const vLatest = latestAnnMetrics[r.key] !== undefined ? latestAnnMetrics[r.key] : null;
+          const deltaBadge = buildDeltaBadge(vPrev, vLatest, r.mode, r.higherIsBetter) || `<span style="color:#94a3b8;">--</span>`;
+          return `
+            <tr style="background:${idx % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
+              <th scope="row" style="padding:10px 14px; text-align:left; font-weight:600; color:#0f172a; white-space:nowrap;">${r.label}</th>
+              <td style="padding:10px 12px; text-align:right; font-weight:600; color:${vPrev === null ? "#94a3b8" : "#0f172a"}; white-space:nowrap;">${vPrev !== null ? escapeHtml(r.fmt(vPrev)) : "--"}</td>
+              <td style="padding:10px 12px; text-align:right; font-weight:700; color:${vLatest === null ? "#94a3b8" : "#0f172a"}; white-space:nowrap;">${vLatest !== null ? escapeHtml(r.fmt(vLatest)) : "--"}</td>
+              <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${deltaBadge}</td>
+            </tr>`;
+        }
+        const allCos = [stock, ...peers];
+        const prevEntries = [];
+        const latEntries = [];
+        const yoyEntries = [];
+        allCos.forEach((co) => {
+          const coPnl = Array.isArray(co.annualPnl) ? co.annualPnl : [];
+          const coBs = Array.isArray(co.balanceSheet) ? co.balanceSheet : [];
+          const coCf = Array.isArray(co.cashFlows) ? co.cashFlows : [];
+          const coPrevCol = prevAnnual ? {
+            pnl: findMatchingPeriodItem(coPnl, "year", prevAnnual.label),
+            bs: findMatchingPeriodItem(coBs, "year", prevAnnual.label),
+            cf: findMatchingPeriodItem(coCf, "year", prevAnnual.label)
+          } : null;
+          const coLatCol = latestAnnual ? {
+            pnl: findMatchingPeriodItem(coPnl, "year", latestAnnual.label),
+            bs: findMatchingPeriodItem(coBs, "year", latestAnnual.label),
+            cf: findMatchingPeriodItem(coCf, "year", latestAnnual.label)
+          } : null;
+          const pm = computeAnnualMetrics(coPrevCol);
+          const lm = computeAnnualMetrics(coLatCol);
+          const vp = pm[r.key] !== undefined ? pm[r.key] : null;
+          const vl = lm[r.key] !== undefined ? lm[r.key] : null;
+          prevEntries.push({ symbol: co.symbol, text: vp !== null ? r.fmt(vp) : "--" });
+          latEntries.push({ symbol: co.symbol, text: vl !== null ? r.fmt(vl) : "--" });
+          const diff = vp !== null && vl !== null ? vl - vp : null;
+          const diffStr = diff === null ? "--" : (r.mode === "absDays" ? `${Math.round(diff) > 0 ? "+" : ""}${Math.round(diff)}d` : r.mode === "absPct" ? `${diff > 0 ? "+" : ""}${diff.toFixed(1)}%` : `${diff > 0 ? "+" : ""}${diff.toFixed(2)}x`);
+          yoyEntries.push({ symbol: co.symbol, text: diffStr });
+        });
         return `
           <tr style="background:${idx % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
             <th scope="row" style="padding:10px 14px; text-align:left; font-weight:600; color:#0f172a; white-space:nowrap;">${r.label}</th>
-            <td style="padding:10px 12px; text-align:right; font-weight:600; color:${vPrev === null ? "#94a3b8" : "#0f172a"}; white-space:nowrap;">${vPrev !== null ? escapeHtml(r.fmt(vPrev)) : "--"}</td>
-            <td style="padding:10px 12px; text-align:right; font-weight:700; color:${vLatest === null ? "#94a3b8" : "#0f172a"}; white-space:nowrap;">${vLatest !== null ? escapeHtml(r.fmt(vLatest)) : "--"}</td>
-            <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${deltaBadge}</td>
+            <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${mergePeerCellHtml(prevEntries)}</td>
+            <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${mergePeerCellHtml(latEntries)}</td>
+            <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${mergePeerCellHtml(yoyEntries)}</td>
           </tr>`;
       })
       .join("");
@@ -2014,9 +2151,15 @@ document.addEventListener("DOMContentLoaded", function () {
       : "--";
   }
 
-  function buildComprehensiveTechnicalsHtml(stock, isLoading) {
+  function buildComprehensiveTechnicalsHtml(stock, isLoading, peerSelMap) {
     const isBseOnly = stock && stock.exchanges === "BSE";
     const tech = !isBseOnly && stock && stock.technicals && typeof stock.technicals === "object" ? stock.technicals : null;
+    const selMap = peerSelMap && typeof peerSelMap === "object" ? peerSelMap : {};
+    const dataset = getStockDataset();
+    const resolvePeers = (k) =>
+      (Array.isArray(selMap[k]) ? selMap[k] : [])
+        .map((sym) => dataset.find((s) => s && s.symbol && s.symbol.toUpperCase() === sym.toUpperCase()))
+        .filter(Boolean);
 
     if (isBseOnly || !tech) {
       const statusNote = !isBseOnly && isLoading
@@ -2054,6 +2197,7 @@ document.addEventListener("DOMContentLoaded", function () {
       `;
     }
 
+    const maPeers = resolvePeers("tech-ma");
     const maPeriods = [5, 10, 20, 26, 30, 50, 100, 200];
     const maMap = tech.movingAverages || {};
     const maRowsHtml = maPeriods
@@ -2062,12 +2206,24 @@ document.addEventListener("DOMContentLoaded", function () {
         const bg = idx % 2 === 0 ? "#ffffff" : "#f8fafc";
         const smaTxt = typeof row.sma === "number" ? `₹ ${formatInrPrice(row.sma)}` : "--";
         const emaTxt = typeof row.ema === "number" ? `₹ ${formatInrPrice(row.ema)}` : "--";
+        const smaCell = maPeers.length === 0
+          ? smaTxt
+          : mergePeerCellHtml([{ symbol: stock.symbol, text: smaTxt }, ...maPeers.map((pr) => {
+              const v = pr.technicals?.movingAverages?.[String(p)]?.sma;
+              return { symbol: pr.symbol, text: typeof v === "number" ? `₹ ${formatInrPrice(v)}` : "--" };
+            })]);
+        const emaCell = maPeers.length === 0
+          ? emaTxt
+          : mergePeerCellHtml([{ symbol: stock.symbol, text: emaTxt }, ...maPeers.map((pr) => {
+              const v = pr.technicals?.movingAverages?.[String(p)]?.ema;
+              return { symbol: pr.symbol, text: typeof v === "number" ? `₹ ${formatInrPrice(v)}` : "--" };
+            })]);
         return `
           <tr style="background:${bg}; border-bottom:1px solid #f1f5f9;">
             <td style="padding:9px 12px; font-weight:700; color:#0f172a; white-space:nowrap;">${p}-Day</td>
-            <td style="padding:9px 12px; text-align:right; font-weight:700; color:#0f172a; white-space:nowrap;">${smaTxt}</td>
+            <td style="padding:9px 12px; text-align:right; font-weight:700; color:#0f172a; white-space:nowrap;">${smaCell}</td>
             <td style="padding:9px 12px; text-align:center;">${renderVerdictBadge(row.smaVerdict || "Insufficient Data")}</td>
-            <td style="padding:9px 12px; text-align:right; font-weight:700; color:#0f172a; white-space:nowrap;">${emaTxt}</td>
+            <td style="padding:9px 12px; text-align:right; font-weight:700; color:#0f172a; white-space:nowrap;">${emaCell}</td>
             <td style="padding:9px 12px; text-align:center;">${renderVerdictBadge(row.emaVerdict || "Insufficient Data")}</td>
           </tr>
         `;
@@ -2134,24 +2290,28 @@ document.addEventListener("DOMContentLoaded", function () {
       ? (deliv >= 50 ? "High Accumulation" : deliv >= 35 ? "Moderate Delivery" : "Low Delivery")
       : (volSurge !== null ? (volSurge >= 1.25 ? "Volume Surge" : "Normal Volume") : "Neutral");
 
+    const indPeers = resolvePeers("tech-indicators");
     const indicatorRows = [
-      { name: "RSI (14)", value: rsi !== null ? rsi.toFixed(2) : "--", verdict: rsiVerdict },
-      { name: "MACD (12, 26, 9)", value: macdVal, verdict: macdVerdict },
-      { name: "Bollinger Bands (20, 2)", value: bbVal, verdict: bbVerdict },
-      { name: "ADX (14)", value: adxVal, verdict: adxVerdict },
-      { name: "ATR (14)", value: atrVal, verdict: atrVerdict },
-      { name: "Stochastic (14, 3)", value: stochVal, verdict: stochVerdict },
-      { name: "ROC (14-Day)", value: rocVal, verdict: rocVerdict },
-      { name: "Delivery % & Volume Surge", value: delivVal, verdict: delivVerdict }
+      { name: "RSI (14)", value: rsi !== null ? rsi.toFixed(2) : "--", verdict: rsiVerdict, peerVal: (pr) => typeof pr.rsi14 === "number" ? pr.rsi14.toFixed(2) : "--" },
+      { name: "MACD (12, 26, 9)", value: macdVal, verdict: macdVerdict, peerVal: (pr) => typeof pr.macdHist === "number" ? `Hist: ${pr.macdHist >= 0 ? "+" : ""}${pr.macdHist.toFixed(2)}` : "--" },
+      { name: "Bollinger Bands (20, 2)", value: bbVal, verdict: bbVerdict, peerVal: (pr) => typeof pr.bbPct === "number" ? `${pr.bbPct.toFixed(0)}%` : "--" },
+      { name: "ADX (14)", value: adxVal, verdict: adxVerdict, peerVal: (pr) => typeof pr.adx14 === "number" ? pr.adx14.toFixed(1) : "--" },
+      { name: "ATR (14)", value: atrVal, verdict: atrVerdict, peerVal: (pr) => typeof pr.atrPct === "number" ? `${pr.atrPct.toFixed(2)}%` : "--" },
+      { name: "Stochastic (14, 3)", value: stochVal, verdict: stochVerdict, peerVal: (pr) => typeof pr.stochK === "number" ? `%K: ${pr.stochK.toFixed(1)}` : "--" },
+      { name: "ROC (14-Day)", value: rocVal, verdict: rocVerdict, peerVal: (pr) => typeof pr.roc14 === "number" ? `${pr.roc14.toFixed(2)}%` : "--" },
+      { name: "Delivery % & Volume Surge", value: delivVal, verdict: delivVerdict, peerVal: (pr) => typeof pr.deliveryPct === "number" && pr.deliveryPct > 0 ? `${pr.deliveryPct.toFixed(1)}%` : "--" }
     ];
 
     const indicatorRowsHtml = indicatorRows
       .map((r, idx) => {
         const bg = idx % 2 === 0 ? "#ffffff" : "#f8fafc";
+        const valCell = indPeers.length === 0
+          ? escapeHtml(r.value)
+          : mergePeerCellHtml([{ symbol: stock.symbol, text: r.value }, ...indPeers.map((pr) => ({ symbol: pr.symbol, text: r.peerVal(pr) }))]);
         return `
           <tr style="background:${bg}; border-bottom:1px solid #f1f5f9;">
             <td style="padding:9px 12px; font-weight:700; color:#0f172a; white-space:nowrap;">${escapeHtml(r.name)}</td>
-            <td style="padding:9px 12px; text-align:right; font-weight:700; color:#0f172a; white-space:nowrap;">${escapeHtml(r.value)}</td>
+            <td style="padding:9px 12px; text-align:right; font-weight:700; color:#0f172a; white-space:nowrap;">${valCell}</td>
             <td style="padding:9px 12px; text-align:center;">${renderVerdictBadge(r.verdict)}</td>
           </tr>
         `;
@@ -2269,14 +2429,29 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     ];
 
+    const dvPeers = resolvePeers("tech-delivery");
     const dvTrendRowsHtml = dvTrendRows
       .map((r, idx) => {
         const bg = idx % 2 === 0 ? "#ffffff" : "#f8fafc";
+        const volCell = dvPeers.length === 0 ? r.vol : mergePeerCellHtml([
+          { symbol: stock.symbol, text: r.vol },
+          ...dvPeers.map((pr) => {
+            const pv = idx === 0 ? pr.volume : idx === 1 ? pr.volAvg5d : idx === 2 ? pr.volAvg10d : pr.volAvg20d;
+            return { symbol: pr.symbol, text: typeof pv === "number" && pv > 0 ? pv.toLocaleString("en-IN") : "--" };
+          })
+        ]);
+        const delivCell = dvPeers.length === 0 ? r.deliv : mergePeerCellHtml([
+          { symbol: stock.symbol, text: r.deliv },
+          ...dvPeers.map((pr) => {
+            const pd = idx === 0 ? pr.deliveryPct : idx === 1 ? pr.deliveryAvg5d : idx === 2 ? pr.deliveryAvg10d : pr.deliveryAvg20d;
+            return { symbol: pr.symbol, text: typeof pd === "number" && pd > 0 ? `${pd.toFixed(2)}%` : "--" };
+          })
+        ]);
         return `
           <tr style="background:${bg}; border-bottom:1px solid #f1f5f9;">
             <td style="padding:9px 12px; font-weight:700; color:#1e293b;">${r.period}</td>
-            <td style="padding:9px 12px; text-align:right; color:#0f172a; font-weight:600;">${r.vol}</td>
-            <td style="padding:9px 12px; text-align:right; color:#2563eb; font-weight:700;">${r.deliv}</td>
+            <td style="padding:9px 12px; text-align:right; color:#0f172a; font-weight:600;">${volCell}</td>
+            <td style="padding:9px 12px; text-align:right; color:#2563eb; font-weight:700;">${delivCell}</td>
             <td style="padding:9px 12px; text-align:center;">${renderVerdictBadge(r.verdict)}</td>
           </tr>
         `;
@@ -2291,8 +2466,11 @@ document.addEventListener("DOMContentLoaded", function () {
         </div>
       </div>
 
-      <h4 style="font-size:1.05rem; color:#0f172a; margin:0 0 10px 0; font-weight:800;">Moving Averages</h4>
-      <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin:0 0 10px 0;">
+        <h4 style="font-size:1.05rem; color:#0f172a; margin:0; font-weight:800;">Moving Averages</h4>
+        ${buildPeerCompareControlHtml("tech-ma", "Compare Moving Averages", stock, selMap["tech-ma"])}
+      </div>
+      <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:20px;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:560px;">
           <thead>
             <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
@@ -2308,10 +2486,12 @@ document.addEventListener("DOMContentLoaded", function () {
           </tbody>
         </table>
       </div>
-      ${buildPeerCompareControlHtml("tech-ma", "Compare Moving Averages with Peers", stock)}
 
-      <h4 style="font-size:1.05rem; color:#0f172a; margin:0 0 10px 0; font-weight:800;">Indicators</h4>
-      <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin:0 0 10px 0;">
+        <h4 style="font-size:1.05rem; color:#0f172a; margin:0; font-weight:800;">Indicators</h4>
+        ${buildPeerCompareControlHtml("tech-indicators", "Compare Indicators", stock, selMap["tech-indicators"])}
+      </div>
+      <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:20px;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:500px;">
           <thead>
             <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
@@ -2325,10 +2505,12 @@ document.addEventListener("DOMContentLoaded", function () {
           </tbody>
         </table>
       </div>
-      ${buildPeerCompareControlHtml("tech-indicators", "Compare Indicators with Peers", stock)}
 
-      <h4 style="font-size:1.05rem; color:#0f172a; margin:0 0 10px 0; font-weight:800;">Delivery &amp; Volume Trends</h4>
-      <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin:0 0 10px 0;">
+        <h4 style="font-size:1.05rem; color:#0f172a; margin:0; font-weight:800;">Delivery &amp; Volume Trends</h4>
+        ${buildPeerCompareControlHtml("tech-delivery", "Compare Delivery & Volume", stock, selMap["tech-delivery"])}
+      </div>
+      <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:20px;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:520px;">
           <thead>
             <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
@@ -2343,15 +2525,13 @@ document.addEventListener("DOMContentLoaded", function () {
           </tbody>
         </table>
       </div>
-      ${buildPeerCompareControlHtml("tech-delivery", "Compare Delivery & Volume Trends with Peers", stock)}
 
       ${(fibTableHtml || pivTableHtml) ? `
         <h4 style="font-size:1.05rem; color:#0f172a; margin:0 0 10px 0; font-weight:800;">Fibonacci Retracement &amp; Pivot Levels</h4>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:16px; margin-bottom:10px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:16px;">
           ${fibTableHtml ? `<div>${fibTableHtml}</div>` : ""}
           ${pivTableHtml ? `<div>${pivTableHtml}</div>` : ""}
         </div>
-        ${buildPeerCompareControlHtml("tech-pivots", "Compare Pivot & Fibonacci Levels with Peers", stock)}
       ` : ""}
     `;
   }
@@ -2376,60 +2556,67 @@ document.addEventListener("DOMContentLoaded", function () {
     return peers.sort((a, b) => score(b) - score(a)).slice(0, limit);
   }
 
-  function buildPeerCompareControlHtml(sectionKey, btnLabel, stock) {
+  function buildPeerCompareControlHtml(sectionKey, btnLabel, stock, selectedPeers) {
     if (!stock || stock.exchanges === "BSE") return "";
     const candidates = getIndustryPeerCandidates(stock, 5);
     if (candidates.length === 0) return "";
-    const panelId = `peer-cmp-panel-${sectionKey}`;
-    const checkboxesHtml = candidates
-      .map((p, idx) => `
-        <label style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; font-size:0.82rem; font-weight:600; color:#0f172a; cursor:pointer;">
-          <input type="checkbox" class="peer-cmp-checkbox" data-section="${escapeHtml(sectionKey)}" value="${escapeHtml(p.symbol)}" ${idx === 0 ? "checked" : ""}>
-          <span>${escapeHtml(p.symbol)}</span>
-        </label>
-      `)
-      .join("");
+    const selected = Array.isArray(selectedPeers) ? selectedPeers : [];
+    const btnId = `peer-combo-btn-${sectionKey}`;
+    const listId = `peer-combo-list-${sectionKey}`;
+    const activeText = selected.length > 0 ? `Compare: ${selected.join(", ")}` : (btnLabel || "Compare with Peers");
 
     return `
-      <div class="peer-compare-block" data-peer-section="${escapeHtml(sectionKey)}" style="margin:0 0 18px 0;">
-        <button type="button" class="peer-compare-toggle-btn" data-section="${escapeHtml(sectionKey)}" aria-expanded="false" aria-controls="${panelId}" style="padding:7px 14px; border-radius:8px; border:1px solid #bfdbfe; background:#eff6ff; color:#1d4ed8; font-weight:700; font-size:0.84rem; cursor:pointer;">
-          ${escapeHtml(btnLabel)}
+      <div class="deals-combo-wrapper peer-compare-block" data-peer-section="${escapeHtml(sectionKey)}" style="position:relative; display:inline-block;">
+        <button
+          type="button"
+          id="${btnId}"
+          class="deals-combo-btn peer-compare-toggle-btn"
+          data-section="${escapeHtml(sectionKey)}"
+          data-rest-label="${escapeHtml(btnLabel || "Compare with Peers")}"
+          aria-haspopup="listbox"
+          aria-expanded="false"
+          aria-controls="${listId}"
+          style="padding:7px 14px; border:1px solid #2563eb; border-radius:8px; font-weight:700; background:${selected.length > 0 ? "#eff6ff" : "#ffffff"}; color:#1e3a8a; font-size:0.84rem; cursor:pointer; display:inline-flex; align-items:center; justify-content:space-between; gap:8px;"
+        >
+          <span class="peer-combo-btn-text">${escapeHtml(activeText)}</span>
         </button>
-        <div id="${panelId}" class="peer-compare-panel" hidden style="margin-top:10px; padding:14px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px;">
-          <fieldset style="border:none; margin:0 0 10px 0; padding:0;">
-            <legend style="font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:8px;">
-              Select up to 2 peers to compare with ${escapeHtml(stock.symbol)}:
-            </legend>
-            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-              ${checkboxesHtml}
-            </div>
-          </fieldset>
-          <div class="peer-compare-table-host" data-section="${escapeHtml(sectionKey)}"></div>
+        <div
+          id="${listId}"
+          class="peer-compare-listbox"
+          role="listbox"
+          aria-multiselectable="true"
+          aria-label="Compare ${escapeHtml(sectionKey)} peers"
+          hidden
+          style="position:absolute; top:calc(100% + 4px); right:0; min-width:240px; max-width:300px; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 10px 24px rgba(15,23,42,0.14); z-index:200; padding:6px;"
+        >
+          ${candidates
+            .map((p) => {
+              const isSel = selected.includes(p.symbol);
+              return `
+                <label role="option" aria-selected="${isSel ? "true" : "false"}" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; cursor:pointer; font-size:0.84rem; font-weight:600; color:#0f172a; background:${isSel ? "#eff6ff" : "transparent"};">
+                  <input type="checkbox" class="peer-cmp-checkbox" data-section="${escapeHtml(sectionKey)}" value="${escapeHtml(p.symbol)}" ${isSel ? "checked" : ""}>
+                  <span>${escapeHtml(p.symbol)}${p.name ? ` — ${escapeHtml(String(p.name).slice(0, 22))}` : ""}</span>
+                </label>
+              `;
+            })
+            .join("")}
         </div>
       </div>
     `;
   }
 
-  async function renderPeerCompareSectionTable(sectionKey, stock, peerSymbols, hostEl) {
-    if (!hostEl) return;
-    if (!Array.isArray(peerSymbols) || peerSymbols.length === 0) {
-      hostEl.innerHTML = `<div style="font-size:0.84rem; color:#64748b;">Select at least 1 peer above to compare.</div>`;
-      return;
-    }
+  async function applyPeerMergeToSection(sectionKey, stock, selectedSyms) {
     const dataset = getStockDataset();
-    const peerStocks = peerSymbols
+    const peerStocks = (Array.isArray(selectedSyms) ? selectedSyms : [])
       .map((sym) => dataset.find((s) => s.symbol.toUpperCase() === sym.toUpperCase()))
       .filter(Boolean);
-    const cols = [stock, ...peerStocks];
 
-    const needsProfile = sectionKey === "tech-ma" || sectionKey === "tech-pivots" || sectionKey.startsWith("fin-");
-    if (needsProfile) {
-      hostEl.innerHTML = `<div style="font-size:0.84rem; color:#475569;">Loading peer exchange filings...</div>`;
+    if (peerStocks.length > 0 && (sectionKey.startsWith("fin-") || sectionKey === "tech-ma" || sectionKey === "tech-pivots")) {
       await Promise.all(
-        cols.map((c) => {
-          const alreadyHasFin = !sectionKey.startsWith("fin-") || (Array.isArray(c.quarterlyResults) && c.quarterlyResults.length > 0 && Array.isArray(c.balanceSheet));
-          const alreadyHasTech = (sectionKey !== "tech-ma" && sectionKey !== "tech-pivots") || Boolean(c.technicals);
-          if (alreadyHasFin && alreadyHasTech) return Promise.resolve();
+        peerStocks.map((c) => {
+          const hasFin = !sectionKey.startsWith("fin-") || (Array.isArray(c.quarterlyResults) && c.quarterlyResults.length > 0 && Array.isArray(c.balanceSheet));
+          const hasTech = (sectionKey !== "tech-ma" && sectionKey !== "tech-pivots") || Boolean(c.technicals);
+          if (hasFin && hasTech) return Promise.resolve();
           return loadVerifiedProfile(c.symbol).then((prof) => {
             if (!prof) return;
             if (prof.technicals) c.technicals = prof.technicals;
@@ -2443,190 +2630,37 @@ document.addEventListener("DOMContentLoaded", function () {
       if (!activeCompanyData || activeCompanyData.symbol !== stock.symbol) return;
     }
 
-    let colHeaders = cols.map((c, idx) => ({ label: c.symbol, isPrimary: idx === 0 }));
-    let rows = [];
-
-    if (sectionKey === "fin-quarterly" || sectionKey === "fin-annual-pnl" || sectionKey === "fin-balancesheet" || sectionKey === "fin-cashflow") {
-      const listProp =
-        sectionKey === "fin-quarterly" ? "quarterlyResults" :
-        sectionKey === "fin-annual-pnl" ? "annualPnl" :
-        sectionKey === "fin-balancesheet" ? "balanceSheet" : "cashFlows";
-      const periodKey = sectionKey === "fin-quarterly" ? "period" : "year";
-      const flatSlices = [];
-      cols.forEach((c, cIdx) => {
-        const arr = Array.isArray(c[listProp]) ? c[listProp].slice(-4) : [];
-        arr.forEach((item) => {
-          flatSlices.push({
-            stockIdx: cIdx,
-            header: `${c.symbol} ${(item && item[periodKey]) || "--"}`,
-            item: item || {}
-          });
-        });
-      });
-
-      if (flatSlices.length === 0) {
-        hostEl.innerHTML = `<div style="font-size:0.84rem; color:#64748b;">Official statements pending for selected peers.</div>`;
-        return;
-      }
-
-      colHeaders = flatSlices.map((s) => ({ label: s.header, isPrimary: s.stockIdx === 0 }));
-      const metricDefs =
-        sectionKey === "fin-quarterly" || sectionKey === "fin-annual-pnl"
-          ? [
-              ["Sales (₹ Cr)", "sales", "₹ "],
-              ["Expenses (₹ Cr)", "expenses", "₹ "],
-              ["Operating Profit (₹ Cr)", "operatingProfit", "₹ "],
-              ["OPM %", "opm", ""],
-              ["Net Profit (₹ Cr)", "netProfit", "₹ "],
-              ["EPS", "eps", ""]
-            ]
-          : sectionKey === "fin-balancesheet"
-          ? [
-              ["Equity Capital (₹ Cr)", "equityCapital", "₹ "],
-              ["Reserves (₹ Cr)", "reserves", "₹ "],
-              ["Borrowings (₹ Cr)", "borrowings", "₹ "],
-              ["Fixed Assets (₹ Cr)", "fixedAssets", "₹ "],
-              ["Total Assets (₹ Cr)", "totalAssets", "₹ "]
-            ]
-          : [
-              ["Operating Cash Flow (₹ Cr)", "cfo", "₹ "],
-              ["Investing Cash Flow (₹ Cr)", "cfi", "₹ "],
-              ["Financing Cash Flow (₹ Cr)", "cff", "₹ "],
-              ["Net Cash Flow (₹ Cr)", "netCash", "₹ "]
-            ];
-
-      rows = metricDefs.map(([label, field, prefix]) => ({
-        label,
-        vals: flatSlices.map((s) => {
-          const raw = field === "netCash" ? (s.item.netCash ?? s.item.netCashFlow) : s.item[field];
-          return raw !== undefined && raw !== null && raw !== "" ? `${prefix}${raw}` : "--";
-        })
-      }));
+    if (sectionKey === "fin-quarterly") {
+      const el = document.getElementById("company-quarterly-container");
+      if (el) el.innerHTML = buildQuarterlyTableHtml(stock.quarterlyResults, false, stock.symbol, peerStocks);
+    } else if (sectionKey === "fin-annual-pnl") {
+      const el = document.getElementById("company-annual-pnl-container");
+      if (el) el.innerHTML = buildAnnualPnlTableHtml(stock.annualPnl, false, stock.symbol, peerStocks);
+    } else if (sectionKey === "fin-balancesheet") {
+      const el = document.getElementById("company-balancesheet-container");
+      if (el) el.innerHTML = buildBalanceSheetTableHtml(stock.balanceSheet, false, stock.symbol, peerStocks);
+    } else if (sectionKey === "fin-cashflow") {
+      const el = document.getElementById("company-cashflow-container");
+      if (el) el.innerHTML = buildCashFlowTableHtml(stock.cashFlows, false, stock.symbol, peerStocks);
     } else if (sectionKey === "fin-ratios") {
-      const latestRatiosFor = (c) => {
-        const qr = Array.isArray(c.quarterlyResults) ? c.quarterlyResults : [];
-        const lq = qr.length ? qr[qr.length - 1] : null;
-        const pnl = Array.isArray(c.annualPnl) ? c.annualPnl.filter((r) => r && r.year && !/^ttm$/i.test(String(r.year))) : [];
-        const bs = Array.isArray(c.balanceSheet) ? c.balanceSheet : [];
-        const cf = Array.isArray(c.cashFlows) ? c.cashFlows : [];
-        const lp = pnl.length ? pnl[pnl.length - 1] : {};
-        const lb = bs.length ? bs[bs.length - 1] : {};
-        const lc = cf.length ? cf[cf.length - 1] : {};
-        const aSales = parseClientFilingNum(lp.sales);
-        const aOp = parseClientFilingNum(lp.operatingProfit);
-        const aPat = parseClientFilingNum(lp.netProfit);
-        const eq = (parseClientFilingNum(lb.equityCapital) || 0) + (parseClientFilingNum(lb.reserves) || 0);
-        const bor = parseClientFilingNum(lb.borrowings) || 0;
-        const ta = parseClientFilingNum(lb.totalAssets);
-        const cfo = parseClientFilingNum(lc.cfo);
-        return {
-          period: (lq && lq.period) || lb.year || "Latest",
-          qSales: lq && lq.sales ? `₹ ${lq.sales}` : "--",
-          qOpm: lq && lq.opm ? String(lq.opm) : "--",
-          qPat: lq && lq.netProfit ? `₹ ${lq.netProfit}` : "--",
-          roe: !isNaN(aPat) && eq > 0 ? `${((aPat / eq) * 100).toFixed(1)}%` : (typeof c.roePct === "number" ? `${c.roePct.toFixed(1)}%` : "--"),
-          roce: !isNaN(aOp) && (eq + bor) > 0 ? `${((aOp / (eq + bor)) * 100).toFixed(1)}%` : (typeof c.rocePct === "number" ? `${c.rocePct.toFixed(1)}%` : "--"),
-          de: eq > 0 ? `${(bor / eq).toFixed(2)}x` : (typeof c.debtToEquity === "number" ? `${c.debtToEquity.toFixed(2)}x` : "--"),
-          assetTurn: aSales > 0 && ta > 0 ? `${(aSales / ta).toFixed(2)}x` : "--",
-          cfoPat: !isNaN(cfo) && aPat > 0 ? `${(cfo / aPat).toFixed(2)}x` : "--",
-          debtorDays: typeof c.debtorDays === "number" ? `${c.debtorDays}d` : "--",
-          ccc: typeof c.cashConversionCycle === "number" ? `${c.cashConversionCycle}d` : "--"
-        };
-      };
-      const mapped = cols.map((c) => latestRatiosFor(c));
-      colHeaders = cols.map((c, idx) => ({ label: `${c.symbol} (${mapped[idx].period})`, isPrimary: idx === 0 }));
-      rows = [
-        { label: "Latest Qtr Sales", vals: mapped.map((m) => m.qSales) },
-        { label: "Latest Qtr OPM %", vals: mapped.map((m) => m.qOpm) },
-        { label: "Latest Qtr Net Profit", vals: mapped.map((m) => m.qPat) },
-        { label: "ROE %", vals: mapped.map((m) => m.roe) },
-        { label: "ROCE %", vals: mapped.map((m) => m.roce) },
-        { label: "Debt / Equity (x)", vals: mapped.map((m) => m.de) },
-        { label: "Asset Turnover (x)", vals: mapped.map((m) => m.assetTurn) },
-        { label: "CFO / Net Profit (x)", vals: mapped.map((m) => m.cfoPat) },
-        { label: "Debtor Days", vals: mapped.map((m) => m.debtorDays) },
-        { label: "Cash Conversion Cycle", vals: mapped.map((m) => m.ccc) }
-      ];
-    } else if (sectionKey === "tech-ma") {
-      const periods = [5, 10, 20, 50, 100, 200];
-      rows = periods.flatMap((p) => [
-        {
-          label: `${p}-Day SMA (₹)`,
-          vals: cols.map((c) => {
-            const v = c.technicals && c.technicals.movingAverages && c.technicals.movingAverages[String(p)] && c.technicals.movingAverages[String(p)].sma;
-            return typeof v === "number" ? `₹ ${formatInrPrice(v)}` : "--";
-          })
-        },
-        {
-          label: `${p}-Day EMA (₹)`,
-          vals: cols.map((c) => {
-            const v = c.technicals && c.technicals.movingAverages && c.technicals.movingAverages[String(p)] && c.technicals.movingAverages[String(p)].ema;
-            return typeof v === "number" ? `₹ ${formatInrPrice(v)}` : "--";
-          })
+      const el = document.getElementById("company-ratios-container");
+      if (el) el.innerHTML = buildFinancialRatiosTableHtml(stock, false, peerStocks);
+    } else if (sectionKey.startsWith("tech-")) {
+      window._stocks360TechPeers = window._stocks360TechPeers || {};
+      window._stocks360TechPeers[sectionKey] = selectedSyms.slice();
+      const techEl = document.getElementById("company-technicals-container");
+      if (techEl) {
+        const openKey = sectionKey;
+        techEl.innerHTML = buildComprehensiveTechnicalsHtml(stock, false, window._stocks360TechPeers);
+        wirePeerCompareHandlers(techEl, stock);
+        const reopenedList = techEl.querySelector(`#peer-combo-list-${openKey}`);
+        const reopenedBtn = techEl.querySelector(`#peer-combo-btn-${openKey}`);
+        if (reopenedList && reopenedBtn) {
+          reopenedList.hidden = false;
+          reopenedBtn.setAttribute("aria-expanded", "true");
         }
-      ]);
-    } else if (sectionKey === "tech-indicators") {
-      rows = [
-        { label: "CMP (₹)", vals: cols.map((c) => (Number(c.cmp) > 0 ? `₹ ${formatInrPrice(c.cmp)}` : "--")) },
-        { label: "14D RSI", vals: cols.map((c) => (typeof c.rsi14 === "number" ? c.rsi14.toFixed(1) : "--")) },
-        { label: "MACD Hist", vals: cols.map((c) => (typeof c.macdHist === "number" ? (c.macdHist >= 0 ? "+" : "") + c.macdHist.toFixed(2) : "--")) },
-        { label: "ADX 14", vals: cols.map((c) => (typeof c.adx14 === "number" ? c.adx14.toFixed(1) : "--")) },
-        { label: "Bollinger Pos %", vals: cols.map((c) => (typeof c.bbPct === "number" ? `${c.bbPct.toFixed(0)}%` : "--")) },
-        { label: "ATR %", vals: cols.map((c) => (typeof c.atrPct === "number" ? `${c.atrPct.toFixed(2)}%` : "--")) },
-        { label: "Stochastic %K", vals: cols.map((c) => (typeof c.stochK === "number" ? c.stochK.toFixed(1) : "--")) },
-        { label: "ROC 14", vals: cols.map((c) => (typeof c.roc14 === "number" ? `${c.roc14.toFixed(2)}%` : "--")) },
-        { label: "Overall Rating", vals: cols.map((c) => c.techRating || "--") }
-      ];
-    } else if (sectionKey === "tech-delivery") {
-      rows = [
-        { label: "Latest Volume", vals: cols.map((c) => (typeof c.volume === "number" && c.volume > 0 ? c.volume.toLocaleString("en-IN") : "--")) },
-        { label: "Volume Surge (x)", vals: cols.map((c) => (typeof c.volumeSurge === "number" && c.volumeSurge > 0 ? `${c.volumeSurge.toFixed(2)}x` : "--")) },
-        { label: "Latest Delivery %", vals: cols.map((c) => (typeof c.deliveryPct === "number" && c.deliveryPct > 0 ? `${c.deliveryPct.toFixed(2)}%` : "--")) },
-        { label: "5-Day Avg Deliv %", vals: cols.map((c) => (typeof c.deliveryAvg5d === "number" && c.deliveryAvg5d > 0 ? `${c.deliveryAvg5d.toFixed(2)}%` : "--")) },
-        { label: "10-Day Avg Deliv %", vals: cols.map((c) => (typeof c.deliveryAvg10d === "number" && c.deliveryAvg10d > 0 ? `${c.deliveryAvg10d.toFixed(2)}%` : "--")) },
-        { label: "20-Day Avg Deliv %", vals: cols.map((c) => (typeof c.deliveryAvg20d === "number" && c.deliveryAvg20d > 0 ? `${c.deliveryAvg20d.toFixed(2)}%` : "--")) }
-      ];
-    } else if (sectionKey === "tech-pivots") {
-      const levels = [
-        ["Resistance 3 (R3)", (t) => t?.pivots?.r3],
-        ["Resistance 2 (R2)", (t) => t?.pivots?.r2],
-        ["Resistance 1 (R1)", (t) => t?.pivots?.r1],
-        ["Pivot Point (PP)", (t) => t?.pivots?.pp],
-        ["Support 1 (S1)", (t) => t?.pivots?.s1],
-        ["Support 2 (S2)", (t) => t?.pivots?.s2],
-        ["Support 3 (S3)", (t) => t?.pivots?.s3]
-      ];
-      rows = levels.map(([label, getter]) => ({
-        label,
-        vals: cols.map((c) => {
-          const v = getter(c.technicals);
-          return typeof v === "number" ? `₹ ${formatInrPrice(v)}` : "--";
-        })
-      }));
+      }
     }
-
-    hostEl.innerHTML = `
-      <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; background:#ffffff;">
-        <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.85rem; min-width:440px;">
-          <thead>
-            <tr style="background:#f1f5f9;">
-              <th scope="col" style="padding:8px 12px; text-align:left; border-bottom:1px solid #cbd5e1; font-weight:700;">Metric</th>
-              ${colHeaders.map((h) => `<th scope="col" style="padding:8px 12px; text-align:right; border-bottom:1px solid #cbd5e1; font-weight:700; white-space:nowrap; ${h.isPrimary ? "color:#1d4ed8;" : ""}">${escapeHtml(h.label)}</th>`).join("")}
-            </tr>
-          </thead>
-          <tbody>
-            ${rows
-              .map((r, rIdx) => `
-                <tr style="background:${rIdx % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
-                  <th scope="row" style="padding:8px 12px; text-align:left; font-weight:600; color:#0f172a; white-space:nowrap;">${escapeHtml(r.label)}</th>
-                  ${r.vals.map((v, cIdx) => `<td style="padding:8px 12px; text-align:right; font-weight:${cIdx === 0 ? "700" : "600"}; color:${v === "--" ? "#94a3b8" : "#0f172a"}; white-space:nowrap;">${escapeHtml(String(v))}</td>`).join("")}
-                </tr>
-              `)
-              .join("")}
-          </tbody>
-        </table>
-      </div>
-    `;
   }
 
   function wirePeerCompareHandlers(rootEl, stock) {
@@ -2634,18 +2668,20 @@ document.addEventListener("DOMContentLoaded", function () {
     rootEl.querySelectorAll(".peer-compare-toggle-btn").forEach((btn) => {
       if (btn.dataset.bound) return;
       btn.dataset.bound = "1";
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
         const key = btn.getAttribute("data-section");
-        const panel = rootEl.querySelector(`#peer-cmp-panel-${key}`);
-        if (!panel) return;
+        const listEl = rootEl.querySelector(`#peer-combo-list-${key}`);
+        if (!listEl) return;
         const nextOpen = btn.getAttribute("aria-expanded") !== "true";
+        rootEl.querySelectorAll(".peer-compare-listbox").forEach((other) => {
+          if (other !== listEl) other.hidden = true;
+        });
+        rootEl.querySelectorAll(".peer-compare-toggle-btn").forEach((otherBtn) => {
+          if (otherBtn !== btn) otherBtn.setAttribute("aria-expanded", "false");
+        });
         btn.setAttribute("aria-expanded", String(nextOpen));
-        panel.hidden = !nextOpen;
-        if (nextOpen) {
-          const checked = Array.from(panel.querySelectorAll(".peer-cmp-checkbox:checked")).map((cb) => cb.value);
-          const host = panel.querySelector(".peer-compare-table-host");
-          renderPeerCompareSectionTable(key, stock, checked, host);
-        }
+        listEl.hidden = !nextOpen;
       });
     });
 
@@ -2654,17 +2690,52 @@ document.addEventListener("DOMContentLoaded", function () {
       cb.dataset.bound = "1";
       cb.addEventListener("change", () => {
         const key = cb.getAttribute("data-section");
-        const panel = rootEl.querySelector(`#peer-cmp-panel-${key}`);
-        if (!panel) return;
-        const checkedBoxes = Array.from(panel.querySelectorAll(".peer-cmp-checkbox:checked"));
+        const listEl = rootEl.querySelector(`#peer-combo-list-${key}`);
+        const btn = rootEl.querySelector(`#peer-combo-btn-${key}`);
+        if (!listEl) return;
+        const checkedBoxes = Array.from(listEl.querySelectorAll(".peer-cmp-checkbox:checked"));
         if (checkedBoxes.length > 2) {
           cb.checked = false;
           return;
         }
-        const host = panel.querySelector(".peer-compare-table-host");
-        renderPeerCompareSectionTable(key, stock, checkedBoxes.map((x) => x.value), host);
+        listEl.querySelectorAll("label[role='option']").forEach((lbl) => {
+          const box = lbl.querySelector(".peer-cmp-checkbox");
+          const sel = Boolean(box && box.checked);
+          lbl.setAttribute("aria-selected", String(sel));
+          lbl.style.background = sel ? "#eff6ff" : "transparent";
+        });
+        const selectedSyms = checkedBoxes.map((x) => x.value);
+        if (btn) {
+          const textEl = btn.querySelector(".peer-combo-btn-text");
+          const rest = btn.getAttribute("data-rest-label") || "Compare with Peers";
+          if (textEl) textEl.textContent = selectedSyms.length > 0 ? `Compare: ${selectedSyms.join(", ")}` : rest;
+          btn.style.background = selectedSyms.length > 0 ? "#eff6ff" : "#ffffff";
+        }
+        applyPeerMergeToSection(key, stock, selectedSyms);
       });
     });
+
+    if (!window._stocks360PeerComboDocBound) {
+      window._stocks360PeerComboDocBound = true;
+      document.addEventListener("click", (e) => {
+        if (e.target.closest(".peer-compare-block")) return;
+        document.querySelectorAll(".peer-compare-listbox:not([hidden])").forEach((el) => {
+          el.hidden = true;
+        });
+        document.querySelectorAll(".peer-compare-toggle-btn[aria-expanded='true']").forEach((b) => {
+          b.setAttribute("aria-expanded", "false");
+        });
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape") return;
+        document.querySelectorAll(".peer-compare-listbox:not([hidden])").forEach((el) => {
+          el.hidden = true;
+        });
+        document.querySelectorAll(".peer-compare-toggle-btn[aria-expanded='true']").forEach((b) => {
+          b.setAttribute("aria-expanded", "false");
+        });
+      });
+    }
   }
 
   function buildQvtScoreSectionHtml(stock) {
@@ -3605,11 +3676,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
             <!-- 4.1: QUARTERLY RESULTS -->
             <div id="sec-quarterly" class="company-section-card" style="margin-bottom:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
-              <h4 style="font-size:1.15rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Quarterly Results (₹ Crores)</h4>
-              <div id="company-quarterly-container" style="margin-bottom:12px;">
-                ${buildQuarterlyTableHtml(quarterlyResults, isProfileLoading)}
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+                <h4 style="font-size:1.15rem; color:#0f172a; margin:0; font-weight:700;">Quarterly Results (₹ Crores)</h4>
+                ${buildPeerCompareControlHtml("fin-quarterly", "Compare Quarterly Results", stock)}
               </div>
-              ${buildPeerCompareControlHtml("fin-quarterly", "Compare Quarterly Results with Peers", stock)}
+              <div id="company-quarterly-container">
+                ${buildQuarterlyTableHtml(quarterlyResults, isProfileLoading, stock.symbol)}
+              </div>
             </div>
 
             <!-- 4.1B: CONCALL TRANSCRIPTS & PRESENTATIONS -->
@@ -3622,38 +3695,46 @@ document.addEventListener("DOMContentLoaded", function () {
 
             <!-- 4.2: ANNUAL PROFIT & LOSS -->
             <div id="sec-annual-pnl" class="company-section-card" style="margin-bottom:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
-              <h4 style="font-size:1.15rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Annual Profit &amp; Loss (₹ Crores)</h4>
-              <div id="company-annual-pnl-container" style="margin-bottom:12px;">
-                ${buildAnnualPnlTableHtml((!isBseOnly && Array.isArray(stock.annualPnl)) ? stock.annualPnl : [], isProfileLoading)}
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+                <h4 style="font-size:1.15rem; color:#0f172a; margin:0; font-weight:700;">Annual Profit &amp; Loss (₹ Crores)</h4>
+                ${buildPeerCompareControlHtml("fin-annual-pnl", "Compare Annual P&L", stock)}
               </div>
-              ${buildPeerCompareControlHtml("fin-annual-pnl", "Compare Annual Profit & Loss with Peers", stock)}
+              <div id="company-annual-pnl-container">
+                ${buildAnnualPnlTableHtml((!isBseOnly && Array.isArray(stock.annualPnl)) ? stock.annualPnl : [], isProfileLoading, stock.symbol)}
+              </div>
             </div>
 
             <!-- 4.3: BALANCE SHEET -->
             <div id="sec-balancesheet" class="company-section-card" style="margin-bottom:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
-              <h4 style="font-size:1.15rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Balance Sheet (₹ Crores)</h4>
-              <div id="company-balancesheet-container" style="margin-bottom:12px;">
-                ${buildBalanceSheetTableHtml(balanceSheet, isProfileLoading)}
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+                <h4 style="font-size:1.15rem; color:#0f172a; margin:0; font-weight:700;">Balance Sheet (₹ Crores)</h4>
+                ${buildPeerCompareControlHtml("fin-balancesheet", "Compare Balance Sheet", stock)}
               </div>
-              ${buildPeerCompareControlHtml("fin-balancesheet", "Compare Balance Sheet with Peers", stock)}
+              <div id="company-balancesheet-container">
+                ${buildBalanceSheetTableHtml(balanceSheet, isProfileLoading, stock.symbol)}
+              </div>
             </div>
 
             <!-- 4.4: CASH FLOWS -->
             <div id="sec-cashflow" class="company-section-card" style="margin-bottom:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
-              <h4 style="font-size:1.15rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Cash Flows (₹ Crores)</h4>
-              <div id="company-cashflow-container" style="margin-bottom:12px;">
-                ${buildCashFlowTableHtml(cashFlows, isProfileLoading)}
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+                <h4 style="font-size:1.15rem; color:#0f172a; margin:0; font-weight:700;">Cash Flows (₹ Crores)</h4>
+                ${buildPeerCompareControlHtml("fin-cashflow", "Compare Cash Flows", stock)}
               </div>
-              ${buildPeerCompareControlHtml("fin-cashflow", "Compare Cash Flows with Peers", stock)}
+              <div id="company-cashflow-container">
+                ${buildCashFlowTableHtml(cashFlows, isProfileLoading, stock.symbol)}
+              </div>
             </div>
 
             <!-- 4.5: FINANCIAL & EFFICIENCY RATIOS -->
             <div id="sec-ratios" class="company-section-card" style="margin-bottom:8px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
-              <h4 style="font-size:1.15rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Financial &amp; Efficiency Ratios</h4>
-              <div id="company-ratios-container" style="margin-bottom:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+                <h4 style="font-size:1.15rem; color:#0f172a; margin:0; font-weight:700;">Financial &amp; Efficiency Ratios</h4>
+                ${buildPeerCompareControlHtml("fin-ratios", "Compare Ratios", stock)}
+              </div>
+              <div id="company-ratios-container">
                 ${buildFinancialRatiosTableHtml(stock, isProfileLoading)}
               </div>
-              ${buildPeerCompareControlHtml("fin-ratios", "Compare Financial & Efficiency Ratios with Peers", stock)}
             </div>
           </section>
         </div>
@@ -3948,21 +4029,22 @@ document.addEventListener("DOMContentLoaded", function () {
 
       const techContainer = document.getElementById("company-technicals-container");
       if (techContainer) {
+        window._stocks360TechPeers = {};
         techContainer.innerHTML = buildComprehensiveTechnicalsHtml(stock, false);
         wirePeerCompareHandlers(techContainer, stock);
       }
 
       const qContainer = document.getElementById("company-quarterly-container");
-      if (qContainer) qContainer.innerHTML = buildQuarterlyTableHtml(stock.quarterlyResults, false);
+      if (qContainer) qContainer.innerHTML = buildQuarterlyTableHtml(stock.quarterlyResults, false, stock.symbol);
 
       const apContainer = document.getElementById("company-annual-pnl-container");
-      if (apContainer) apContainer.innerHTML = buildAnnualPnlTableHtml(stock.annualPnl, false);
+      if (apContainer) apContainer.innerHTML = buildAnnualPnlTableHtml(stock.annualPnl, false, stock.symbol);
 
       const bContainer = document.getElementById("company-balancesheet-container");
-      if (bContainer) bContainer.innerHTML = buildBalanceSheetTableHtml(stock.balanceSheet, false);
+      if (bContainer) bContainer.innerHTML = buildBalanceSheetTableHtml(stock.balanceSheet, false, stock.symbol);
 
       const cContainer = document.getElementById("company-cashflow-container");
-      if (cContainer) cContainer.innerHTML = buildCashFlowTableHtml(stock.cashFlows, false);
+      if (cContainer) cContainer.innerHTML = buildCashFlowTableHtml(stock.cashFlows, false, stock.symbol);
       const rContainer = document.getElementById("company-ratios-container");
       if (rContainer) rContainer.innerHTML = buildFinancialRatiosTableHtml(stock, false);
 
