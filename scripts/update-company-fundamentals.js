@@ -179,7 +179,7 @@ function formatXbrlYearLabel(isoDate) {
 }
 
 async function fetchAndParseNseXbrl(xbrlUrl) {
-  if (!xbrlUrl || !/^https:\/\/nsearchives\.nseindia\.com\/.+\.xml$/i.test(xbrlUrl)) return null;
+  if (!xbrlUrl || !/^https:\/\/nsearchives\.nseindia\.(?:com|in)\/.+\.xml$/i.test(xbrlUrl)) return null;
   const xml = await httpGetText(xbrlUrl, 25000);
   if (!xml || xml.length < 1000) return null;
 
@@ -798,9 +798,15 @@ async function run() {
         profile = { updatedAt: new Date().toISOString() };
       }
 
+      const XBRL_SCHEMA_VERSION = 2;
       const nseInfo = await fetchNseCorpInfo(sym);
       const shpChanged = await syncIncrementalShareholding(profile, latestShpMap.get(sym));
-      if (!nseInfo && !shpChanged) {
+      const targetXbrlUrl = (nseInfo && nseInfo.xbrlUrl) || profile.lastXbrlUrl || null;
+      const needsXbrlParse = Boolean(
+        targetXbrlUrl &&
+        ((nseInfo && nseInfo.xbrlUrl && profile.lastXbrlUrl !== nseInfo.xbrlUrl) || (profile.xbrlSchemaVersion || 0) < XBRL_SCHEMA_VERSION)
+      );
+      if (!nseInfo && !shpChanged && !needsXbrlParse) {
         unchangedCount++;
         return;
       }
@@ -847,9 +853,9 @@ async function run() {
         }
       }
 
-      // Parse official NSE Ind-AS XBRL XML for Balance Sheet & Cash Flows when a new filing URL is detected
-      if (nseInfo && nseInfo.xbrlUrl && profile.lastXbrlUrl !== nseInfo.xbrlUrl) {
-        const xbrlData = await fetchAndParseNseXbrl(nseInfo.xbrlUrl);
+      // Parse official NSE Ind-AS XBRL XML for Balance Sheet & Cash Flows when a new filing URL is detected or working-capital fields need backfill
+      if (needsXbrlParse) {
+        const xbrlData = await fetchAndParseNseXbrl(targetXbrlUrl);
         if (xbrlData) {
           if (xbrlData.balanceSheetRow) {
             if (!Array.isArray(profile.balanceSheet)) profile.balanceSheet = [];
@@ -876,7 +882,9 @@ async function run() {
             profile.ratios.debtToEquity = xbrlData.debtToEquity;
             changed = true;
           }
-          profile.lastXbrlUrl = nseInfo.xbrlUrl;
+          profile.lastXbrlUrl = targetXbrlUrl;
+          profile.xbrlSchemaVersion = XBRL_SCHEMA_VERSION;
+          changed = true;
         }
       }
 
