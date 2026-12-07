@@ -2292,7 +2292,7 @@ document.addEventListener("DOMContentLoaded", function () {
       </div>
 
       <h4 style="font-size:1.05rem; color:#0f172a; margin:0 0 10px 0; font-weight:800;">Moving Averages</h4>
-      <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:20px;">
+      <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:10px;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:560px;">
           <thead>
             <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
@@ -2308,9 +2308,10 @@ document.addEventListener("DOMContentLoaded", function () {
           </tbody>
         </table>
       </div>
+      ${buildPeerCompareControlHtml("tech-ma", "Compare Moving Averages with Peers", stock)}
 
       <h4 style="font-size:1.05rem; color:#0f172a; margin:0 0 10px 0; font-weight:800;">Indicators</h4>
-      <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:20px;">
+      <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:10px;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:500px;">
           <thead>
             <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
@@ -2324,9 +2325,10 @@ document.addEventListener("DOMContentLoaded", function () {
           </tbody>
         </table>
       </div>
+      ${buildPeerCompareControlHtml("tech-indicators", "Compare Indicators with Peers", stock)}
 
       <h4 style="font-size:1.05rem; color:#0f172a; margin:0 0 10px 0; font-weight:800;">Delivery &amp; Volume Trends</h4>
-      <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:20px;">
+      <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:10px;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:520px;">
           <thead>
             <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
@@ -2341,15 +2343,218 @@ document.addEventListener("DOMContentLoaded", function () {
           </tbody>
         </table>
       </div>
+      ${buildPeerCompareControlHtml("tech-delivery", "Compare Delivery & Volume Trends with Peers", stock)}
 
       ${(fibTableHtml || pivTableHtml) ? `
         <h4 style="font-size:1.05rem; color:#0f172a; margin:0 0 10px 0; font-weight:800;">Fibonacci Retracement &amp; Pivot Levels</h4>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:16px;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:16px; margin-bottom:10px;">
           ${fibTableHtml ? `<div>${fibTableHtml}</div>` : ""}
           ${pivTableHtml ? `<div>${pivTableHtml}</div>` : ""}
         </div>
+        ${buildPeerCompareControlHtml("tech-pivots", "Compare Pivot & Fibonacci Levels with Peers", stock)}
       ` : ""}
     `;
+  }
+
+  function getIndustryPeerCandidates(stock, limit = 5) {
+    const dataset = getStockDataset();
+    const targetInd = String((stock && stock.industry) || "").trim().toLowerCase();
+    const targetSec = String((stock && stock.sector) || "").trim().toLowerCase();
+    const curSym = String((stock && stock.symbol) || "").toUpperCase();
+    const score = (p) => (Number(p.marketCapCr) || 0) * 1000 + (Number(p.cmp) || 0) * (Number(p.volume) || 0) / 1e7;
+
+    let peers = targetInd
+      ? dataset.filter((s) => s && s.symbol && s.symbol.toUpperCase() !== curSym && String(s.industry || "").trim().toLowerCase() === targetInd)
+      : [];
+    if (peers.length < limit && targetSec) {
+      const seen = new Set(peers.map((p) => p.symbol.toUpperCase()));
+      const secPeers = dataset.filter(
+        (s) => s && s.symbol && s.symbol.toUpperCase() !== curSym && !seen.has(s.symbol.toUpperCase()) && String(s.sector || "").trim().toLowerCase() === targetSec
+      );
+      peers = peers.concat(secPeers);
+    }
+    return peers.sort((a, b) => score(b) - score(a)).slice(0, limit);
+  }
+
+  function buildPeerCompareControlHtml(sectionKey, btnLabel, stock) {
+    if (!stock || stock.exchanges === "BSE") return "";
+    const candidates = getIndustryPeerCandidates(stock, 5);
+    if (candidates.length === 0) return "";
+    const panelId = `peer-cmp-panel-${sectionKey}`;
+    const checkboxesHtml = candidates
+      .map((p, idx) => `
+        <label style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; font-size:0.82rem; font-weight:600; color:#0f172a; cursor:pointer;">
+          <input type="checkbox" class="peer-cmp-checkbox" data-section="${escapeHtml(sectionKey)}" value="${escapeHtml(p.symbol)}" ${idx === 0 ? "checked" : ""}>
+          <span>${escapeHtml(p.symbol)}</span>
+        </label>
+      `)
+      .join("");
+
+    return `
+      <div class="peer-compare-block" data-peer-section="${escapeHtml(sectionKey)}" style="margin:0 0 18px 0;">
+        <button type="button" class="peer-compare-toggle-btn" data-section="${escapeHtml(sectionKey)}" aria-expanded="false" aria-controls="${panelId}" style="padding:7px 14px; border-radius:8px; border:1px solid #bfdbfe; background:#eff6ff; color:#1d4ed8; font-weight:700; font-size:0.84rem; cursor:pointer;">
+          ${escapeHtml(btnLabel)}
+        </button>
+        <div id="${panelId}" class="peer-compare-panel" hidden style="margin-top:10px; padding:14px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px;">
+          <fieldset style="border:none; margin:0 0 10px 0; padding:0;">
+            <legend style="font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:8px;">
+              Select up to 2 peers to compare with ${escapeHtml(stock.symbol)}:
+            </legend>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+              ${checkboxesHtml}
+            </div>
+          </fieldset>
+          <div class="peer-compare-table-host" data-section="${escapeHtml(sectionKey)}"></div>
+        </div>
+      </div>
+    `;
+  }
+
+  async function renderPeerCompareSectionTable(sectionKey, stock, peerSymbols, hostEl) {
+    if (!hostEl) return;
+    if (!Array.isArray(peerSymbols) || peerSymbols.length === 0) {
+      hostEl.innerHTML = `<div style="font-size:0.84rem; color:#64748b;">Select at least 1 peer above to compare.</div>`;
+      return;
+    }
+    const dataset = getStockDataset();
+    const peerStocks = peerSymbols
+      .map((sym) => dataset.find((s) => s.symbol.toUpperCase() === sym.toUpperCase()))
+      .filter(Boolean);
+    const cols = [stock, ...peerStocks];
+
+    const needsProfile = sectionKey === "tech-ma" || sectionKey === "tech-pivots";
+    if (needsProfile) {
+      hostEl.innerHTML = `<div style="font-size:0.84rem; color:#475569;">Loading peer technicals...</div>`;
+      await Promise.all(
+        cols.map((c) => {
+          if (c.technicals) return Promise.resolve();
+          return loadVerifiedProfile(c.symbol).then((prof) => {
+            if (prof && prof.technicals) c.technicals = prof.technicals;
+          });
+        })
+      );
+      if (!activeCompanyData || activeCompanyData.symbol !== stock.symbol) return;
+    }
+
+    let rows = [];
+    if (sectionKey === "tech-ma") {
+      const periods = [5, 10, 20, 50, 100, 200];
+      rows = periods.flatMap((p) => [
+        {
+          label: `${p}-Day SMA (₹)`,
+          vals: cols.map((c) => {
+            const v = c.technicals && c.technicals.movingAverages && c.technicals.movingAverages[String(p)] && c.technicals.movingAverages[String(p)].sma;
+            return typeof v === "number" ? `₹ ${formatInrPrice(v)}` : "--";
+          })
+        },
+        {
+          label: `${p}-Day EMA (₹)`,
+          vals: cols.map((c) => {
+            const v = c.technicals && c.technicals.movingAverages && c.technicals.movingAverages[String(p)] && c.technicals.movingAverages[String(p)].ema;
+            return typeof v === "number" ? `₹ ${formatInrPrice(v)}` : "--";
+          })
+        }
+      ]);
+    } else if (sectionKey === "tech-indicators") {
+      rows = [
+        { label: "CMP (₹)", vals: cols.map((c) => (Number(c.cmp) > 0 ? `₹ ${formatInrPrice(c.cmp)}` : "--")) },
+        { label: "14D RSI", vals: cols.map((c) => (typeof c.rsi14 === "number" ? c.rsi14.toFixed(1) : "--")) },
+        { label: "MACD Hist", vals: cols.map((c) => (typeof c.macdHist === "number" ? (c.macdHist >= 0 ? "+" : "") + c.macdHist.toFixed(2) : "--")) },
+        { label: "ADX 14", vals: cols.map((c) => (typeof c.adx14 === "number" ? c.adx14.toFixed(1) : "--")) },
+        { label: "Bollinger Pos %", vals: cols.map((c) => (typeof c.bbPct === "number" ? `${c.bbPct.toFixed(0)}%` : "--")) },
+        { label: "ATR %", vals: cols.map((c) => (typeof c.atrPct === "number" ? `${c.atrPct.toFixed(2)}%` : "--")) },
+        { label: "Stochastic %K", vals: cols.map((c) => (typeof c.stochK === "number" ? c.stochK.toFixed(1) : "--")) },
+        { label: "ROC 14", vals: cols.map((c) => (typeof c.roc14 === "number" ? `${c.roc14.toFixed(2)}%` : "--")) },
+        { label: "Overall Rating", vals: cols.map((c) => c.techRating || "--") }
+      ];
+    } else if (sectionKey === "tech-delivery") {
+      rows = [
+        { label: "Latest Volume", vals: cols.map((c) => (typeof c.volume === "number" && c.volume > 0 ? c.volume.toLocaleString("en-IN") : "--")) },
+        { label: "Volume Surge (x)", vals: cols.map((c) => (typeof c.volumeSurge === "number" && c.volumeSurge > 0 ? `${c.volumeSurge.toFixed(2)}x` : "--")) },
+        { label: "Latest Delivery %", vals: cols.map((c) => (typeof c.deliveryPct === "number" && c.deliveryPct > 0 ? `${c.deliveryPct.toFixed(2)}%` : "--")) },
+        { label: "5-Day Avg Deliv %", vals: cols.map((c) => (typeof c.deliveryAvg5d === "number" && c.deliveryAvg5d > 0 ? `${c.deliveryAvg5d.toFixed(2)}%` : "--")) },
+        { label: "10-Day Avg Deliv %", vals: cols.map((c) => (typeof c.deliveryAvg10d === "number" && c.deliveryAvg10d > 0 ? `${c.deliveryAvg10d.toFixed(2)}%` : "--")) },
+        { label: "20-Day Avg Deliv %", vals: cols.map((c) => (typeof c.deliveryAvg20d === "number" && c.deliveryAvg20d > 0 ? `${c.deliveryAvg20d.toFixed(2)}%` : "--")) }
+      ];
+    } else if (sectionKey === "tech-pivots") {
+      const levels = [
+        ["Resistance 3 (R3)", (t) => t?.pivots?.r3],
+        ["Resistance 2 (R2)", (t) => t?.pivots?.r2],
+        ["Resistance 1 (R1)", (t) => t?.pivots?.r1],
+        ["Pivot Point (PP)", (t) => t?.pivots?.pp],
+        ["Support 1 (S1)", (t) => t?.pivots?.s1],
+        ["Support 2 (S2)", (t) => t?.pivots?.s2],
+        ["Support 3 (S3)", (t) => t?.pivots?.s3]
+      ];
+      rows = levels.map(([label, getter]) => ({
+        label,
+        vals: cols.map((c) => {
+          const v = getter(c.technicals);
+          return typeof v === "number" ? `₹ ${formatInrPrice(v)}` : "--";
+        })
+      }));
+    }
+
+    hostEl.innerHTML = `
+      <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; background:#ffffff;">
+        <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.85rem; min-width:440px;">
+          <thead>
+            <tr style="background:#f1f5f9;">
+              <th scope="col" style="padding:8px 12px; text-align:left; border-bottom:1px solid #cbd5e1; font-weight:700;">Metric</th>
+              ${cols.map((c, idx) => `<th scope="col" style="padding:8px 12px; text-align:right; border-bottom:1px solid #cbd5e1; font-weight:700; ${idx === 0 ? "color:#1d4ed8;" : ""}">${escapeHtml(c.symbol)}</th>`).join("")}
+            </tr>
+          </thead>
+          <tbody>
+            ${rows
+              .map((r, rIdx) => `
+                <tr style="background:${rIdx % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
+                  <th scope="row" style="padding:8px 12px; text-align:left; font-weight:600; color:#0f172a; white-space:nowrap;">${escapeHtml(r.label)}</th>
+                  ${r.vals.map((v, cIdx) => `<td style="padding:8px 12px; text-align:right; font-weight:${cIdx === 0 ? "700" : "600"}; color:${v === "--" ? "#94a3b8" : "#0f172a"}; white-space:nowrap;">${escapeHtml(String(v))}</td>`).join("")}
+                </tr>
+              `)
+              .join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function wirePeerCompareHandlers(rootEl, stock) {
+    if (!rootEl) return;
+    rootEl.querySelectorAll(".peer-compare-toggle-btn").forEach((btn) => {
+      if (btn.dataset.bound) return;
+      btn.dataset.bound = "1";
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-section");
+        const panel = rootEl.querySelector(`#peer-cmp-panel-${key}`);
+        if (!panel) return;
+        const nextOpen = btn.getAttribute("aria-expanded") !== "true";
+        btn.setAttribute("aria-expanded", String(nextOpen));
+        panel.hidden = !nextOpen;
+        if (nextOpen) {
+          const checked = Array.from(panel.querySelectorAll(".peer-cmp-checkbox:checked")).map((cb) => cb.value);
+          const host = panel.querySelector(".peer-compare-table-host");
+          renderPeerCompareSectionTable(key, stock, checked, host);
+        }
+      });
+    });
+
+    rootEl.querySelectorAll(".peer-cmp-checkbox").forEach((cb) => {
+      if (cb.dataset.bound) return;
+      cb.dataset.bound = "1";
+      cb.addEventListener("change", () => {
+        const key = cb.getAttribute("data-section");
+        const panel = rootEl.querySelector(`#peer-cmp-panel-${key}`);
+        if (!panel) return;
+        const checkedBoxes = Array.from(panel.querySelectorAll(".peer-cmp-checkbox:checked"));
+        if (checkedBoxes.length > 2) {
+          cb.checked = false;
+          return;
+        }
+        const host = panel.querySelector(".peer-compare-table-host");
+        renderPeerCompareSectionTable(key, stock, checkedBoxes.map((x) => x.value), host);
+      });
+    });
   }
 
   function buildQvtScoreSectionHtml(stock) {
@@ -3627,7 +3832,10 @@ document.addEventListener("DOMContentLoaded", function () {
       }
 
       const techContainer = document.getElementById("company-technicals-container");
-      if (techContainer) techContainer.innerHTML = buildComprehensiveTechnicalsHtml(stock, false);
+      if (techContainer) {
+        techContainer.innerHTML = buildComprehensiveTechnicalsHtml(stock, false);
+        wirePeerCompareHandlers(techContainer, stock);
+      }
 
       const qContainer = document.getElementById("company-quarterly-container");
       if (qContainer) qContainer.innerHTML = buildQuarterlyTableHtml(stock.quarterlyResults, false);
