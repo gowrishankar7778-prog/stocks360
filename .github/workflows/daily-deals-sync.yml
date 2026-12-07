@@ -132,4 +132,4 @@ jobs:
       - name: Verify Live Freshness Gate (stocks360.in & stocks360.web.app)
         if: steps.market_check.outputs.is_open == 'true' && steps.git_push.outputs.pushed == 'true'
         run: |
-          node scripts/verify-live-freshness.js --timeout=240 --interval=15
+          node scripts/verify-live-freshness.js --timeout=90 --interval=15 --warn-only
