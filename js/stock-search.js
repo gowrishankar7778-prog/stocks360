@@ -1129,7 +1129,7 @@ document.addEventListener("DOMContentLoaded", function () {
           </tr>`;
         if (vPrev !== null && vLatest !== null) {
           comparableAnnualRows.push(rowBuilder);
-        } else {
+        } else if (vPrev !== null || vLatest !== null) {
           nonComparableAnnualRows.push(rowBuilder);
         }
         return;
@@ -1140,6 +1140,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const latEntries = [];
       const yoyEntries = [];
       let anyComparable = false;
+      let anyHasValue = false;
       allCos.forEach((co) => {
         const coPnl = Array.isArray(co.annualPnl) ? co.annualPnl : [];
         const coBs = Array.isArray(co.balanceSheet) ? co.balanceSheet : [];
@@ -1159,6 +1160,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const vp = pm[r.key] !== undefined ? pm[r.key] : null;
         const vl = lm[r.key] !== undefined ? lm[r.key] : null;
         if (vp !== null && vl !== null) anyComparable = true;
+        if (vp !== null || vl !== null) anyHasValue = true;
         prevEntries.push({ symbol: co.symbol, text: vp !== null ? r.fmt(vp) : "--" });
         latEntries.push({ symbol: co.symbol, text: vl !== null ? r.fmt(vl) : "--" });
         const diff = vp !== null && vl !== null ? vl - vp : null;
@@ -1174,7 +1176,7 @@ document.addEventListener("DOMContentLoaded", function () {
         </tr>`;
       if (anyComparable) {
         comparableAnnualRows.push(rowBuilder);
-      } else {
+      } else if (anyHasValue) {
         nonComparableAnnualRows.push(rowBuilder);
       }
     });
@@ -1227,7 +1229,7 @@ document.addEventListener("DOMContentLoaded", function () {
       ` : ""}
       ${annualCols.length > 0 ? `
         ${renderAnnualTable(comparableAnnualRows, "company-ratios-table", "Capital Efficiency &amp; Return Ratios", "Capital Efficiency and Return Ratios")}
-        ${renderAnnualTable(nonComparableAnnualRows, "company-ratios-pending-table", "Supplementary Financial Ratios (Single-Period / Pending)", "Supplementary Financial Ratios")}
+        ${renderAnnualTable(nonComparableAnnualRows, "company-ratios-pending-table", "Working Capital &amp; Cash Flow Ratios", "Working Capital and Cash Flow Ratios")}
       ` : ""}
     `;
   }
