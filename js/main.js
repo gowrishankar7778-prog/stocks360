@@ -351,7 +351,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (ds && ds.length > 0) {
           for (let i = 0; i < Math.min(5, ds.length); i++) {
             const lu = String((ds[i] && ds[i].lastUpdated) || "");
-            if (lu && (lu.includes(`(${day} ${month})`) || lu.includes(`(${dayNoPad} ${month})`))) {
+            if (lu && (lu.includes(`(${day} ${month}`) || lu.includes(`(${dayNoPad} ${month}`) || lu.includes(`(${day}-${month}`) || lu.includes(`(${dayNoPad}-${month}`))) {
               return true;
             }
           }
