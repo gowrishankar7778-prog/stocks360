@@ -109,6 +109,41 @@ function main() {
       }
     }
 
+    // Hydrate capital efficiency & working capital ratios from latest aligned annual statements
+    const bsList = Array.isArray(p.balanceSheet) ? p.balanceSheet : [];
+    const annualNonTtm = annual.filter((r) => r && r.year && !/^ttm$/i.test(String(r.year).trim()));
+    const latestAnnual = annualNonTtm[annualNonTtm.length - 1] || null;
+    const latestBs = bsList[bsList.length - 1] || null;
+    if (latestAnnual && latestBs) {
+      const aSales = parseNum(latestAnnual.sales);
+      const aExp = parseNum(latestAnnual.expenses);
+      const aPat = parseNum(latestAnnual.netProfit);
+      const bTotalAssets = parseNum(latestBs.totalAssets);
+      const bFixedAssets = parseNum(latestBs.fixedAssets);
+      const bRec = parseNum(latestBs.receivables);
+      const bInv = parseNum(latestBs.inventory);
+      const bPay = parseNum(latestBs.payables);
+
+      if (aSales !== null && aSales > 0 && bTotalAssets !== null && bTotalAssets > 0) {
+        s.assetTurnover = Number((aSales / bTotalAssets).toFixed(2));
+      }
+      if (aSales !== null && aSales > 0 && bFixedAssets !== null && bFixedAssets > 0) {
+        s.fixedAssetTurnover = Number((aSales / bFixedAssets).toFixed(2));
+      }
+      if (typeof s.ocfCr === "number" && aPat !== null && aPat > 0) {
+        s.cfoToPat = Number((s.ocfCr / aPat).toFixed(2));
+      }
+      const dDays = bRec !== null && aSales !== null && aSales > 0 ? Math.round((bRec / aSales) * 365) : null;
+      const iDays = bInv !== null && aExp !== null && aExp > 0 ? Math.round((bInv / aExp) * 365) : null;
+      const pDays = bPay !== null && aExp !== null && aExp > 0 ? Math.round((bPay / aExp) * 365) : null;
+      if (dDays !== null) s.debtorDays = dDays;
+      if (iDays !== null) s.inventoryDays = iDays;
+      if (pDays !== null) s.payableDays = pDays;
+      if (dDays !== null && pDays !== null) {
+        s.cashConversionCycle = dDays + (iDays !== null ? iDays : 0) - pDays;
+      }
+    }
+
     const shpSeries = p.shareholding && p.shareholding.series;
     if (shpSeries) {
       const fii = getLastValid(shpSeries.fii);

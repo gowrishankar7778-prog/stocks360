@@ -93,6 +93,48 @@ const SCREENER_METRIC_DEFINITIONS = {
     category: 'fundamental',
     description: 'Latest reported Cash Flow from Operating Activities (₹ Cr).'
   },
+  assetTurnover: {
+    label: 'Asset Turnover (x)',
+    unit: 'x',
+    category: 'fundamental',
+    description: 'Annual Sales divided by Total Assets from latest NSE XBRL Balance Sheet.'
+  },
+  fixedAssetTurnover: {
+    label: 'Fixed Asset Turnover (x)',
+    unit: 'x',
+    category: 'fundamental',
+    description: 'Annual Sales divided by Fixed Assets from latest NSE XBRL Balance Sheet.'
+  },
+  cfoToPat: {
+    label: 'CFO / Net Profit (x)',
+    unit: 'x',
+    category: 'fundamental',
+    description: 'Operating Cash Flow divided by Annual Net Profit (earnings quality ratio).'
+  },
+  debtorDays: {
+    label: 'Debtor Days',
+    unit: 'Days',
+    category: 'fundamental',
+    description: 'Trade Receivables divided by Annual Sales multiplied by 365.'
+  },
+  inventoryDays: {
+    label: 'Inventory Days',
+    unit: 'Days',
+    category: 'fundamental',
+    description: 'Inventories divided by Annual Operating Expenses multiplied by 365.'
+  },
+  payableDays: {
+    label: 'Payable Days',
+    unit: 'Days',
+    category: 'fundamental',
+    description: 'Trade Payables divided by Annual Operating Expenses multiplied by 365.'
+  },
+  cashConversionCycle: {
+    label: 'Cash Conversion Cycle',
+    unit: 'Days',
+    category: 'fundamental',
+    description: 'Debtor Days plus Inventory Days minus Payable Days.'
+  },
   fiiPct: {
     label: 'FII / FPI Holding %',
     unit: '%',
