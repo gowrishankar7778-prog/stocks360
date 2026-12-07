@@ -1471,7 +1471,52 @@ document.addEventListener("DOMContentLoaded", function () {
     return `<td style="padding:8px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">${html}</td>`;
   }
 
-  function buildShareholdingHtml(shareholding, isLoading) {
+  function buildShareholdingHtml(shareholding, isLoading, stockSymbol, peerList) {
+    const peers = Array.isArray(peerList) ? peerList : [];
+    if (peers.length > 0) {
+      const getShpVal = (shpObj, key) => {
+        if (!shpObj || typeof shpObj !== "object") return "--";
+        if (Array.isArray(shpObj.quarters) && shpObj.quarters.length > 0 && shpObj.series && Array.isArray(shpObj.series[key])) {
+          const arr = shpObj.series[key];
+          const v = arr[arr.length - 1];
+          return v !== null && v !== undefined && !isNaN(Number(v)) ? `${Number(v).toFixed(2)}%` : "--";
+        }
+        const raw = shpObj[key];
+        if (raw === null || raw === undefined || raw === "") return "--";
+        const n = parseFloat(String(raw).replace(/%/g, "").trim());
+        return !isNaN(n) ? `${n.toFixed(2)}%` : String(raw);
+      };
+      const allCos = [
+        { symbol: stockSymbol || "Company", shareholding },
+        ...peers.map((p) => ({ symbol: p.symbol, shareholding: p.shareholding }))
+      ];
+      const shpCats = [
+        { label: "Promoters & Promoter Group", key: "promoters" },
+        { label: "FIIs / Foreign Institutions (FPI)", key: "fii" },
+        { label: "DIIs / Domestic Institutions", key: "dii" },
+        { label: "Public & Retail Shareholders", key: "public" }
+      ];
+      return `
+        <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:14px;">
+          <table class="stocks360-data-table" id="company-shareholding-table" style="font-size:0.86rem; width:100%; border-collapse:collapse;">
+            <thead>
+              <tr style="background:#f8fafc;">
+                <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:240px;">Shareholder Category</th>
+                <th scope="col" style="padding:10px 14px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">Latest Holding %</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${shpCats.map((cat, idx) => `
+                <tr style="background:${idx % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
+                  <th scope="row" style="padding:10px 14px; text-align:left; font-weight:600; color:#0f172a; white-space:nowrap;">${cat.label}</th>
+                  <td style="padding:10px 14px; text-align:right; white-space:nowrap;">${mergePeerCellHtml(allCos.map((c) => ({ symbol: c.symbol, text: getShpVal(c.shareholding, cat.key) })))}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
     if (!shareholding || typeof shareholding !== "object" || !shareholding.promoters) {
       return `<div style="padding:16px; color:#64748b; background:#f8fafc; border-radius:8px;">${isLoading ? "Loading official NSE shareholding pattern..." : "Shareholding pattern pending official exchange filing."}</div>`;
     }
@@ -1710,7 +1755,59 @@ document.addEventListener("DOMContentLoaded", function () {
     `;
   }
 
-  function buildFundamentalsGridHtml(stock, quoteOverride) {
+  function buildFundamentalsGridHtml(stock, quoteOverride, peerList) {
+    const peers = Array.isArray(peerList) ? peerList : [];
+    if (peers.length > 0) {
+      const fmtNumPeer = (val, digits = 2) => Number(val).toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+      const getFundMetrics = (s, qOv) => {
+        const cmp = Number((qOv && qOv.cmp) || s.cmp) || 0;
+        const vol = Number(qOv && qOv.volume !== undefined ? qOv.volume : s.volume) || 0;
+        const h52 = Number((qOv && qOv.high52) || s.high52) || 0;
+        const l52 = Number((qOv && qOv.low52) || s.low52) || 0;
+        const mcap = typeof s.sharesCr === "number" && s.sharesCr > 0 && cmp > 0
+          ? Math.round(cmp * s.sharesCr)
+          : (typeof s.marketCapCr === "number" && s.marketCapCr > 0 ? Math.round(s.marketCapCr) : null);
+        const pe = typeof s.ttmEps === "number" && s.ttmEps > 0 && cmp > 0
+          ? Number((cmp / s.ttmEps).toFixed(1))
+          : (typeof s.pe === "number" && s.pe > 0 ? Number(s.pe.toFixed(1)) : null);
+        return {
+          "Current Price": cmp > 0 ? `₹ ${fmtNumPeer(cmp)}` : "--",
+          "52W High / Low": h52 > 0 && l52 > 0 ? `₹ ${fmtNumPeer(h52)} / ₹ ${fmtNumPeer(l52)}` : "--",
+          "Trading Volume": vol > 0 ? `${vol.toLocaleString("en-IN")}` : "--",
+          "Market Cap": mcap ? `₹ ${mcap.toLocaleString("en-IN")} Cr` : "--",
+          "Stock P/E (TTM)": pe !== null ? `${pe}x` : "--",
+          "TTM EPS": typeof s.ttmEps === "number" ? `₹ ${fmtNumPeer(s.ttmEps)}` : "--",
+          "Book Value": typeof s.bookValue === "number" ? `₹ ${fmtNumPeer(s.bookValue, 1)}` : "--",
+          "ROE % (TTM)": typeof s.roePct === "number" ? `${s.roePct}%` : "--",
+          "ROCE % (TTM)": typeof s.rocePct === "number" ? `${s.rocePct}%` : "--",
+          "Debt to Equity": typeof s.debtToEquity === "number" ? `${s.debtToEquity}` : "--",
+          "TTM Sales / Net Profit": typeof s.ttmSalesCr === "number" ? `₹ ${s.ttmSalesCr.toLocaleString("en-IN")} / ₹ ${(s.ttmPatCr ?? 0).toLocaleString("en-IN")} Cr` : "--"
+        };
+      };
+      const allCos = [stock, ...peers];
+      const metricMaps = allCos.map((c, i) => ({ symbol: c.symbol, map: getFundMetrics(c, i === 0 ? quoteOverride : null) }));
+      const labels = Object.keys(metricMaps[0].map);
+      return `
+        <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+          <table class="stocks360-data-table" id="company-fundamentals-table" aria-label="Fundamentals Peer Comparison" style="font-size:0.88rem; width:100%; border-collapse:collapse;">
+            <thead>
+              <tr style="background:#f8fafc;">
+                <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:200px;">Fundamental Metric</th>
+                <th scope="col" style="padding:10px 14px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">Comparison Values</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${labels.map((lbl, idx) => `
+                <tr style="background:${idx % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
+                  <th scope="row" style="padding:10px 14px; text-align:left; font-weight:600; color:#0f172a; white-space:nowrap;">${escapeHtml(lbl)}</th>
+                  <td style="padding:10px 14px; text-align:right; white-space:nowrap;">${mergePeerCellHtml(metricMaps.map((m) => ({ symbol: m.symbol, text: m.map[lbl] })))}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
     const activeCmp = Number((quoteOverride && quoteOverride.cmp) || stock.cmp) || 0;
     const activeVol = Number(quoteOverride && quoteOverride.volume !== undefined ? quoteOverride.volume : stock.volume) || 0;
     const activeHigh52 = Number((quoteOverride && quoteOverride.high52) || stock.high52) || 0;
@@ -2640,6 +2737,7 @@ document.addEventListener("DOMContentLoaded", function () {
           return loadVerifiedProfile(c.symbol).then((prof) => {
             if (!prof) return;
             if (prof.technicals) c.technicals = prof.technicals;
+            if (prof.shareholding) c.shareholding = prof.shareholding;
             if (Array.isArray(prof.quarterlyResults)) c.quarterlyResults = prof.quarterlyResults;
             if (Array.isArray(prof.annualPnl)) c.annualPnl = prof.annualPnl;
             if (Array.isArray(prof.balanceSheet)) c.balanceSheet = prof.balanceSheet;
@@ -2650,7 +2748,13 @@ document.addEventListener("DOMContentLoaded", function () {
       if (!activeCompanyData || activeCompanyData.symbol !== stock.symbol) return;
     }
 
-    if (sectionKey === "fin-quarterly") {
+    if (sectionKey === "fin-fundamentals") {
+      const el = document.getElementById("company-fundamentals-container");
+      if (el) el.innerHTML = buildFundamentalsGridHtml(stock, null, peerStocks);
+    } else if (sectionKey === "fin-shareholding") {
+      const el = document.getElementById("company-shareholding-container");
+      if (el) el.innerHTML = buildShareholdingHtml(stock.shareholding, false, stock.symbol, peerStocks);
+    } else if (sectionKey === "fin-quarterly") {
       const el = document.getElementById("company-quarterly-container");
       if (el) el.innerHTML = buildQuarterlyTableHtml(stock.quarterlyResults, false, stock.symbol, peerStocks);
     } else if (sectionKey === "fin-annual-pnl") {
@@ -2724,6 +2828,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function focusSectionTable(key, fallbackBtn) {
       const containerMap = {
+        "fin-fundamentals": "company-fundamentals-container",
+        "fin-shareholding": "company-shareholding-container",
         "fin-quarterly": "company-quarterly-container",
         "fin-annual-pnl": "company-annual-pnl-container",
         "fin-balancesheet": "company-balancesheet-container",
@@ -3728,7 +3834,10 @@ document.addEventListener("DOMContentLoaded", function () {
         <!-- TAB PANEL 2: FUNDAMENTALS -->
         <div id="panel-fundamentals" class="company-tab-panel" role="tabpanel" aria-labelledby="tab-fundamentals" tabindex="0" hidden>
           <section id="sec-fundamentals" class="company-section-card" style="margin-bottom:8px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
-            <h3 style="font-size:1.25rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Fundamentals</h3>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+              <h3 style="font-size:1.25rem; color:#0f172a; margin:0; font-weight:700;">Fundamentals</h3>
+              ${buildPeerCompareControlHtml("fin-fundamentals", "Compare Fundamentals", stock)}
+            </div>
             <div id="company-fundamentals-container">
               ${buildFundamentalsGridHtml(stock)}
             </div>
@@ -3825,7 +3934,10 @@ document.addEventListener("DOMContentLoaded", function () {
         <!-- TAB PANEL 5: SHAREHOLDING PATTERN -->
         <div id="panel-shareholding" class="company-tab-panel" role="tabpanel" aria-labelledby="tab-shareholding" tabindex="0" hidden>
           <section id="sec-shareholding" class="company-section-card" style="margin-bottom:8px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
-            <h3 style="font-size:1.25rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Shareholding Pattern</h3>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+              <h3 style="font-size:1.25rem; color:#0f172a; margin:0; font-weight:700;">Shareholding Pattern</h3>
+              ${buildPeerCompareControlHtml("fin-shareholding", "Compare Shareholding", stock)}
+            </div>
             <div id="company-shareholding-container">
               ${buildShareholdingHtml(shareholding, isProfileLoading)}
             </div>
@@ -3857,6 +3969,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
       </div>
     `;
+    wirePeerCompareHandlers(stockResult, stock);
 
     // Delegated click handler for Ratio Information toggle buttons and Peer Company Links
     if (!stockResult.dataset.ratioInfoBound) {
@@ -3929,6 +4042,19 @@ document.addEventListener("DOMContentLoaded", function () {
       // Keyboard handler: collapse ratio information box when Escape is pressed
       stockResult.addEventListener("keydown", function (e) {
         if (e.key === "Escape" || e.key === "Esc") {
+          const openPeerList = stockResult.querySelector(".peer-compare-listbox:not([hidden])");
+          if (openPeerList) {
+            e.preventDefault();
+            e.stopPropagation();
+            openPeerList.hidden = true;
+            const sec = openPeerList.id.replace("peer-combo-list-", "");
+            const comboBtn = stockResult.querySelector(`#peer-combo-btn-${sec}`);
+            if (comboBtn) {
+              comboBtn.setAttribute("aria-expanded", "false");
+              comboBtn.focus();
+            }
+            return;
+          }
           const activeEl = document.activeElement;
           if (activeEl) {
             const openBox = activeEl.closest(".ratio-info-box");
