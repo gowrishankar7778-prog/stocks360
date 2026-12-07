@@ -1063,6 +1063,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const prevQHeader = prevQ && prevQ.period ? `Previous Quarter (${escapeHtml(prevQ.period)})` : "Previous Quarter";
     const latestQHeader = latestQ && latestQ.period ? `Latest Quarter (${escapeHtml(latestQ.period)})` : "Latest Quarter";
+    const hasSameYrCol = Boolean(sameQLastYr && quarterlyRows.some((r) => extractQMetric(sameQLastYr, r.key) !== null));
     const sameYrHeader = sameQLastYr && sameQLastYr.period ? `Same Quarter Last Year (${escapeHtml(sameQLastYr.period)})` : "Same Quarter Last Year";
 
     const qRowsHtml = quarterlyRows
@@ -1070,13 +1071,13 @@ document.addEventListener("DOMContentLoaded", function () {
         if (peers.length === 0) {
           const vPrev = extractQMetric(prevQ, r.key);
           const vLatest = extractQMetric(latestQ, r.key);
-          const vSameYr = extractQMetric(sameQLastYr, r.key);
+          const vSameYr = hasSameYrCol ? extractQMetric(sameQLastYr, r.key) : null;
           return `
             <tr style="background:${idx % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
               <th scope="row" style="padding:10px 14px; text-align:left; font-weight:600; color:#0f172a; white-space:nowrap;">${r.label}</th>
               <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${formatInlineCompareCell(vPrev, vLatest, r.fmt, r.mode, r.higherIsBetter)}</td>
               <td style="padding:10px 12px; text-align:right; font-weight:700; color:#0f172a; white-space:nowrap;">${vLatest !== null ? escapeHtml(r.fmt(vLatest)) : '<span style="color:#94a3b8;">--</span>'}</td>
-              <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${formatInlineCompareCell(vSameYr, vLatest, r.fmt, r.mode, r.higherIsBetter)}</td>
+              ${hasSameYrCol ? `<td style="padding:10px 12px; text-align:right; white-space:nowrap;">${formatInlineCompareCell(vSameYr, vLatest, r.fmt, r.mode, r.higherIsBetter)}</td>` : ""}
             </tr>`;
         }
         const allCos = [stock, ...peers];
@@ -1087,20 +1088,22 @@ document.addEventListener("DOMContentLoaded", function () {
           const qArr = Array.isArray(co.quarterlyResults) ? co.quarterlyResults : [];
           const pMatch = prevQ && prevQ.period ? findMatchingPeriodItem(qArr, "period", prevQ.period) : null;
           const lMatch = latestQ && latestQ.period ? findMatchingPeriodItem(qArr, "period", latestQ.period) : null;
-          const sMatch = sameQLastYr && sameQLastYr.period ? findMatchingPeriodItem(qArr, "period", sameQLastYr.period) : null;
           const vp = extractQMetric(pMatch, r.key);
           const vl = extractQMetric(lMatch, r.key);
-          const vs = extractQMetric(sMatch, r.key);
           prevEntries.push({ symbol: co.symbol, text: vp !== null ? r.fmt(vp) : "--" });
           latEntries.push({ symbol: co.symbol, text: vl !== null ? r.fmt(vl) : "--" });
-          sameEntries.push({ symbol: co.symbol, text: vs !== null ? r.fmt(vs) : "--" });
+          if (hasSameYrCol) {
+            const sMatch = sameQLastYr && sameQLastYr.period ? findMatchingPeriodItem(qArr, "period", sameQLastYr.period) : null;
+            const vs = extractQMetric(sMatch, r.key);
+            sameEntries.push({ symbol: co.symbol, text: vs !== null ? r.fmt(vs) : "--" });
+          }
         });
         return `
           <tr style="background:${idx % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
             <th scope="row" style="padding:10px 14px; text-align:left; font-weight:600; color:#0f172a; white-space:nowrap;">${r.label}</th>
             <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${mergePeerCellHtml(prevEntries)}</td>
             <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${mergePeerCellHtml(latEntries)}</td>
-            <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${mergePeerCellHtml(sameEntries)}</td>
+            ${hasSameYrCol ? `<td style="padding:10px 12px; text-align:right; white-space:nowrap;">${mergePeerCellHtml(sameEntries)}</td>` : ""}
           </tr>`;
       })
       .join("");
@@ -1211,7 +1214,7 @@ document.addEventListener("DOMContentLoaded", function () {
                   <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:200px;">Metric</th>
                   <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${prevQHeader}</th>
                   <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${latestQHeader}</th>
-                  <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${sameYrHeader}</th>
+                  ${hasSameYrCol ? `<th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${sameYrHeader}</th>` : ""}
                 </tr>
               </thead>
               <tbody>
