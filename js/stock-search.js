@@ -967,9 +967,9 @@ document.addEventListener("DOMContentLoaded", function () {
       { label: "Cash Conversion Cycle", key: "ccc", fmt: (v) => `${Math.round(v)}d`, mode: "absDays", higherIsBetter: false }
     ];
 
-    const prevQHeader = prevQ && prevQ.period ? `Prev Quarter (${escapeHtml(prevQ.period)})` : "Prev Quarter";
-    const latestQHeader = latestQ && latestQ.period ? `Latest Quarter (${escapeHtml(latestQ.period)})` : "Latest Quarter";
-    const sameYrHeader = sameQLastYr && sameQLastYr.period ? `Same Qtr Last Yr (${escapeHtml(sameQLastYr.period)})` : "Same Qtr Last Yr";
+    const prevQHeader = prevQ && prevQ.period ? `Preceding Quarter (${escapeHtml(prevQ.period)})` : "Preceding Quarter";
+    const latestQHeader = latestQ && latestQ.period ? `Current Quarter (${escapeHtml(latestQ.period)})` : "Current Quarter";
+    const sameYrHeader = sameQLastYr && sameQLastYr.period ? `Prior Year Quarter (${escapeHtml(sameQLastYr.period)})` : "Prior Year Quarter";
 
     const qRowsHtml = quarterlyRows
       .map((r, idx) => {
@@ -986,8 +986,8 @@ document.addEventListener("DOMContentLoaded", function () {
       })
       .join("");
 
-    const prevAnnHeader = prevAnnual && prevAnnual.label ? `Previous (${escapeHtml(prevAnnual.label)})` : "Previous Period";
-    const latestAnnHeader = latestAnnual && latestAnnual.label ? `Latest (${escapeHtml(latestAnnual.label)})` : "Latest Period";
+    const prevAnnHeader = prevAnnual && prevAnnual.label ? `Prior Fiscal Period (${escapeHtml(prevAnnual.label)})` : "Prior Fiscal Period";
+    const latestAnnHeader = latestAnnual && latestAnnual.label ? `Latest Fiscal Period (${escapeHtml(latestAnnual.label)})` : "Latest Fiscal Period";
 
     const aRowsHtml = annualRatioRows
       .map((r, idx) => {
@@ -1007,12 +1007,12 @@ document.addEventListener("DOMContentLoaded", function () {
     return `
       ${qrList.length > 0 ? `
         <div style="margin-bottom:18px;">
-          <h5 style="font-size:0.95rem; font-weight:700; color:#1e293b; margin:0 0 8px 0;">Quarterly Performance &amp; Margins</h5>
+          <h5 style="font-size:0.95rem; font-weight:700; color:#1e293b; margin:0 0 8px 0;">Quarterly Operating &amp; Margin Trends</h5>
           <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
-            <table class="stocks360-data-table" id="company-q-ratios-table" aria-label="Quarterly Performance and Margin Comparison" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:620px;">
+            <table class="stocks360-data-table" id="company-q-ratios-table" aria-label="Quarterly Operating and Margin Trends" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:620px;">
               <thead>
                 <tr style="background:#f8fafc;">
-                  <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:200px;">Metric</th>
+                  <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:200px;">Particulars</th>
                   <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${prevQHeader}</th>
                   <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${latestQHeader}</th>
                   <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${sameYrHeader}</th>
@@ -1027,15 +1027,15 @@ document.addEventListener("DOMContentLoaded", function () {
       ` : ""}
       ${annualCols.length > 0 ? `
         <div>
-          <h5 style="font-size:0.95rem; font-weight:700; color:#1e293b; margin:0 0 8px 0;">Annual Capital Efficiency &amp; Working Capital Ratios</h5>
+          <h5 style="font-size:0.95rem; font-weight:700; color:#1e293b; margin:0 0 8px 0;">Capital Efficiency &amp; Working Capital Ratios</h5>
           <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
-            <table class="stocks360-data-table" id="company-ratios-table" aria-label="Annual Capital Efficiency and Working Capital Ratios" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:620px;">
+            <table class="stocks360-data-table" id="company-ratios-table" aria-label="Capital Efficiency and Working Capital Ratios" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:620px;">
               <thead>
                 <tr style="background:#f8fafc;">
                   <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:200px;">Ratio</th>
                   <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${prevAnnHeader}</th>
                   <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${latestAnnHeader}</th>
-                  <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">YoY Change</th>
+                  <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">YoY Variance</th>
                 </tr>
               </thead>
               <tbody>
