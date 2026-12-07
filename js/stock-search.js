@@ -1756,6 +1756,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function buildFundamentalsGridHtml(stock, quoteOverride, peerList) {
+    if (quoteOverride && stock) stock._activeQuoteSnapshot = quoteOverride;
     const peers = Array.isArray(peerList) ? peerList : [];
     if (peers.length > 0) {
       const fmtNumPeer = (val, digits = 2) => Number(val).toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -1764,6 +1765,10 @@ document.addEventListener("DOMContentLoaded", function () {
         const vol = Number(qOv && qOv.volume !== undefined ? qOv.volume : s.volume) || 0;
         const h52 = Number((qOv && qOv.high52) || s.high52) || 0;
         const l52 = Number((qOv && qOv.low52) || s.low52) || 0;
+        const tvCr = cmp > 0 && vol > 0 ? (cmp * vol) / 10000000 : 0;
+        const tvStr = tvCr >= 0.1
+          ? `₹ ${tvCr.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Cr`
+          : (cmp > 0 && vol > 0 ? `₹ ${((cmp * vol) / 100000).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} L` : "--");
         const mcap = typeof s.sharesCr === "number" && s.sharesCr > 0 && cmp > 0
           ? Math.round(cmp * s.sharesCr)
           : (typeof s.marketCapCr === "number" && s.marketCapCr > 0 ? Math.round(s.marketCapCr) : null);
@@ -1773,6 +1778,7 @@ document.addEventListener("DOMContentLoaded", function () {
         return {
           "Current Price": cmp > 0 ? `₹ ${fmtNumPeer(cmp)}` : "--",
           "52W High / Low": h52 > 0 && l52 > 0 ? `₹ ${fmtNumPeer(h52)} / ₹ ${fmtNumPeer(l52)}` : "--",
+          "Daily Traded Value": tvStr,
           "Trading Volume": vol > 0 ? `${vol.toLocaleString("en-IN")}` : "--",
           "Market Cap": mcap ? `₹ ${mcap.toLocaleString("en-IN")} Cr` : "--",
           "Stock P/E (TTM)": pe !== null ? `${pe}x` : "--",
@@ -1785,7 +1791,7 @@ document.addEventListener("DOMContentLoaded", function () {
         };
       };
       const allCos = [stock, ...peers];
-      const metricMaps = allCos.map((c, i) => ({ symbol: c.symbol, map: getFundMetrics(c, i === 0 ? quoteOverride : null) }));
+      const metricMaps = allCos.map((c, i) => ({ symbol: c.symbol, map: getFundMetrics(c, i === 0 ? (quoteOverride || stock._activeQuoteSnapshot || null) : null) }));
       const labels = Object.keys(metricMaps[0].map);
       return `
         <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
@@ -2687,7 +2693,7 @@ document.addEventListener("DOMContentLoaded", function () {
           class="peer-compare-listbox"
           role="listbox"
           aria-multiselectable="true"
-          aria-label="Compare ${escapeHtml(sectionKey)} peers"
+          aria-label="${escapeHtml(btnLabel || "Compare with Peers")}"
           hidden
           style="position:absolute; top:calc(100% + 4px); right:0; width:min(320px, calc(100vw - 24px)); max-height:300px; overflow-y:auto; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 10px 24px rgba(15,23,42,0.14); z-index:200; padding:0 6px 6px 6px;"
         >
@@ -2711,7 +2717,7 @@ document.addEventListener("DOMContentLoaded", function () {
               return `
                 <label role="option" data-peer-search="${escapeHtml(searchKey)}" aria-selected="${isSel ? "true" : "false"}" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; cursor:${isDisabled ? "not-allowed" : "pointer"}; font-size:0.84rem; font-weight:600; color:#0f172a; opacity:${isDisabled ? "0.5" : "1"}; background:${isSel ? "#eff6ff" : "transparent"};">
                   <input type="checkbox" class="peer-cmp-checkbox" data-section="${escapeHtml(sectionKey)}" value="${escapeHtml(p.symbol)}" ${isSel ? "checked" : ""} ${isDisabled ? "disabled" : ""}>
-                  <span>${escapeHtml(p.symbol)}${p.name ? ` — ${escapeHtml(String(p.name).slice(0, 24))}` : ""}</span>
+                  <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(p.symbol)}${p.name ? ` — ${escapeHtml(String(p.name))}` : ""}</span>
                 </label>
               `;
             })
