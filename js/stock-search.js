@@ -2725,6 +2725,68 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function wirePeerCompareHandlers(rootEl, stock) {
     if (!rootEl) return;
+
+    function getVisibleCheckboxes(listEl) {
+      return Array.from(listEl.querySelectorAll("label[role='option']"))
+        .filter((lbl) => lbl.style.display !== "none")
+        .map((lbl) => lbl.querySelector(".peer-cmp-checkbox"))
+        .filter(Boolean);
+    }
+
+    function positionPeerListbox(btn, listEl) {
+      const rect = btn.getBoundingClientRect();
+      if (rect.right < 330) {
+        listEl.style.left = "0";
+        listEl.style.right = "auto";
+      } else {
+        listEl.style.right = "0";
+        listEl.style.left = "auto";
+      }
+      const spaceBelow = window.innerHeight - rect.bottom;
+      if (spaceBelow < 310 && rect.top > 310) {
+        listEl.style.top = "auto";
+        listEl.style.bottom = "calc(100% + 4px)";
+      } else {
+        listEl.style.top = "calc(100% + 4px)";
+        listEl.style.bottom = "auto";
+      }
+    }
+
+    function openPeerListbox(btn, listEl, focusLast) {
+      rootEl.querySelectorAll(".peer-compare-listbox").forEach((other) => {
+        if (other !== listEl) other.hidden = true;
+      });
+      rootEl.querySelectorAll(".peer-compare-toggle-btn").forEach((otherBtn) => {
+        if (otherBtn !== btn) otherBtn.setAttribute("aria-expanded", "false");
+      });
+      positionPeerListbox(btn, listEl);
+      btn.setAttribute("aria-expanded", "true");
+      listEl.hidden = false;
+      const boxes = getVisibleCheckboxes(listEl);
+      const target = focusLast ? boxes[boxes.length - 1] : boxes[0];
+      if (target) target.focus({ preventScroll: true });
+    }
+
+    function focusSectionTable(key, fallbackBtn) {
+      const containerMap = {
+        "fin-quarterly": "company-quarterly-container",
+        "fin-annual-pnl": "company-annual-pnl-container",
+        "fin-balancesheet": "company-balancesheet-container",
+        "fin-cashflow": "company-cashflow-container",
+        "fin-ratios": "company-ratios-container"
+      };
+      const cid = containerMap[key] || (key.startsWith("tech-") ? `company-${key}-container` : "");
+      const container = cid ? document.getElementById(cid) : null;
+      const tbl = container ? (container.querySelector("table") || container) : null;
+      if (tbl) {
+        if (!tbl.hasAttribute("tabindex")) tbl.setAttribute("tabindex", "-1");
+        tbl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        tbl.focus({ preventScroll: true });
+      } else if (fallbackBtn) {
+        fallbackBtn.focus();
+      }
+    }
+
     rootEl.querySelectorAll(".peer-compare-toggle-btn").forEach((btn) => {
       if (btn.dataset.bound) return;
       btn.dataset.bound = "1";
@@ -2734,24 +2796,58 @@ document.addEventListener("DOMContentLoaded", function () {
         const listEl = rootEl.querySelector(`#peer-combo-list-${key}`);
         if (!listEl) return;
         const nextOpen = btn.getAttribute("aria-expanded") !== "true";
-        rootEl.querySelectorAll(".peer-compare-listbox").forEach((other) => {
-          if (other !== listEl) other.hidden = true;
-        });
-        rootEl.querySelectorAll(".peer-compare-toggle-btn").forEach((otherBtn) => {
-          if (otherBtn !== btn) otherBtn.setAttribute("aria-expanded", "false");
-        });
         if (nextOpen) {
-          const rect = btn.getBoundingClientRect();
-          if (rect.right < 330) {
-            listEl.style.left = "0";
-            listEl.style.right = "auto";
-          } else {
-            listEl.style.right = "0";
-            listEl.style.left = "auto";
-          }
+          openPeerListbox(btn, listEl, false);
+        } else {
+          btn.setAttribute("aria-expanded", "false");
+          listEl.hidden = true;
         }
-        btn.setAttribute("aria-expanded", String(nextOpen));
-        listEl.hidden = !nextOpen;
+      });
+      btn.addEventListener("keydown", (e) => {
+        const key = btn.getAttribute("data-section");
+        const listEl = rootEl.querySelector(`#peer-combo-list-${key}`);
+        if (!listEl) return;
+        if (e.key === "ArrowDown" || e.key === "Down") {
+          e.preventDefault();
+          openPeerListbox(btn, listEl, false);
+        } else if (e.key === "ArrowUp" || e.key === "Up") {
+          e.preventDefault();
+          openPeerListbox(btn, listEl, true);
+        }
+      });
+    });
+
+    rootEl.querySelectorAll(".peer-compare-listbox").forEach((listEl) => {
+      if (listEl.dataset.kbdBound) return;
+      listEl.dataset.kbdBound = "1";
+      listEl.addEventListener("keydown", (e) => {
+        const key = listEl.id.replace("peer-combo-list-", "");
+        const btn = rootEl.querySelector(`#peer-combo-btn-${key}`);
+        if (e.key === "Enter") {
+          e.preventDefault();
+          listEl.hidden = true;
+          if (btn) btn.setAttribute("aria-expanded", "false");
+          focusSectionTable(key, btn);
+          return;
+        }
+        const boxes = getVisibleCheckboxes(listEl);
+        if (boxes.length === 0) return;
+        const idx = boxes.indexOf(document.activeElement);
+        if (e.key === "ArrowDown" || e.key === "Down") {
+          e.preventDefault();
+          const next = idx >= 0 ? boxes[(idx + 1) % boxes.length] : boxes[0];
+          if (next) next.focus();
+        } else if (e.key === "ArrowUp" || e.key === "Up") {
+          e.preventDefault();
+          const prev = idx >= 0 ? boxes[(idx - 1 + boxes.length) % boxes.length] : boxes[boxes.length - 1];
+          if (prev) prev.focus();
+        } else if (e.key === "Home" && document.activeElement && !document.activeElement.classList.contains("peer-combo-search")) {
+          e.preventDefault();
+          if (boxes[0]) boxes[0].focus();
+        } else if (e.key === "End" && document.activeElement && !document.activeElement.classList.contains("peer-combo-search")) {
+          e.preventDefault();
+          if (boxes[boxes.length - 1]) boxes[boxes.length - 1].focus();
+        }
       });
     });
 
