@@ -771,6 +771,171 @@ document.addEventListener("DOMContentLoaded", function () {
     `;
   }
 
+  function extractFiscalPeriodKey(yearStr) {
+    const s = String(yearStr || "").trim();
+    if (!s || /^ttm$/i.test(s)) return null;
+    const m = s.match(/(20\d{2}|\d{2})\s*$/);
+    if (m) {
+      const yy = m[1].length === 4 ? Number(m[1].slice(2)) : Number(m[1]);
+      return { label: s, sortKey: yy };
+    }
+    return { label: s, sortKey: 0 };
+  }
+
+  function buildFinancialRatiosTableHtml(stock, isLoading) {
+    const pnlList = Array.isArray(stock && stock.annualPnl) ? stock.annualPnl : [];
+    const bsList = Array.isArray(stock && stock.balanceSheet) ? stock.balanceSheet : [];
+    const cfList = Array.isArray(stock && stock.cashFlows) ? stock.cashFlows : [];
+
+    if (pnlList.length === 0 && bsList.length === 0) {
+      return `<div style="padding:16px; color:#64748b; background:#f8fafc; border-radius:8px;">${isLoading ? "Loading official NSE XBRL statements to compute ratios..." : "Financial &amp; efficiency ratios pending exchange filing."}</div>`;
+    }
+
+    const byYear = new Map();
+    const ensure = (yearStr) => {
+      const parsed = extractFiscalPeriodKey(yearStr);
+      if (!parsed) return null;
+      const key = `FY${parsed.sortKey || parsed.label}`;
+      if (!byYear.has(key)) {
+        byYear.set(key, { label: parsed.label, sortKey: parsed.sortKey, pnl: null, bs: null, cf: null });
+      }
+      return byYear.get(key);
+    };
+
+    pnlList.forEach((r) => { const e = ensure(r && r.year); if (e) e.pnl = r; });
+    bsList.forEach((r) => { const e = ensure(r && r.year); if (e) { e.bs = r; e.label = r.year || e.label; } });
+    cfList.forEach((r) => { const e = ensure(r && r.year); if (e) e.cf = r; });
+
+    const cols = Array.from(byYear.values())
+      .filter((c) => c.pnl || c.bs)
+      .sort((a, b) => a.sortKey - b.sortKey)
+      .slice(-6);
+
+    if (cols.length === 0) {
+      return `<div style="padding:16px; color:#64748b; background:#f8fafc; border-radius:8px;">Financial &amp; efficiency ratios pending annual exchange filing.</div>`;
+    }
+
+    let hasWorkingCap = false;
+    const computedCols = cols.map((c) => {
+      const p = c.pnl || {};
+      const b = c.bs || {};
+      const f = c.cf || {};
+      const sales = parseClientFilingNum(p.sales);
+      const expenses = parseClientFilingNum(p.expenses);
+      const opProfit = parseClientFilingNum(p.operatingProfit);
+      const netProfit = parseClientFilingNum(p.netProfit);
+      const eqCap = parseClientFilingNum(b.equityCapital);
+      const reserves = parseClientFilingNum(b.reserves);
+      const borrowings = parseClientFilingNum(b.borrowings);
+      const fixedAssets = parseClientFilingNum(b.fixedAssets);
+      const totalAssets = parseClientFilingNum(b.totalAssets);
+      const cfo = parseClientFilingNum(f.cfo);
+      const receivables = b.receivables !== undefined && b.receivables !== null ? parseClientFilingNum(b.receivables) : NaN;
+      const inventory = b.inventory !== undefined && b.inventory !== null ? parseClientFilingNum(b.inventory) : NaN;
+      const payables = b.payables !== undefined && b.payables !== null ? parseClientFilingNum(b.payables) : NaN;
+
+      if (!isNaN(receivables) || !isNaN(payables)) hasWorkingCap = true;
+
+      const equity = (!isNaN(eqCap) ? eqCap : 0) + (!isNaN(reserves) ? reserves : 0);
+      const capEmployed = equity + (!isNaN(borrowings) ? borrowings : 0);
+
+      const roe = !isNaN(netProfit) && equity > 0 ? (netProfit / equity) * 100 : null;
+      const roce = !isNaN(opProfit) && capEmployed > 0 ? (opProfit / capEmployed) * 100 : null;
+      const de = !isNaN(borrowings) && equity > 0 ? borrowings / equity : null;
+      const opm = !isNaN(opProfit) && sales > 0 ? (opProfit / sales) * 100 : null;
+      const npm = !isNaN(netProfit) && sales > 0 ? (netProfit / sales) * 100 : null;
+      const assetTurn = sales > 0 && totalAssets > 0 ? sales / totalAssets : null;
+      const fixedTurn = sales > 0 && fixedAssets > 0 ? sales / fixedAssets : null;
+      const cfoToPat = !isNaN(cfo) && netProfit > 0 ? cfo / netProfit : null;
+
+      const debtorDays = !isNaN(receivables) && sales > 0 ? (receivables / sales) * 365 : null;
+      const invDays = !isNaN(inventory) && expenses > 0 ? (inventory / expenses) * 365 : null;
+      const payDays = !isNaN(payables) && expenses > 0 ? (payables / expenses) * 365 : null;
+      const ccc =
+        debtorDays !== null && payDays !== null
+          ? debtorDays + (invDays !== null ? invDays : 0) - payDays
+          : null;
+
+      return {
+        label: c.label,
+        roe, roce, de, opm, npm, assetTurn, fixedTurn, cfoToPat,
+        debtorDays, invDays, payDays, ccc
+      };
+    });
+
+    const ratioRows = [
+      { key: "roe", label: "ROE %", fmt: (v) => `${v.toFixed(1)}%`, higherIsBetter: true, unit: "pct" },
+      { key: "roce", label: "ROCE %", fmt: (v) => `${v.toFixed(1)}%`, higherIsBetter: true, unit: "pct" },
+      { key: "de", label: "Debt / Equity (x)", fmt: (v) => `${v.toFixed(2)}x`, higherIsBetter: false, unit: "x" },
+      { key: "opm", label: "Operating Margin (OPM %)", fmt: (v) => `${v.toFixed(1)}%`, higherIsBetter: true, unit: "pct" },
+      { key: "npm", label: "Net Profit Margin (NPM %)", fmt: (v) => `${v.toFixed(1)}%`, higherIsBetter: true, unit: "pct" },
+      { key: "assetTurn", label: "Asset Turnover (x)", fmt: (v) => `${v.toFixed(2)}x`, higherIsBetter: true, unit: "x" },
+      { key: "fixedTurn", label: "Fixed Asset Turnover (x)", fmt: (v) => `${v.toFixed(2)}x`, higherIsBetter: true, unit: "x" },
+      { key: "cfoToPat", label: "CFO / Net Profit (x)", fmt: (v) => `${v.toFixed(2)}x`, higherIsBetter: true, unit: "x" },
+      { key: "debtorDays", label: "Debtor Days", fmt: (v) => `${Math.round(v)}d`, higherIsBetter: false, unit: "days" },
+      { key: "invDays", label: "Inventory Days", fmt: (v) => `${Math.round(v)}d`, higherIsBetter: false, unit: "days" },
+      { key: "payDays", label: "Payable Days", fmt: (v) => `${Math.round(v)}d`, higherIsBetter: true, unit: "days" },
+      { key: "ccc", label: "Cash Conversion Cycle", fmt: (v) => `${Math.round(v)}d`, higherIsBetter: false, unit: "days" }
+    ];
+
+    function buildYoYPill(row) {
+      if (computedCols.length < 2) return `<span style="color:#94a3b8;">--</span>`;
+      const prev = computedCols[computedCols.length - 2][row.key];
+      const curr = computedCols[computedCols.length - 1][row.key];
+      if (prev === null || curr === null) return `<span style="color:#94a3b8;">--</span>`;
+      const diff = curr - prev;
+      const threshold = row.unit === "days" ? 2 : row.unit === "pct" ? 0.5 : 0.05;
+      if (Math.abs(diff) < threshold) {
+        return `<span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:700; background:#f1f5f9; color:#475569;">Stable</span>`;
+      }
+      const improved = row.higherIsBetter ? diff > 0 : diff < 0;
+      const sign = diff > 0 ? "+" : "";
+      const txt = row.unit === "days" ? `${sign}${Math.round(diff)}d` : row.unit === "pct" ? `${sign}${diff.toFixed(1)}%` : `${sign}${diff.toFixed(2)}x`;
+      const style = improved
+        ? "background:#dcfce7; color:#166534; border:1px solid #86efac;"
+        : "background:#fef2f2; color:#991b1b; border:1px solid #fecaca;";
+      return `<span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:700; ${style}">${txt} YoY</span>`;
+    }
+
+    const statusPillHtml = hasWorkingCap
+      ? `<span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:0.76rem; font-weight:700; background:#dcfce7; color:#166534; border:1px solid #86efac;">All 12 Ratios Live</span>`
+      : `<span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:0.76rem; font-weight:700; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;">Core Ratios Live (Working Capital Pending XBRL Refresh)</span>`;
+
+    return `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <span style="font-size:0.82rem; color:#64748b;">Auto-computed from official NSE P&amp;L, Balance Sheet &amp; Cash Flow filings</span>
+        ${statusPillHtml}
+      </div>
+      <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+        <table class="stocks360-data-table" id="company-ratios-table" aria-label="Financial and Efficiency Ratios" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:660px;">
+          <thead>
+            <tr style="background:#f8fafc;">
+              <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:210px;">Ratio</th>
+              ${computedCols.map((c) => `<th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${escapeHtml(String(c.label))}</th>`).join("")}
+              <th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">Latest YoY</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${ratioRows
+              .map((row, rIdx) => `
+                <tr style="background:${rIdx % 2 === 0 ? "#ffffff" : "#f8fafc"}; border-bottom:1px solid #f1f5f9;">
+                  <th scope="row" style="padding:10px 14px; text-align:left; font-weight:600; color:#0f172a; white-space:nowrap;">${row.label}</th>
+                  ${computedCols
+                    .map((c) => {
+                      const val = c[row.key];
+                      return `<td style="padding:10px 12px; text-align:right; font-weight:600; color:${val === null ? "#94a3b8" : "#0f172a"}; white-space:nowrap;">${val === null ? "--" : escapeHtml(row.fmt(val))}</td>`;
+                    })
+                    .join("")}
+                  <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${buildYoYPill(row)}</td>
+                </tr>
+              `)
+              .join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
   function matchAmcForMutualFundsLink(holderName) {
     const clean = String(holderName || "").toUpperCase().replace(/[^A-Z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
     if (!clean) return null;
@@ -3044,10 +3209,18 @@ document.addEventListener("DOMContentLoaded", function () {
             </div>
 
             <!-- 4.4: CASH FLOWS -->
-            <div id="sec-cashflow" class="company-section-card" style="margin-bottom:8px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
+            <div id="sec-cashflow" class="company-section-card" style="margin-bottom:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
               <h4 style="font-size:1.15rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Cash Flows (₹ Crores)</h4>
               <div id="company-cashflow-container">
                 ${buildCashFlowTableHtml(cashFlows, isProfileLoading)}
+              </div>
+            </div>
+
+            <!-- 4.5: FINANCIAL & EFFICIENCY RATIOS -->
+            <div id="sec-ratios" class="company-section-card" style="margin-bottom:8px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
+              <h4 style="font-size:1.15rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Financial &amp; Efficiency Ratios</h4>
+              <div id="company-ratios-container">
+                ${buildFinancialRatiosTableHtml(stock, isProfileLoading)}
               </div>
             </div>
           </section>
@@ -3355,6 +3528,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
       const cContainer = document.getElementById("company-cashflow-container");
       if (cContainer) cContainer.innerHTML = buildCashFlowTableHtml(stock.cashFlows, false);
+      const rContainer = document.getElementById("company-ratios-container");
+      if (rContainer) rContainer.innerHTML = buildFinancialRatiosTableHtml(stock, false);
 
       const shContainer = document.getElementById("company-shareholding-container");
       if (shContainer) shContainer.innerHTML = buildShareholdingHtml(stock.shareholding, false);
