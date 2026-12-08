@@ -3616,8 +3616,8 @@ document.addEventListener("DOMContentLoaded", function () {
                 </button>
                 <a id="company-official-website-link" href="${stock.website ? escapeHtml(stock.website) : '#'}" target="_blank" rel="noopener noreferrer" style="display:${stock.website ? 'inline-flex' : 'none'}; font-size:0.86rem; color:#2563eb; font-weight:700; text-decoration:none; padding:9px 14px; border-radius:8px; background:#eff6ff; border:1px solid #bfdbfe;">Company Website</a>
               </div>
-              <button type="button" class="btn-secondary" id="btn-listen-latest-concall" aria-pressed="false" hidden style="font-weight:700; padding:8px 14px; font-size:0.86rem; border-radius:8px; cursor:pointer; background:#f0f9ff; color:#0369a1; border:1px solid #bae6fd;">
-                Listen to Latest Concall Summary
+              <button type="button" class="btn-secondary" id="btn-read-latest-concall" aria-expanded="false" hidden style="font-weight:700; padding:8px 14px; font-size:0.86rem; border-radius:8px; cursor:pointer; background:#f0f9ff; color:#0369a1; border:1px solid #bae6fd;">
+                Read Latest Concall AI Summary
               </button>
             </div>
           </div>
@@ -3627,6 +3627,7 @@ document.addEventListener("DOMContentLoaded", function () {
         </div>
 
         ${!isBseOnly ? `<div id="company-institutional-holdings-modal" class="stocks360-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="institutional-holdings-modal-heading" hidden></div>` : ''}
+        ${!isBseOnly ? `<div id="company-concall-summary-modal" class="stocks360-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="concall-summary-modal-heading" hidden></div>` : ''}
 
         <!-- EXCHANGE SWITCHER (NSE / BSE) -->
         <div id="exchange-switcher-bar" role="group" aria-label="Switch Stock Exchange" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:14px; padding:10px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px;">
@@ -4508,20 +4509,92 @@ document.addEventListener("DOMContentLoaded", function () {
         });
       });
 
-      const heroConcallBtn = document.getElementById("btn-listen-latest-concall");
+      const heroConcallBtn = document.getElementById("btn-read-latest-concall");
+      const concallModal = document.getElementById("company-concall-summary-modal");
+
+      function closeConcallSummaryModal(restoreFocus) {
+        if (concallModal) {
+          concallModal.hidden = true;
+          if (typeof concallModal.setAttribute === "function") concallModal.setAttribute("hidden", "");
+        }
+        if (heroConcallBtn) {
+          heroConcallBtn.setAttribute("aria-expanded", "false");
+          if (restoreFocus && typeof heroConcallBtn.focus === "function") heroConcallBtn.focus();
+        }
+      }
+
+      if (concallModal) {
+        concallModal.hidden = true;
+        if (typeof concallModal.setAttribute === "function") concallModal.setAttribute("hidden", "");
+        concallModal.addEventListener("click", (e) => {
+          if (e.target === concallModal) closeConcallSummaryModal(true);
+        });
+      }
+
       if (heroConcallBtn && Array.isArray(concalls) && concalls.length > 0) {
         const latestItem = concalls[0];
-        const latestLabel = `Listen to Latest Concall Summary (${latestItem.quarter || "Latest"})`;
-        heroConcallBtn.dataset.restLabel = latestLabel;
+        const quarterLabel = latestItem.quarter || "Latest";
+        const latestLabel = `Read Latest Concall AI Summary (${quarterLabel})`;
         heroConcallBtn.textContent = latestLabel;
         heroConcallBtn.hidden = false;
-        heroConcallBtn.onclick = () => playConcallSummaryVoice(stock, latestItem, heroConcallBtn);
 
-        // Background prefetch latest concall summary + warm up browser TTS voice for instant playback
+        // Background prefetch latest concall summary so opening the modal is instant
         if (latestItem.transcriptUrl || latestItem.presentationUrl) {
-          if (typeof warmUpLocalVoice === "function") warmUpLocalVoice();
           fetchConcallSummary(stock, latestItem).catch(() => {});
         }
+
+        heroConcallBtn.onclick = () => {
+          if (!concallModal) return;
+          concallModal.hidden = false;
+          if (typeof concallModal.removeAttribute === "function") concallModal.removeAttribute("hidden");
+          heroConcallBtn.setAttribute("aria-expanded", "true");
+
+          const pdfHref = latestItem.transcriptUrl || latestItem.presentationUrl || "";
+          const renderModalShell = (bodyHtml) => {
+            concallModal.innerHTML = `
+              <div class="stocks360-modal-dialog" role="document" style="max-width:680px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid #e2e8f0;">
+                  <div>
+                    <h3 id="concall-summary-modal-heading" style="margin:0; font-size:1.1rem; color:#0f172a;">${escapeHtml(stock.symbol)} &middot; ${escapeHtml(quarterLabel)} Concall AI Summary</h3>
+                    <div style="font-size:0.8rem; color:#64748b; margin-top:2px;">${escapeHtml(latestItem.date || "")}${latestItem.headline ? " &mdash; " + escapeHtml(latestItem.headline) : ""}</div>
+                  </div>
+                  <button type="button" id="btn-close-concall-summary-modal" aria-label="Close Concall Summary" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#334155; border-radius:8px; padding:6px 12px; font-weight:700; cursor:pointer;">Close</button>
+                </div>
+                <div style="font-size:0.9rem; color:#334155; line-height:1.55;">${bodyHtml}</div>
+                <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-top:16px; padding-top:12px; border-top:1px solid #e2e8f0;">
+                  <button type="button" id="btn-modal-listen-concall" class="concall-listen-btn" aria-pressed="false" style="background:#f0f9ff; color:#0369a1; border:1px solid #bae6fd; border-radius:8px; padding:7px 14px; font-size:0.85rem; font-weight:700; cursor:pointer;">Listen</button>
+                  ${pdfHref ? `<a href="${escapeHtml(pdfHref)}" target="_blank" rel="noopener noreferrer" style="color:#1d4ed8; font-weight:700; font-size:0.86rem; text-decoration:none;">Open Official PDF &rarr;</a>` : ""}
+                </div>
+              </div>
+            `;
+            const closeBtn = document.getElementById("btn-close-concall-summary-modal");
+            if (closeBtn) {
+              closeBtn.addEventListener("click", (ev) => {
+                ev.preventDefault();
+                closeConcallSummaryModal(true);
+              });
+              closeBtn.focus();
+            }
+            const listenBtn = document.getElementById("btn-modal-listen-concall");
+            if (listenBtn) {
+              listenBtn.dataset.restLabel = "Listen";
+              listenBtn.addEventListener("click", () => playConcallSummaryVoice(stock, latestItem, listenBtn));
+            }
+          };
+
+          renderModalShell(`<div style="padding:14px 16px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; color:#475569;">Generating AI summary for ${escapeHtml(quarterLabel)}...</div>`);
+
+          fetchConcallSummary(stock, latestItem)
+            .then((summary) => {
+              if (!concallModal.hidden) renderModalShell(renderConcallSummaryHtml(summary));
+            })
+            .catch((err) => {
+              if (!concallModal.hidden) {
+                const fallbackLink = pdfHref ? ` <a href="${escapeHtml(pdfHref)}" target="_blank" rel="noopener noreferrer" style="color:#1d4ed8; font-weight:600;">Open Official PDF</a>` : "";
+                renderModalShell(`<span style="color:#b45309;">Could not generate AI summary right now (${escapeHtml((err && err.message) || "unavailable")}).${fallbackLink}</span>`);
+              }
+            });
+        };
       }
     });
 
@@ -5898,6 +5971,17 @@ document.addEventListener("DOMContentLoaded", function () {
         if (toggleBtn && toggleBtn.classList.contains("ratio-info-toggle-btn")) {
           toggleBtn.setAttribute("aria-expanded", "false");
           toggleBtn.focus();
+        }
+        return;
+      }
+      const concallModal = document.getElementById("company-concall-summary-modal");
+      if (concallModal && !concallModal.hidden) {
+        concallModal.hidden = true;
+        if (typeof concallModal.setAttribute === "function") concallModal.setAttribute("hidden", "");
+        const readBtn = document.getElementById("btn-read-latest-concall");
+        if (readBtn) {
+          readBtn.setAttribute("aria-expanded", "false");
+          readBtn.focus();
         }
         return;
       }
