@@ -78,9 +78,17 @@
     });
   }
 
-  function formatUpdatedHint(iso) {
-    if (!iso) return "Official NSE IPO Disclosures";
+  function formatUpdatedHint(iso, liveIso) {
     try {
+      if (liveIso) {
+        const ld = new Date(liveIso);
+        if (Number.isFinite(ld.getTime())) {
+          const dateFmt = ld.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+          const timeFmt = ld.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
+          return `Official NSE IPO Disclosures • Live Subscription: ${dateFmt}, ${timeFmt} IST (15m)`;
+        }
+      }
+      if (!iso) return "Official NSE IPO Disclosures";
       const d = new Date(iso);
       if (!Number.isFinite(d.getTime())) return "Official NSE IPO Disclosures";
       const fmt = d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
@@ -558,8 +566,8 @@
     if (!root) return;
 
     const hintEl = typeof document !== "undefined" ? document.getElementById("ipo-updated-hint") : null;
-    if (hintEl && data && data.updatedAt) {
-      hintEl.textContent = formatUpdatedHint(data.updatedAt);
+    if (hintEl && data && (data.liveUpdatedAt || data.updatedAt)) {
+      hintEl.textContent = formatUpdatedHint(data.updatedAt, data.liveUpdatedAt);
     }
 
     if (!data) {
@@ -686,8 +694,122 @@
     }
   }
 
+  const IPO_LIVE_ENDPOINT = "https://stocks360-quotes.stocks360-app.workers.dev/api/ipo-live";
+  const IPO_SLOT_MS = 15 * 60 * 1000;
+  let lastIpoSlotFetched = 0;
+  let ipoRefreshTimerId = null;
+
+  function getTargetIpoSlotMs(nowMs) {
+    const IST_OFFSET = 19800000;
+    const ist = new Date(nowMs + IST_OFFSET);
+    const day = ist.getUTCDay();
+    const mins = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+    const isWeekday = day >= 1 && day <= 5;
+    if (isWeekday && mins >= 585 && mins <= 1050) {
+      return Math.floor(nowMs / IPO_SLOT_MS) * IPO_SLOT_MS;
+    }
+    const d = new Date(ist.getTime());
+    if (isWeekday && mins < 585) {
+      d.setUTCDate(d.getUTCDate() - 1);
+    }
+    while (d.getUTCDay() === 0 || d.getUTCDay() === 6) {
+      d.setUTCDate(d.getUTCDate() - 1);
+    }
+    d.setUTCHours(17, 30, 0, 0);
+    return d.getTime() - IST_OFFSET;
+  }
+
+  function normCompanyKey(name) {
+    return String(name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  }
+
+  function mergeLiveIpoPayload(payload) {
+    const data = getData();
+    if (!data || !payload || !Array.isArray(payload.items)) return;
+    if (!Array.isArray(data.openIpos)) data.openIpos = [];
+
+    payload.items.forEach((live) => {
+      if (!live || (!live.symbol && !live.companyName)) return;
+      const liveSym = String(live.symbol || "").toUpperCase();
+      const liveKey = normCompanyKey(live.companyName);
+      let target = data.openIpos.find((existing) => {
+        if (!existing) return false;
+        const exSym = String(existing.symbol || "").toUpperCase();
+        if (liveSym && exSym && liveSym === exSym) return true;
+        return liveKey && normCompanyKey(existing.companyName) === liveKey;
+      });
+
+      if (target) {
+        if (live.sharesOffered != null) target.sharesOffered = live.sharesOffered;
+        if (live.sharesBid != null) target.sharesBid = live.sharesBid;
+        if (live.totalSubscriptionTimes != null) target.totalSubscriptionTimes = live.totalSubscriptionTimes;
+        if (live.status) target.status = live.status;
+        if (Array.isArray(live.subscription) && live.subscription.length > 0) {
+          if (!target.research || typeof target.research !== "object") target.research = {};
+          target.research.subscription = live.subscription;
+        }
+      } else {
+        data.openIpos.push({
+          symbol: liveSym,
+          companyName: live.companyName,
+          series: live.series || "Equity",
+          issueStartDate: live.issueStartDate || "--",
+          issueEndDate: live.issueEndDate || "--",
+          issuePrice: live.issuePrice || "--",
+          issueSizeText: live.sharesOffered ? fmtShares(live.sharesOffered) + " Shares" : "--",
+          status: live.status || "Active",
+          sharesOffered: live.sharesOffered,
+          sharesBid: live.sharesBid,
+          totalSubscriptionTimes: live.totalSubscriptionTimes,
+          research: Array.isArray(live.subscription) ? { subscription: live.subscription } : null
+        });
+      }
+    });
+
+    data.liveUpdatedAt = payload.slotStart || payload.updatedAt || Date.now();
+    renderIpoView(activeTab);
+  }
+
+  function fetchLiveIpoSubscription(forceSlotMs) {
+    if (typeof fetch !== "function") return;
+    const slotMs = forceSlotMs || getTargetIpoSlotMs(Date.now());
+    const slot = Math.floor(slotMs / IPO_SLOT_MS);
+    if (slot === lastIpoSlotFetched) return;
+    lastIpoSlotFetched = slot;
+
+    fetch(`${IPO_LIVE_ENDPOINT}?slot=${slot}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (payload && Array.isArray(payload.items)) {
+          mergeLiveIpoPayload(payload);
+        }
+      })
+      .catch(() => {});
+  }
+
+  function scheduleNextIpoRefresh() {
+    if (ipoRefreshTimerId) {
+      clearTimeout(ipoRefreshTimerId);
+      ipoRefreshTimerId = null;
+    }
+    const now = Date.now();
+    const nextSlotBoundary = (Math.floor(now / IPO_SLOT_MS) + 1) * IPO_SLOT_MS + 4000;
+    const delay = Math.max(15000, nextSlotBoundary - now);
+    ipoRefreshTimerId = setTimeout(() => {
+      fetchLiveIpoSubscription();
+      scheduleNextIpoRefresh();
+    }, delay);
+  }
+
   function init() {
     renderIpoView("open");
+    fetchLiveIpoSubscription();
+    scheduleNextIpoRefresh();
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) fetchLiveIpoSubscription();
+      });
+    }
   }
 
   if (typeof window !== "undefined") {

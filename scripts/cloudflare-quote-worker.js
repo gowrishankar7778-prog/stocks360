@@ -1967,6 +1967,167 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       });
     }
 
+    if (url.pathname === '/api/ipo-live') {
+      const slotMs = 15 * 60 * 1000;
+      const nowMs = Date.now();
+      const slotParam = parseInt(url.searchParams.get('slot') || '', 10);
+      const activeSlot = Number.isFinite(slotParam) && slotParam > 0 ? slotParam : Math.floor(nowMs / slotMs);
+      const slotStart = activeSlot * slotMs;
+      const cache = caches && caches.default ? caches.default : null;
+      const cacheKeyUrl = new URL(url.origin + '/api/ipo-live');
+      cacheKeyUrl.searchParams.set('slot', String(activeSlot));
+      const cacheKey = new Request(cacheKeyUrl.toString(), { method: 'GET' });
+
+      if (cache) {
+        const edgeHit = await cache.match(cacheKey);
+        if (edgeHit) {
+          const hitHeaders = new Headers(edgeHit.headers);
+          Object.entries(headers).forEach(([k, v]) => hitHeaders.set(k, v));
+          hitHeaders.set('X-IPO-Cache', 'EDGE-HIT');
+          return new Response(edgeHit.body, { status: 200, headers: hitHeaders });
+        }
+      }
+
+      const kvKey = `ipo:live:v1:${activeSlot}`;
+      const latestKvKey = 'ipo:live:v1:latest';
+      if (env && env.TTS_AUDIO_KV) {
+        const kvSlot = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
+        if (kvSlot && Array.isArray(kvSlot.items)) {
+          const kvRes = new Response(JSON.stringify(kvSlot), {
+            status: 200,
+            headers: {
+              ...headers,
+              'Content-Type': 'application/json',
+              'Cache-Control': 'public, max-age=900',
+              'X-IPO-Cache': 'KV-HIT'
+            }
+          });
+          if (cache && ctx && typeof ctx.waitUntil === 'function') {
+            ctx.waitUntil(cache.put(cacheKey, kvRes.clone()));
+          }
+          return kvRes;
+        }
+      }
+
+      const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+      const nseHeaders = {
+        'User-Agent': ua,
+        Accept: 'application/json, text/plain, */*',
+        'Accept-Language': 'en-US,en;q=0.9',
+        Referer: 'https://www.nseindia.com/market-data/all-upcoming-issues-ipo'
+      };
+      const parseIpoNum = (v) => {
+        if (typeof v === 'number' && Number.isFinite(v)) return v;
+        const s = String(v == null ? '' : v).replace(/,/g, '').replace(/[^0-9.-]/g, '').trim();
+        if (!s) return null;
+        const n = Number(s);
+        return Number.isFinite(n) ? n : null;
+      };
+
+      try {
+        const res = await fetch('https://www.nseindia.com/api/ipo-current-issue', { headers: nseHeaders });
+        if (!res.ok) throw new Error(`NSE HTTP ${res.status}`);
+        const rows = await res.json();
+        if (!Array.isArray(rows)) throw new Error('Invalid NSE ipo-current-issue payload');
+
+        const baseItems = rows
+          .filter((r) => r && r.companyName)
+          .map((r) => {
+            const symbol = r.symbol ? String(r.symbol).trim().toUpperCase() : '';
+            const sharesOffered = parseIpoNum(r.noOfSharesOffered || r.issueSize);
+            const sharesBid = parseIpoNum(r.noOfsharesBid);
+            const rawTimes = parseIpoNum(r.noOfTime);
+            return {
+              symbol,
+              companyName: String(r.companyName || '').replace(/\s+/g, ' ').trim(),
+              series: String(r.series || r.segment || 'Equity').trim() || 'Equity',
+              issueStartDate: String(r.issueStartDate || '--').trim(),
+              issueEndDate: String(r.issueEndDate || '--').trim(),
+              issuePrice: String(r.issuePrice || '--').trim(),
+              status: String(r.status || 'Active').trim(),
+              sharesOffered: sharesOffered && sharesOffered > 0 ? sharesOffered : null,
+              sharesBid: sharesBid !== null && sharesBid >= 0 ? sharesBid : null,
+              totalSubscriptionTimes: rawTimes !== null ? Number(rawTimes.toFixed(2)) : null,
+              subscription: null
+            };
+          });
+
+        // Best-effort category-wise subscription enrichment via /api/ipo-detail
+        await Promise.all(
+          baseItems.slice(0, 12).map(async (item) => {
+            if (!item.symbol) return;
+            try {
+              const dRes = await fetch(
+                `https://www.nseindia.com/api/ipo-detail?symbol=${encodeURIComponent(item.symbol)}`,
+                { headers: nseHeaders }
+              );
+              if (!dRes.ok) return;
+              const detail = await dRes.json();
+              const rawSub = detail && (detail.activeBidData || detail.bidDetails || detail.subscriptionDetails);
+              if (Array.isArray(rawSub) && rawSub.length > 0) {
+                const subRows = rawSub
+                  .map((s) => ({
+                    srNo: String(s.srNo || s.sr_no || '').trim(),
+                    category: String(s.category || s.cat || '').replace(/\s+/g, ' ').trim(),
+                    offeredShares: parseIpoNum(s.noOfshareOffered || s.offeredShares || s.sharesOffered),
+                    bidShares: parseIpoNum(s.noOfTotalSharesBid || s.bidShares || s.sharesBid),
+                    times: parseIpoNum(s.noOfTime || s.times || s.subscription)
+                  }))
+                  .filter((s) => s.category);
+                if (subRows.length > 0) item.subscription = subRows;
+              }
+            } catch (_) {}
+          })
+        );
+
+        const payload = {
+          updatedAt: new Date(nowMs).toISOString(),
+          slotStart,
+          source: 'Official NSE Live IPO Feed (15m slot)',
+          items: baseItems
+        };
+
+        const outRes = new Response(JSON.stringify(payload), {
+          status: 200,
+          headers: {
+            ...headers,
+            'Content-Type': 'application/json',
+            'Cache-Control': 'public, max-age=900',
+            'X-IPO-Cache': 'MISS'
+          }
+        });
+
+        if (ctx && typeof ctx.waitUntil === 'function') {
+          if (cache) ctx.waitUntil(cache.put(cacheKey, outRes.clone()));
+          if (env && env.TTS_AUDIO_KV) {
+            const payloadStr = JSON.stringify(payload);
+            ctx.waitUntil(env.TTS_AUDIO_KV.put(kvKey, payloadStr, { expirationTtl: 3600 }));
+            ctx.waitUntil(env.TTS_AUDIO_KV.put(latestKvKey, payloadStr, { expirationTtl: 86400 * 3 }));
+          }
+        }
+        return outRes;
+      } catch (err) {
+        if (env && env.TTS_AUDIO_KV) {
+          const fallback = await env.TTS_AUDIO_KV.get(latestKvKey, 'json').catch(() => null);
+          if (fallback && Array.isArray(fallback.items)) {
+            return new Response(JSON.stringify({ ...fallback, stale: true }), {
+              status: 200,
+              headers: {
+                ...headers,
+                'Content-Type': 'application/json',
+                'Cache-Control': 'public, max-age=300',
+                'X-IPO-Cache': 'KV-STALE'
+              }
+            });
+          }
+        }
+        return new Response(JSON.stringify({ error: String((err && err.message) || err) }), {
+          status: 502,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+    }
+
     if (url.pathname !== '/quote' && url.pathname !== '/') {
       return new Response(JSON.stringify({ error: 'Not found' }), {
         status: 404,
@@ -2166,16 +2327,21 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
     } catch (_) {}
 
-    if (warmList.length === 0) return;
+    if (warmList.length === 0 && !(!isWeekend && totalMins >= 585 && totalMins <= 1050)) return;
 
-    ctx.waitUntil(
-      Promise.all(
-        warmList.map((item) =>
-          fetch(
-            `https://stocks360-quotes.stocks360-app.workers.dev/quote?symbol=${encodeURIComponent(item.symbol)}&exchange=${item.exchange}&slot=${slot}`
-          ).catch(() => {})
-        )
-      )
+    const warmFetches = warmList.map((item) =>
+      fetch(
+        `https://stocks360-quotes.stocks360-app.workers.dev/quote?symbol=${encodeURIComponent(item.symbol)}&exchange=${item.exchange}&slot=${slot}`
+      ).catch(() => {})
     );
+
+    // Warm live NSE IPO subscription during Indian IPO bidding hours (09:45 - 17:30 IST, Mon-Fri)
+    if (!isWeekend && totalMins >= 585 && totalMins <= 1050) {
+      warmFetches.push(
+        fetch(`https://stocks360-quotes.stocks360-app.workers.dev/api/ipo-live?slot=${slot}`).catch(() => {})
+      );
+    }
+
+    ctx.waitUntil(Promise.all(warmFetches));
   }
 };
