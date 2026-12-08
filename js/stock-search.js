@@ -4516,6 +4516,18 @@ document.addEventListener("DOMContentLoaded", function () {
         heroConcallBtn.textContent = latestLabel;
         heroConcallBtn.hidden = false;
         heroConcallBtn.onclick = () => playConcallSummaryVoice(stock, latestItem, heroConcallBtn);
+
+        // Background prefetch latest concall summary + TTS so clicking Listen starts immediately
+        if (latestItem.transcriptUrl || latestItem.presentationUrl) {
+          fetchConcallSummary(stock, latestItem)
+            .then((summary) => {
+              const spoken = String((summary && summary.spokenScript) || "").trim().slice(0, 4500);
+              if (spoken && typeof fetch === "function" && typeof URL !== "undefined" && URL.createObjectURL) {
+                getTtsBlobEntry(spoken).promise.catch(() => {});
+              }
+            })
+            .catch(() => {});
+        }
       }
     });
 
@@ -5175,10 +5187,15 @@ document.addEventListener("DOMContentLoaded", function () {
           body: JSON.stringify({ text: trimmedText, voice: TTS_VOICE, speakingRate: TTS_RATE })
         });
     return req.then((res) => {
-      if (!res.ok) throw new Error("TTS HTTP " + res.status);
+      if (!res.ok) {
+        const err = new Error("TTS HTTP " + res.status);
+        err.status = res.status;
+        if ((res.status >= 400 && res.status < 500) || res.status === 502) err.noRetry = true;
+        throw err;
+      }
       return res.blob();
     }).catch((err) => {
-      if (attempt < 1) {
+      if (attempt < 1 && !(err && err.noRetry)) {
         return new Promise((resolve) => setTimeout(resolve, 250)).then(() => fetchTtsBlobWithRetry(trimmedText, attempt + 1));
       }
       throw err;
@@ -5189,7 +5206,13 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!window._stocks360TtsCache) {
       window._stocks360TtsCache = new Map();
     }
+    if (!window._stocks360FailedTtsKeys) {
+      window._stocks360FailedTtsKeys = new Set();
+    }
     const cacheKey = `${TTS_VOICE}|${TTS_RATE}|${trimmedText}`;
+    if (window._stocks360FailedTtsKeys.has(cacheKey)) {
+      return { blobUrl: null, promise: Promise.reject(new Error("TTS previously failed in session")) };
+    }
     let entry = window._stocks360TtsCache.get(cacheKey);
     if (entry) return entry;
 
@@ -5201,6 +5224,7 @@ document.addEventListener("DOMContentLoaded", function () {
       })
       .catch((err) => {
         window._stocks360TtsCache.delete(cacheKey);
+        if (err && err.noRetry) window._stocks360FailedTtsKeys.add(cacheKey);
         throw err;
       });
 
