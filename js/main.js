@@ -486,16 +486,26 @@ document.addEventListener("DOMContentLoaded", function () {
       const sign = isUp ? "+" : "";
       const priceTxt = hasVal ? fmtNum(item.cmp) : "--";
       const chgTxt = hasVal ? `${sign}${chg.toFixed(2)} (${sign}${chgPct.toFixed(2)}%)` : "--";
+      let pillTimeStr = "";
+      if (hasVal && key === "giftnifty") {
+        const tsMs = (typeof item.timestamp === "number" && item.timestamp > 0)
+          ? item.timestamp
+          : (typeof item.marketTime === "number" && item.marketTime > 0 ? item.marketTime * 1000 : lastGiftSlotStart);
+        if (tsMs > 0) {
+          pillTimeStr = new Date(tsMs).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
+        }
+      }
       const a11yText = hasVal
-        ? `${label}: ${priceTxt}, ${chgTxt}`
+        ? `${label}: ${priceTxt}, ${chgTxt}${pillTimeStr ? `, updated ${pillTimeStr} IST` : ""}`
         : `${label}: loading`;
 
       return `
-        <button type="button" id="${btnId}" data-index-detail="${key}" aria-expanded="${isOpen ? "true" : "false"}" aria-controls="home-indices-detail" aria-label="${a11yText}" style="display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; padding:7px 11px; background:${bg}; border:1px solid ${border}; border-radius:8px; font-size:0.86rem; white-space:nowrap; overflow:hidden; cursor:pointer; text-align:left; font-family:inherit;">
+        <button type="button" id="${btnId}" data-index-detail="${key}" aria-expanded="${isOpen ? "true" : "false"}" aria-controls="home-indices-detail" aria-label="${a11yText}" style="display:flex; justify-content:space-between; align-items:center; gap:6px; width:100%; padding:7px 11px; background:${bg}; border:1px solid ${border}; border-radius:8px; font-size:0.86rem; white-space:nowrap; overflow:hidden; cursor:pointer; text-align:left; font-family:inherit;">
           <strong style="color:${titleColor}; font-weight:800; letter-spacing:0.2px;">${label}</strong>
-          <span style="display:inline-flex; align-items:center; gap:6px;">
+          <span style="display:inline-flex; align-items:center; gap:5px;">
             <span style="font-weight:800; color:#0f172a;">${priceTxt}</span>
             <span style="font-weight:700; color:${color}; font-size:0.8rem;">${chgTxt}</span>
+            ${pillTimeStr ? `<span style="font-weight:600; color:#64748b; font-size:0.72rem;">${pillTimeStr}</span>` : ""}
           </span>
         </button>
       `;
@@ -1130,15 +1140,25 @@ document.addEventListener("DOMContentLoaded", function () {
         const priceStr = fmtStripVal(cfg.key, m.cmp);
         const absChgStr = fmtStripVal(cfg.key, Math.abs(chg));
         const chgTxt = `${sign}${absChgStr} (${pctSign}${chgPct.toFixed(2)}%)`;
+        let pillTimeStr = "";
+        if (cfg.key === "brent") {
+          const tsMs = (typeof m.marketTime === "number" && m.marketTime > 0)
+            ? m.marketTime * 1000
+            : (lastBrentSlotStart || metalsState.updatedTs || 0);
+          if (tsMs > 0) {
+            pillTimeStr = new Date(tsMs).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
+          }
+        }
         btn.style.background = isUp ? "#f0fdf4" : "#fef2f2";
         btn.style.borderColor = isOpen ? "#2563eb" : (isUp ? "#bbf7d0" : "#fecaca");
         btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
-        btn.setAttribute("aria-label", `${cfg.title}: ${priceStr}, ${chgTxt}`);
+        btn.setAttribute("aria-label", `${cfg.title}: ${priceStr}, ${chgTxt}${pillTimeStr ? `, updated ${pillTimeStr} IST` : ""}`);
         btn.innerHTML = `
           <strong style="color:${cfg.titleColor}; font-weight:800;">${cfg.title}</strong>
-          <span style="display:inline-flex; align-items:center; gap:6px;">
+          <span style="display:inline-flex; align-items:center; gap:5px;">
             <span style="font-weight:800; color:#0f172a;">${priceStr}</span>
             <span style="font-weight:700; color:${chgColor}; font-size:0.8rem;">${chgTxt}</span>
+            ${pillTimeStr ? `<span style="font-weight:600; color:#64748b; font-size:0.72rem;">${pillTimeStr}</span>` : ""}
           </span>
         `;
       });
