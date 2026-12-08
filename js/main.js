@@ -922,11 +922,11 @@ document.addEventListener("DOMContentLoaded", function () {
     const metaEl = document.getElementById("home-metals-meta");
     if (!stripEl || !listEl || !detailEl) return;
 
-    const CACHE_KEY = "stocks360_home_metals_cache_v5";
+    const CACHE_KEY = "stocks360_home_metals_cache_v6";
     const SLOT_MS = 15 * 60 * 1000;
     const PROXY_BASE = "https://stocks360-quotes.stocks360-app.workers.dev/quote";
 
-    let metalsState = { gold: null, silver: null, usdinr: null, brent: null, updatedTs: 0 };
+    let metalsState = { gold: null, silver: null, goldGlobal: null, silverGlobal: null, usdinr: null, brent: null, updatedTs: 0 };
     let activeMetalKey = null;
     let lastSlotStart = 0;
     let lastBrentSlotStart = 0;
@@ -1009,7 +1009,13 @@ document.addEventListener("DOMContentLoaded", function () {
       return "₹" + v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
+    function fmtInrInt(v) {
+      if (typeof v !== "number" || !Number.isFinite(v)) return "--";
+      return "₹" + Math.round(v).toLocaleString("en-IN");
+    }
+
     function fmtStripVal(key, v) {
+      if (key === "gold" || key === "silver") return fmtInrInt(v);
       return key === "usdinr" ? fmtInrRate(v) : fmtUsd(v);
     }
 
@@ -1028,7 +1034,8 @@ document.addEventListener("DOMContentLoaded", function () {
         high52: raw.high52,
         low52: raw.low52,
         dayChange: chg,
-        dayChangePct: Number(chgPct.toFixed(2))
+        dayChangePct: Number(chgPct.toFixed(2)),
+        marketTime: typeof raw.marketTime === "number" ? raw.marketTime : 0
       };
     }
 
@@ -1063,24 +1070,64 @@ document.addEventListener("DOMContentLoaded", function () {
       const highLabel = isLiveSession ? "Today's High" : "High";
       const lowLabel = isLiveSession ? "Today's Low" : "Low";
 
+      const buildCardsHtml = function (quoteObj, valFmt) {
+        const cards = [
+          { label: openLabel, val: valFmt(quoteObj.dayOpen) },
+          { label: highLabel, val: valFmt(quoteObj.dayHigh), color: "#15803d" },
+          { label: lowLabel, val: valFmt(quoteObj.dayLow), color: "#b91c1c" },
+          { label: "Previous Close", val: valFmt(quoteObj.prevClose) },
+          { label: "52-Week High", val: valFmt(quoteObj.high52), color: "#15803d" },
+          { label: "52-Week Low", val: valFmt(quoteObj.low52), color: "#b91c1c" }
+        ];
+        return `
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px;">
+            ${cards.map(function (c) {
+              return `
+                <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px;">
+                  <div style="font-size:0.72rem; color:#64748b; font-weight:600;">${c.label}</div>
+                  <div style="font-size:0.9rem; font-weight:800; color:${c.color || "#0f172a"}; margin-top:2px;">${c.val}</div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+      };
+
       const isUp = m.dayChangePct >= 0;
       const pillBg = isUp ? "#f0fdf4" : "#fef2f2";
       const pillColor = isUp ? "#15803d" : "#b91c1c";
       const pillBorder = isUp ? "#bbf7d0" : "#fecaca";
       const sign = isUp ? "+" : "-";
-      const cards = [
-        { label: openLabel, val: fmtStripVal(key, m.dayOpen) },
-        { label: highLabel, val: fmtStripVal(key, m.dayHigh), color: "#15803d" },
-        { label: lowLabel, val: fmtStripVal(key, m.dayLow), color: "#b91c1c" },
-        { label: "Previous Close", val: fmtStripVal(key, m.prevClose) },
-        { label: "52-Week High", val: fmtStripVal(key, m.high52), color: "#15803d" },
-        { label: "52-Week Low", val: fmtStripVal(key, m.low52), color: "#b91c1c" }
-      ];
       const sourceNote = key === "usdinr"
         ? "Global Interbank Spot Rate (INR per 1 USD) &bull; 15-min delayed"
         : (key === "brent"
-          ? ""
-          : "International COMEX Futures (USD per troy ounce) &bull; 15-min delayed");
+          ? "ICE Brent Crude Futures (USD / bbl) &bull; 15-min delayed"
+          : (key === "gold"
+            ? "MCX Gold Futures (INR per 10 grams) &bull; 15-min delayed"
+            : "MCX Silver Futures (INR per 1 kg) &bull; 15-min delayed"));
+
+      const globalObj = key === "gold" ? metalsState.goldGlobal : (key === "silver" ? metalsState.silverGlobal : null);
+      let globalSectionHtml = "";
+      if (globalObj) {
+        const gUp = globalObj.dayChangePct >= 0;
+        const gBg = gUp ? "#f0fdf4" : "#fef2f2";
+        const gCol = gUp ? "#15803d" : "#b91c1c";
+        const gBdr = gUp ? "#bbf7d0" : "#fecaca";
+        const gSign = gUp ? "+" : "-";
+        globalSectionHtml = `
+          <div style="margin-top:14px; padding-top:12px; border-top:1px solid #e2e8f0;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+              <strong style="font-size:0.94rem; color:#0f172a;">${globalObj.subLabel}</strong>
+              <span style="font-size:0.86rem; font-weight:800; color:#0f172a;">${fmtUsd(globalObj.cmp)}</span>
+              <span style="font-size:0.8rem; font-weight:700; padding:2px 8px; border-radius:999px; background:${gBg}; color:${gCol}; border:1px solid ${gBdr};">
+                ${gSign}${fmtUsd(Math.abs(globalObj.dayChange))} (${gUp ? "+" : ""}${globalObj.dayChangePct.toFixed(2)}%)
+              </span>
+            </div>
+            <div style="font-size:0.74rem; color:#64748b; margin-bottom:8px;">International COMEX Futures (USD per troy ounce) &bull; 15-min delayed</div>
+            ${buildCardsHtml(globalObj, fmtUsd)}
+          </div>
+        `;
+      }
 
       detailEl.hidden = false;
       detailEl.innerHTML = `
@@ -1096,16 +1143,8 @@ document.addEventListener("DOMContentLoaded", function () {
           </div>
           <button type="button" id="home-metals-close-btn" aria-label="Close rate details" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:3px 9px; font-size:0.78rem; font-weight:700; color:#475569; cursor:pointer;">Close</button>
         </div>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px;">
-          ${cards.map(function (c) {
-            return `
-              <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px;">
-                <div style="font-size:0.72rem; color:#64748b; font-weight:600;">${c.label}</div>
-                <div style="font-size:0.9rem; font-weight:800; color:${c.color || "#0f172a"}; margin-top:2px;">${c.val}</div>
-              </div>
-            `;
-          }).join("")}
-        </div>
+        ${buildCardsHtml(m, function (v) { return fmtStripVal(key, v); })}
+        ${globalSectionHtml}
       `;
 
       const closeBtn = document.getElementById("home-metals-close-btn");
@@ -1118,8 +1157,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function renderMetalButtons() {
       [
-        { key: "gold", btnId: "metal-btn-gold", title: "Gold (oz)", baseBg: "#fffbeb", baseBorder: "#fde68a", titleColor: "#92400e", unitAria: "per ounce" },
-        { key: "silver", btnId: "metal-btn-silver", title: "Silver (oz)", baseBg: "#f8fafc", baseBorder: "#e2e8f0", titleColor: "#334155", unitAria: "per ounce" },
+        { key: "gold", btnId: "metal-btn-gold", title: "MCX Gold", baseBg: "#fffbeb", baseBorder: "#fde68a", titleColor: "#92400e", unitAria: "per 10 grams" },
+        { key: "silver", btnId: "metal-btn-silver", title: "MCX Silver", baseBg: "#f8fafc", baseBorder: "#e2e8f0", titleColor: "#334155", unitAria: "per kg" },
         { key: "usdinr", btnId: "metal-btn-usdinr", title: "USD / INR", baseBg: "#f0f9ff", baseBorder: "#bae6fd", titleColor: "#0369a1", unitAria: "per US dollar" },
         { key: "brent", btnId: "metal-btn-brent", title: "Brent Crude", baseBg: "#fff7ed", baseBorder: "#fed7aa", titleColor: "#9a3412", unitAria: "per barrel" }
       ].forEach(function (cfg) {
@@ -1141,10 +1180,11 @@ document.addEventListener("DOMContentLoaded", function () {
         const absChgStr = fmtStripVal(cfg.key, Math.abs(chg));
         const chgTxt = `${sign}${absChgStr} (${pctSign}${chgPct.toFixed(2)}%)`;
         let pillTimeStr = "";
-        if (cfg.key === "brent") {
+        if (cfg.key === "brent" || cfg.key === "gold" || cfg.key === "silver") {
+          const fallbackSlot = cfg.key === "brent" ? lastBrentSlotStart : lastSlotStart;
           const tsMs = (typeof m.marketTime === "number" && m.marketTime > 0)
             ? m.marketTime * 1000
-            : (lastBrentSlotStart || metalsState.updatedTs || 0);
+            : (fallbackSlot || metalsState.updatedTs || 0);
           if (tsMs > 0) {
             pillTimeStr = new Date(tsMs).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
           }
@@ -1216,28 +1256,34 @@ document.addEventListener("DOMContentLoaded", function () {
       const targetBrentSlot = getTargetBrentSlotMs(now);
       const slotParam = targetSlot ? `&slot=${targetSlot}` : "";
       const brentSlotParam = targetBrentSlot ? `&slot=${targetBrentSlot}` : "";
-      const shouldFetchMetals = !metalsState.gold || !metalsState.silver || !metalsState.usdinr || (targetSlot && lastSlotStart !== targetSlot);
+      const shouldFetchMetals = !metalsState.gold || !metalsState.silver || !metalsState.goldGlobal || !metalsState.silverGlobal || !metalsState.usdinr || (targetSlot && lastSlotStart !== targetSlot);
       const shouldFetchBrent = !metalsState.brent || (targetBrentSlot && lastBrentSlotStart !== targetBrentSlot);
       if (!shouldFetchMetals && !shouldFetchBrent) {
         scheduleNextMetalRefresh();
         return;
       }
       try {
-        const [goldRes, silverRes, fxRes, brentRes] = await Promise.all([
+        const [mcxGoldRes, mcxSilverRes, goldRes, silverRes, fxRes, brentRes] = await Promise.all([
+          shouldFetchMetals ? fetch(`${PROXY_BASE}?symbol=GOLD1!&exchange=MCX${slotParam}`, { cache: "no-store" }) : Promise.resolve(null),
+          shouldFetchMetals ? fetch(`${PROXY_BASE}?symbol=SILVER1!&exchange=MCX${slotParam}`, { cache: "no-store" }) : Promise.resolve(null),
           shouldFetchMetals ? fetch(`${PROXY_BASE}?symbol=GC%3DF&exchange=COMMODITY${slotParam}`, { cache: "no-store" }) : Promise.resolve(null),
           shouldFetchMetals ? fetch(`${PROXY_BASE}?symbol=SI%3DF&exchange=COMMODITY${slotParam}`, { cache: "no-store" }) : Promise.resolve(null),
           shouldFetchMetals ? fetch(`${PROXY_BASE}?symbol=INR%3DX&exchange=FX${slotParam}`, { cache: "no-store" }) : Promise.resolve(null),
           shouldFetchBrent ? fetch(`${PROXY_BASE}?symbol=BZ%3DF&exchange=COMMODITY${brentSlotParam}`, { cache: "no-store" }) : Promise.resolve(null)
         ]);
-        const [goldRaw, silverRaw, fxRaw, brentRaw] = await Promise.all([
+        const [mcxGoldRaw, mcxSilverRaw, goldRaw, silverRaw, fxRaw, brentRaw] = await Promise.all([
+          mcxGoldRes && mcxGoldRes.ok ? mcxGoldRes.json() : null,
+          mcxSilverRes && mcxSilverRes.ok ? mcxSilverRes.json() : null,
           goldRes && goldRes.ok ? goldRes.json() : null,
           silverRes && silverRes.ok ? silverRes.json() : null,
           fxRes && fxRes.ok ? fxRes.json() : null,
           brentRes && brentRes.ok ? brentRes.json() : null
         ]);
-        if (goldRaw || silverRaw || fxRaw || brentRaw) {
+        if (mcxGoldRaw || mcxSilverRaw || goldRaw || silverRaw || fxRaw || brentRaw) {
           metalRetryCount = 0;
           const rawMktSec = Math.max(
+            (mcxGoldRaw && typeof mcxGoldRaw.marketTime === "number") ? mcxGoldRaw.marketTime : 0,
+            (mcxSilverRaw && typeof mcxSilverRaw.marketTime === "number") ? mcxSilverRaw.marketTime : 0,
             (goldRaw && typeof goldRaw.marketTime === "number") ? goldRaw.marketTime : 0,
             (silverRaw && typeof silverRaw.marketTime === "number") ? silverRaw.marketTime : 0,
             (fxRaw && typeof fxRaw.marketTime === "number") ? fxRaw.marketTime : 0,
@@ -1245,8 +1291,10 @@ document.addEventListener("DOMContentLoaded", function () {
           );
           const displayTs = targetSlot || targetBrentSlot || (rawMktSec > 0 ? rawMktSec * 1000 : now);
           metalsState = {
-            gold: goldRaw ? buildMetalQuote(goldRaw, "Gold (oz)", "Gold (Global Spot • per troy oz)") : metalsState.gold,
-            silver: silverRaw ? buildMetalQuote(silverRaw, "Silver (oz)", "Silver (Global Spot • per troy oz)") : metalsState.silver,
+            gold: mcxGoldRaw ? buildMetalQuote(mcxGoldRaw, "MCX Gold", "MCX Gold Futures (₹ / 10g)") : metalsState.gold,
+            silver: mcxSilverRaw ? buildMetalQuote(mcxSilverRaw, "MCX Silver", "MCX Silver Futures (₹ / kg)") : metalsState.silver,
+            goldGlobal: goldRaw ? buildMetalQuote(goldRaw, "Global Gold", "Global COMEX Gold Spot ($ / oz)") : metalsState.goldGlobal,
+            silverGlobal: silverRaw ? buildMetalQuote(silverRaw, "Global Silver", "Global COMEX Silver Spot ($ / oz)") : metalsState.silverGlobal,
             usdinr: fxRaw ? buildMetalQuote(fxRaw, "USD / INR", "USD / INR (Global Spot Rate)") : metalsState.usdinr,
             brent: brentRaw ? buildMetalQuote(brentRaw, "Brent Crude", "Brent Crude (USD / bbl)") : metalsState.brent,
             updatedTs: displayTs

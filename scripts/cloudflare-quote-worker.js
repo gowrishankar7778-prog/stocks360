@@ -999,10 +999,79 @@ async function tryFetchGiftNiftyQuote() {
   }
 }
 
+async function tryFetchMcxCommodityQuote(rawSym) {
+  try {
+    const cleanSym = String(rawSym || '').toUpperCase().replace(/^MCX:/, '').trim();
+    const ticker = cleanSym === 'GOLD1!' || cleanSym === 'GOLD'
+      ? 'MCX:GOLD1!'
+      : cleanSym === 'SILVER1!' || cleanSym === 'SILVER'
+      ? 'MCX:SILVER1!'
+      : `MCX:${cleanSym}`;
+    const res = await fetch('https://scanner.tradingview.com/futures/scan', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+      },
+      body: JSON.stringify({
+        symbols: { tickers: [ticker], query: { types: [] } },
+        columns: ['close', 'change', 'change_abs', 'open', 'high', 'low', 'volume', 'price_52_week_high', 'price_52_week_low']
+      })
+    });
+    if (!res.ok) return { ok: false };
+    const data = await res.json();
+    const row = data && Array.isArray(data.data) && data.data[0] && Array.isArray(data.data[0].d) ? data.data[0].d : null;
+    if (!row || typeof row[0] !== 'number' || !Number.isFinite(row[0])) {
+      return { ok: false };
+    }
+    const cmp = Number(row[0].toFixed(2));
+    const changeAbsRaw = typeof row[2] === 'number' && Number.isFinite(row[2]) ? row[2] : 0;
+    const prevClose = Number((cmp - changeAbsRaw).toFixed(2));
+    const dayOpen = typeof row[3] === 'number' && Number.isFinite(row[3]) ? Number(row[3].toFixed(2)) : cmp;
+    const dayHigh = typeof row[4] === 'number' && Number.isFinite(row[4]) ? Number(row[4].toFixed(2)) : cmp;
+    const dayLow = typeof row[5] === 'number' && Number.isFinite(row[5]) ? Number(row[5].toFixed(2)) : cmp;
+    const volume = typeof row[6] === 'number' && Number.isFinite(row[6]) ? Math.round(row[6]) : 0;
+    const high52 = typeof row[7] === 'number' && Number.isFinite(row[7]) ? Number(row[7].toFixed(2)) : null;
+    const low52 = typeof row[8] === 'number' && Number.isFinite(row[8]) ? Number(row[8].toFixed(2)) : null;
+    const dayChange = Number((cmp - prevClose).toFixed(2));
+    const dayChangePct = typeof row[1] === 'number' && Number.isFinite(row[1])
+      ? Number(row[1].toFixed(2))
+      : (prevClose > 0 ? Number(((dayChange / prevClose) * 100).toFixed(2)) : 0);
+
+    return {
+      ok: true,
+      payload: {
+        symbol: ticker.replace(/^MCX:/, ''),
+        exchange: 'MCX',
+        cmp,
+        dayOpen,
+        dayHigh,
+        dayLow,
+        prevClose,
+        high52,
+        low52,
+        volume,
+        dayChange,
+        dayChangePct,
+        isGain: dayChange >= 0,
+        delayedMinutes: 15,
+        marketTime: Math.floor(Date.now() / 1000),
+        timestamp: Date.now()
+      }
+    };
+  } catch (_) {
+    return { ok: false };
+  }
+}
+
 async function resolveQuotePayload(rawSym, exchange, bseCode) {
   if (rawSym === 'GIFTNIFTY' || rawSym === 'NSEIX:NIFTY1!') {
     const giftAttempt = await tryFetchGiftNiftyQuote();
     return giftAttempt.ok ? giftAttempt : { ok: false, saw404Equivalent: false };
+  }
+  if (exchange === 'MCX' || rawSym.startsWith('MCX:')) {
+    const mcxAttempt = await tryFetchMcxCommodityQuote(rawSym);
+    return mcxAttempt.ok ? mcxAttempt : { ok: false, saw404Equivalent: false };
   }
 
   const tickerCandidates = buildTickerCandidates(rawSym, exchange, bseCode);
@@ -1949,7 +2018,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       warmList.push(
         { symbol: 'GC=F', exchange: 'COMMODITY' },
         { symbol: 'SI=F', exchange: 'COMMODITY' },
-        { symbol: 'INR=X', exchange: 'FX' }
+        { symbol: 'INR=X', exchange: 'FX' },
+        { symbol: 'GOLD1!', exchange: 'MCX' },
+        { symbol: 'SILVER1!', exchange: 'MCX' }
       );
     }
 
