@@ -740,8 +740,8 @@
       });
 
       if (target) {
-        if (live.sharesOffered != null) target.sharesOffered = live.sharesOffered;
-        if (live.sharesBid != null) target.sharesBid = live.sharesBid;
+        if (live.sharesOffered != null && live.sharesOffered >= 100) target.sharesOffered = live.sharesOffered;
+        if (live.sharesBid != null && (live.sharesBid >= 100 || !target.sharesBid)) target.sharesBid = live.sharesBid;
         if (live.totalSubscriptionTimes != null) target.totalSubscriptionTimes = live.totalSubscriptionTimes;
         if (live.status) target.status = live.status;
         if (Array.isArray(live.subscription) && live.subscription.length > 0) {

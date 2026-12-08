@@ -2023,6 +2023,14 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         const n = Number(s);
         return Number.isFinite(n) ? n : null;
       };
+      const parseIpoShares = (v) => {
+        const rawStr = String(v == null ? '' : v);
+        const n = parseIpoNum(rawStr);
+        if (n === null) return null;
+        if (/\bcr\b|crore/i.test(rawStr)) return Math.round(n * 1e7);
+        if (/\bl\b|lac|lakh/i.test(rawStr)) return Math.round(n * 1e5);
+        return Math.round(n);
+      };
 
       try {
         const res = await fetch('https://www.nseindia.com/api/ipo-current-issue', { headers: nseHeaders });
@@ -2034,9 +2042,14 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           .filter((r) => r && r.companyName)
           .map((r) => {
             const symbol = r.symbol ? String(r.symbol).trim().toUpperCase() : '';
-            const sharesOffered = parseIpoNum(r.noOfSharesOffered || r.issueSize);
-            const sharesBid = parseIpoNum(r.noOfsharesBid);
             const rawTimes = parseIpoNum(r.noOfTime);
+            const totalSubscriptionTimes = rawTimes !== null ? Number(rawTimes.toFixed(2)) : null;
+            let sharesOffered = parseIpoShares(r.issueSize);
+            if (!sharesOffered || sharesOffered < 100) sharesOffered = parseIpoShares(r.noOfSharesOffered);
+            let sharesBid = parseIpoShares(r.noOfsharesBid);
+            if ((sharesBid === null || (sharesBid < 1000 && sharesOffered >= 10000)) && totalSubscriptionTimes !== null && sharesOffered) {
+              sharesBid = Math.round(sharesOffered * totalSubscriptionTimes);
+            }
             return {
               symbol,
               companyName: String(r.companyName || '').replace(/\s+/g, ' ').trim(),
@@ -2047,7 +2060,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
               status: String(r.status || 'Active').trim(),
               sharesOffered: sharesOffered && sharesOffered > 0 ? sharesOffered : null,
               sharesBid: sharesBid !== null && sharesBid >= 0 ? sharesBid : null,
-              totalSubscriptionTimes: rawTimes !== null ? Number(rawTimes.toFixed(2)) : null,
+              totalSubscriptionTimes,
               subscription: null
             };
           });
