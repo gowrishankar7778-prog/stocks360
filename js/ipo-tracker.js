@@ -726,13 +726,32 @@
   function mergeLiveIpoPayload(payload) {
     const data = getData();
     if (!data || !payload || !Array.isArray(payload.items)) return;
+
+    // Never let an older live/stale snapshot overwrite fresher EOD data from update-ipo-tracker.js
+    const eodMs = data.updatedAt ? Date.parse(data.updatedAt) : NaN;
+    const liveMs = payload.updatedAt ? Date.parse(payload.updatedAt) : NaN;
+    if (Number.isFinite(eodMs) && Number.isFinite(liveMs) && eodMs > liveMs) {
+      return;
+    }
+
     if (!Array.isArray(data.openIpos)) data.openIpos = [];
+    const pastRows = Array.isArray(data.pastIpos) ? data.pastIpos : [];
 
     payload.items.forEach((live) => {
       if (!live || (!live.symbol && !live.companyName)) return;
       const liveSym = String(live.symbol || "").toUpperCase();
       const liveKey = normCompanyKey(live.companyName);
-      let target = data.openIpos.find((existing) => {
+
+      // Skip if this issue has already moved to Listed/Past IPOs in EOD data
+      const alreadyPast = pastRows.some((p) => {
+        if (!p) return false;
+        const pSym = String(p.symbol || "").toUpperCase();
+        if (liveSym && pSym && liveSym === pSym) return true;
+        return liveKey && normCompanyKey(p.companyName) === liveKey;
+      });
+      if (alreadyPast) return;
+
+      const target = data.openIpos.find((existing) => {
         if (!existing) return false;
         const exSym = String(existing.symbol || "").toUpperCase();
         if (liveSym && exSym && liveSym === exSym) return true;
@@ -763,6 +782,15 @@
           totalSubscriptionTimes: live.totalSubscriptionTimes,
           research: Array.isArray(live.subscription) ? { subscription: live.subscription } : null
         });
+        // If it transitioned from Upcoming to Open today, remove duplicate from Upcoming tab
+        if (Array.isArray(data.upcomingIpos)) {
+          data.upcomingIpos = data.upcomingIpos.filter((u) => {
+            if (!u) return false;
+            const uSym = String(u.symbol || "").toUpperCase();
+            if (liveSym && uSym && liveSym === uSym) return false;
+            return !(liveKey && normCompanyKey(u.companyName) === liveKey);
+          });
+        }
       }
     });
 
