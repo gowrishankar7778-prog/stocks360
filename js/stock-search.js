@@ -4517,16 +4517,10 @@ document.addEventListener("DOMContentLoaded", function () {
         heroConcallBtn.hidden = false;
         heroConcallBtn.onclick = () => playConcallSummaryVoice(stock, latestItem, heroConcallBtn);
 
-        // Background prefetch latest concall summary + TTS so clicking Listen starts immediately
+        // Background prefetch latest concall summary + warm up browser TTS voice for instant playback
         if (latestItem.transcriptUrl || latestItem.presentationUrl) {
-          fetchConcallSummary(stock, latestItem)
-            .then((summary) => {
-              const spoken = String((summary && summary.spokenScript) || "").trim().slice(0, 4500);
-              if (spoken && typeof fetch === "function" && typeof URL !== "undefined" && URL.createObjectURL) {
-                getTtsBlobEntry(spoken).promise.catch(() => {});
-              }
-            })
-            .catch(() => {});
+          if (typeof warmUpLocalVoice === "function") warmUpLocalVoice();
+          fetchConcallSummary(stock, latestItem).catch(() => {});
         }
       }
     });
@@ -5004,43 +4998,18 @@ document.addEventListener("DOMContentLoaded", function () {
         const spoken = String((summary && summary.spokenScript) || "").trim().slice(0, 4500);
         if (!spoken) throw new Error("Empty concall audio script");
 
-        function fallbackToBrowserSpeech(ttsErr) {
-          if (window._stocks360SpeechSessionId !== sessionId) return;
-          console.warn("Concall Cloud TTS fallback to browser speech:", ttsErr);
-          window._stocks360IsSpeakingCompany = true;
-          const started = playBrowserSpeechFallback(spoken, sessionId, {
-            onStart: setConcallPlayingUI,
-            onEnd: () => {
-              if (window._stocks360SpeechSessionId === sessionId) stopCompanyVoiceOverview();
-            }
-          });
-          if (!started) showAudioUnavailable();
-        }
-
-        if (triggerBtn) triggerBtn.textContent = "Loading voice...";
-        return getTtsBlobEntry(spoken).promise
-          .then((blobUrl) => {
-            if (window._stocks360SpeechSessionId !== sessionId) return;
-            const audioEl = new Audio(blobUrl);
-            window._stocks360CompanyAudioEl = audioEl;
-            setConcallPlayingUI();
-            audioEl.onended = () => {
-              if (window._stocks360SpeechSessionId === sessionId) stopCompanyVoiceOverview();
-            };
-            audioEl.onerror = () => {
-              if (window._stocks360SpeechSessionId === sessionId) fallbackToBrowserSpeech("Audio element error");
-            };
-            return Promise.resolve(audioEl.play()).catch((playErr) => {
-              fallbackToBrowserSpeech(playErr);
-            });
-          })
-          .catch((ttsErr) => {
-            fallbackToBrowserSpeech(ttsErr);
-          });
+        window._stocks360IsSpeakingCompany = true;
+        const started = playBrowserSpeechFallback(spoken, sessionId, {
+          onStart: setConcallPlayingUI,
+          onEnd: () => {
+            if (window._stocks360SpeechSessionId === sessionId) stopCompanyVoiceOverview();
+          }
+        });
+        if (!started) showAudioUnavailable();
       })
       .catch((err) => {
         if (window._stocks360SpeechSessionId !== sessionId) return;
-        console.warn("Concall summary/TTS error:", err);
+        console.warn("Concall summary error:", err);
         showAudioUnavailable();
       });
   }
