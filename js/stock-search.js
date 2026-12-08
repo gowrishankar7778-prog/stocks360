@@ -4958,6 +4958,28 @@ document.addEventListener("DOMContentLoaded", function () {
     const sessionId = window._stocks360SpeechSessionId;
     window._stocks360ActiveConcallBtn = triggerBtn;
 
+    function setConcallPlayingUI() {
+      if (triggerBtn) {
+        triggerBtn.textContent = "Stop Concall Audio";
+        triggerBtn.setAttribute("aria-pressed", "true");
+        triggerBtn.setAttribute("aria-busy", "false");
+        triggerBtn.style.background = "#dc2626";
+        triggerBtn.style.color = "#ffffff";
+        triggerBtn.style.borderColor = "#dc2626";
+      }
+    }
+
+    function showAudioUnavailable() {
+      resetConcallListenButtonsUI();
+      if (triggerBtn) {
+        const orig = triggerBtn.dataset.restLabel || "Listen";
+        triggerBtn.textContent = "Audio Unavailable";
+        setTimeout(() => {
+          if (triggerBtn.textContent === "Audio Unavailable") triggerBtn.textContent = orig;
+        }, 2500);
+      }
+    }
+
     if (triggerBtn) {
       if (!triggerBtn.dataset.restLabel) triggerBtn.dataset.restLabel = triggerBtn.textContent;
       triggerBtn.textContent = "Summarizing...";
@@ -4970,39 +4992,44 @@ document.addEventListener("DOMContentLoaded", function () {
         const spoken = String((summary && summary.spokenScript) || "").trim().slice(0, 4500);
         if (!spoken) throw new Error("Empty concall audio script");
 
-        if (triggerBtn) triggerBtn.textContent = "Loading voice...";
-        return getTtsBlobEntry(spoken).promise.then((blobUrl) => {
+        function fallbackToBrowserSpeech(ttsErr) {
           if (window._stocks360SpeechSessionId !== sessionId) return;
-          const audioEl = new Audio(blobUrl);
-          window._stocks360CompanyAudioEl = audioEl;
-          if (triggerBtn) {
-            triggerBtn.textContent = "Stop Concall Audio";
-            triggerBtn.setAttribute("aria-pressed", "true");
-            triggerBtn.setAttribute("aria-busy", "false");
-            triggerBtn.style.background = "#dc2626";
-            triggerBtn.style.color = "#ffffff";
-            triggerBtn.style.borderColor = "#dc2626";
-          }
-          audioEl.onended = () => {
-            if (window._stocks360SpeechSessionId === sessionId) stopCompanyVoiceOverview();
-          };
-          audioEl.onerror = () => {
-            if (window._stocks360SpeechSessionId === sessionId) stopCompanyVoiceOverview();
-          };
-          return audioEl.play();
-        });
+          console.warn("Concall Cloud TTS fallback to browser speech:", ttsErr);
+          window._stocks360IsSpeakingCompany = true;
+          const started = playBrowserSpeechFallback(spoken, sessionId, {
+            onStart: setConcallPlayingUI,
+            onEnd: () => {
+              if (window._stocks360SpeechSessionId === sessionId) stopCompanyVoiceOverview();
+            }
+          });
+          if (!started) showAudioUnavailable();
+        }
+
+        if (triggerBtn) triggerBtn.textContent = "Loading voice...";
+        return getTtsBlobEntry(spoken).promise
+          .then((blobUrl) => {
+            if (window._stocks360SpeechSessionId !== sessionId) return;
+            const audioEl = new Audio(blobUrl);
+            window._stocks360CompanyAudioEl = audioEl;
+            setConcallPlayingUI();
+            audioEl.onended = () => {
+              if (window._stocks360SpeechSessionId === sessionId) stopCompanyVoiceOverview();
+            };
+            audioEl.onerror = () => {
+              if (window._stocks360SpeechSessionId === sessionId) fallbackToBrowserSpeech("Audio element error");
+            };
+            return Promise.resolve(audioEl.play()).catch((playErr) => {
+              fallbackToBrowserSpeech(playErr);
+            });
+          })
+          .catch((ttsErr) => {
+            fallbackToBrowserSpeech(ttsErr);
+          });
       })
       .catch((err) => {
         if (window._stocks360SpeechSessionId !== sessionId) return;
-        console.warn("Concall TTS error:", err);
-        resetConcallListenButtonsUI();
-        if (triggerBtn) {
-          const orig = triggerBtn.dataset.restLabel || "Listen";
-          triggerBtn.textContent = "Audio Unavailable";
-          setTimeout(() => {
-            if (triggerBtn.textContent === "Audio Unavailable") triggerBtn.textContent = orig;
-          }, 2500);
-        }
+        console.warn("Concall summary/TTS error:", err);
+        showAudioUnavailable();
       });
   }
 
@@ -5051,14 +5078,16 @@ document.addEventListener("DOMContentLoaded", function () {
     return text;
   }
 
-  function playBrowserSpeechFallback(narration, sessionId) {
+  function playBrowserSpeechFallback(narration, sessionId, callbacks) {
+    const onStart = (callbacks && callbacks.onStart) || setListenButtonPlayingUI;
+    const onEnd = (callbacks && callbacks.onEnd) || resetListenButtonUI;
     const chunks = splitNarrationSentences(narration);
     if (chunks.length === 0 || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
-      resetListenButtonUI();
-      return;
+      onEnd();
+      return false;
     }
 
-    setListenButtonPlayingUI();
+    onStart();
     try {
       if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
         window.speechSynthesis.cancel();
@@ -5072,7 +5101,7 @@ document.addEventListener("DOMContentLoaded", function () {
       function speakChunk(idx) {
         if (!window._stocks360IsSpeakingCompany || window._stocks360SpeechSessionId !== sessionId) return;
         if (idx >= chunks.length) {
-          resetListenButtonUI();
+          onEnd();
           return;
         }
         const utterance = new SpeechSynthesisUtterance(chunks[idx]);
@@ -5093,7 +5122,7 @@ document.addEventListener("DOMContentLoaded", function () {
         };
         utterance.onerror = function (err) {
           if (err && (err.error === "interrupted" || err.error === "canceled")) return;
-          resetListenButtonUI();
+          onEnd();
         };
 
         window.speechSynthesis.speak(utterance);
@@ -5124,9 +5153,11 @@ document.addEventListener("DOMContentLoaded", function () {
           try { window.speechSynthesis.resume(); } catch (_) {}
         }
       }, 120);
+      return true;
     } catch (e) {
       console.warn("Speech synthesis error:", e);
-      resetListenButtonUI();
+      onEnd();
+      return false;
     }
   }
 
