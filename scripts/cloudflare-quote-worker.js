@@ -2076,17 +2076,54 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
               );
               if (!dRes.ok) return;
               const detail = await dRes.json();
-              const rawSub = detail && (detail.activeBidData || detail.bidDetails || detail.subscriptionDetails);
+              const rawSub =
+                detail &&
+                (Array.isArray(detail.bidDetails) && detail.bidDetails.length > 0
+                  ? detail.bidDetails
+                  : Array.isArray(detail.activeCat && detail.activeCat.dataList) && detail.activeCat.dataList.length > 0
+                    ? detail.activeCat.dataList
+                    : Array.isArray(detail.activeCat) && detail.activeCat.length > 0
+                      ? detail.activeCat
+                      : detail.activeBidData || detail.subscriptionDetails);
               if (Array.isArray(rawSub) && rawSub.length > 0) {
                 const subRows = rawSub
-                  .map((s) => ({
-                    srNo: String(s.srNo || s.sr_no || '').trim(),
-                    category: String(s.category || s.cat || '').replace(/\s+/g, ' ').trim(),
-                    offeredShares: parseIpoNum(s.noOfshareOffered || s.offeredShares || s.sharesOffered),
-                    bidShares: parseIpoNum(s.noOfTotalSharesBid || s.bidShares || s.sharesBid),
-                    times: parseIpoNum(s.noOfTime || s.times || s.subscription)
-                  }))
-                  .filter((s) => s.category);
+                  .map((s) => {
+                    const cat = String(s.category || s.cat || '').replace(/\s+/g, ' ').trim();
+                    const sr = s.srNo == null ? '' : String(s.srNo || s.sr_no || '').trim();
+                    const rawT = parseIpoNum(
+                      s.noOfTime !== undefined ? s.noOfTime : s.noOfTotalMeant !== undefined ? s.noOfTotalMeant : s.times !== undefined ? s.times : s.subscription
+                    );
+                    const offered = parseIpoNum(
+                      s.noOfSharesOffered !== undefined
+                        ? s.noOfSharesOffered
+                        : s.noOfShareOffered !== undefined
+                          ? s.noOfShareOffered
+                          : s.noOfshareOffered !== undefined
+                            ? s.noOfshareOffered
+                            : s.offeredShares !== undefined
+                              ? s.offeredShares
+                              : s.sharesOffered
+                    );
+                    const bid = parseIpoNum(
+                      s.noOfsharesBid !== undefined
+                        ? s.noOfsharesBid
+                        : s.noOfSharesBid !== undefined
+                          ? s.noOfSharesBid
+                          : s.noOfTotalSharesBid !== undefined
+                            ? s.noOfTotalSharesBid
+                            : s.bidShares !== undefined
+                              ? s.bidShares
+                              : s.sharesBid
+                    );
+                    return {
+                      srNo: sr,
+                      category: cat,
+                      offeredShares: offered !== null ? Math.round(offered) : null,
+                      bidShares: bid !== null ? Math.round(bid) : null,
+                      times: rawT !== null ? Number(rawT.toFixed(2)) : null
+                    };
+                  })
+                  .filter((s) => s.category && !/^category$/i.test(s.category) && !/^sr\.?\s*no\.?$/i.test(s.srNo));
                 if (subRows.length > 0) item.subscription = subRows;
               }
             } catch (_) {}

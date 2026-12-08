@@ -173,7 +173,7 @@
     ].filter(Boolean);
 
     const subRows = Array.isArray(r.subscription)
-      ? r.subscription.filter((row) => row && ((row.offeredShares || 0) > 0 || (row.bidShares || 0) > 0))
+      ? r.subscription.filter((row) => row && ((row.offeredShares || 0) > 0 || (row.bidShares || 0) > 0 || (row.times != null && row.times >= 0)))
       : [];
 
     const subscriptionHtml = subRows.length > 0
