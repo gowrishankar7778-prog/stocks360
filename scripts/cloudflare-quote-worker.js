@@ -106,11 +106,12 @@ async function tryFetchYahooChart(ticker) {
 
 async function extractPdfTextInWorker(bytes) {
   const latin = new TextDecoder('latin1').decode(bytes);
-  const chunks = [];
+  const cmap = new Map();
+  const textStreams = [];
   let pos = 0;
   let streamsChecked = 0;
 
-  while (streamsChecked < 120) {
+  while (streamsChecked < 450) {
     const startIdx = latin.indexOf('stream', pos);
     if (startIdx === -1) break;
     let dataStart = startIdx + 6;
@@ -140,28 +141,80 @@ async function extractPdfTextInWorker(bytes) {
       textStream = latin.slice(dataStart, endTrim);
     }
 
-    if (textStream.includes('BT') && (textStream.includes('Tj') || textStream.includes('TJ'))) {
-      const litMatches = textStream.match(/\((?:\\.|[^\\()])*\)/g);
-      if (litMatches && litMatches.length > 0) {
-        const joined = litMatches
-          .map((m) =>
-            m
-              .slice(1, -1)
-              .replace(/\\([()\\])/g, '$1')
-              .replace(/\\n/g, ' ')
-              .replace(/\\r/g, ' ')
-          )
-          .join(' ')
-          .replace(/\s+/g, ' ')
-          .trim();
-        const asciiCount = (joined.match(/[A-Za-z0-9.,;:'"!?()₹$%&/+\- ]/g) || []).length;
-        const wordMatches = joined.match(/\b[A-Za-z]{3,}\b/g) || [];
-        if (joined.length > 20 && asciiCount / joined.length >= 0.85 && wordMatches.length >= 4) {
-          chunks.push(joined);
+    if (textStream.includes('beginbfchar') || textStream.includes('beginbfrange')) {
+      for (const blk of textStream.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
+        for (const m of blk[1].matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g)) {
+          const k = m[1].toUpperCase();
+          const v = parseInt(m[2], 16);
+          if (!cmap.has(k) && v >= 32 && v <= 0xffff) {
+            cmap.set(k, String.fromCharCode(v));
+          }
+        }
+      }
+      for (const blk of textStream.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
+        for (const m of blk[1].matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g)) {
+          const s = parseInt(m[1], 16);
+          const e = parseInt(m[2], 16);
+          const d = parseInt(m[3], 16);
+          const w = m[1].length;
+          for (let i = s; i <= e && i - s < 512; i++) {
+            const k = i.toString(16).toUpperCase().padStart(w, '0');
+            if (!cmap.has(k)) {
+              cmap.set(k, String.fromCharCode(d + (i - s)));
+            }
+          }
         }
       }
     }
-    if (chunks.join(' ').length > 30000) break;
+
+    if (textStream.includes('BT') && (textStream.includes('Tj') || textStream.includes('TJ'))) {
+      textStreams.push(textStream);
+    }
+  }
+
+  const chunks = [];
+  let totalLen = 0;
+  for (const ts of textStreams) {
+    let out = '';
+    for (const bt of ts.matchAll(/\bBT\b([\s\S]*?)\bET\b/g)) {
+      for (const m of bt[1].matchAll(/\((?:\\.|[^\\()])*\)|<([0-9A-Fa-f]+)>/g)) {
+        if (m[0][0] === '(') {
+          out += m[0]
+            .slice(1, -1)
+            .replace(/\\([()\\])/g, '$1')
+            .replace(/\\n/g, ' ')
+            .replace(/\\r/g, ' ');
+        } else if (cmap.size > 0) {
+          const h = m[1].toUpperCase();
+          const step =
+            h.length % 4 === 0 && cmap.has(h.slice(0, 4))
+              ? 4
+              : h.length % 2 === 0 && cmap.has(h.slice(0, 2))
+                ? 2
+                : 0;
+          if (step) {
+            for (let i = 0; i < h.length; i += step) {
+              const ch = cmap.get(h.slice(i, i + step));
+              if (ch) out += ch;
+            }
+          }
+        }
+      }
+      out += ' ';
+    }
+    const joined = out
+      .replace(/\uFB01/g, 'fi')
+      .replace(/\uFB02/g, 'fl')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!joined) continue;
+    const asciiCount = (joined.match(/[A-Za-z0-9.,;:'"!?()₹$%&/+\-\u2018\u2019\u201C\u201D\u2013\u2014 ]/g) || []).length;
+    const wordMatches = joined.match(/\b[A-Za-z]{3,}\b/g) || [];
+    if (joined.length > 20 && asciiCount / joined.length >= 0.85 && wordMatches.length >= 4) {
+      chunks.push(joined);
+      totalLen += joined.length;
+      if (totalLen > 30000) break;
+    }
   }
 
   return chunks.join(' ').replace(/\s+/g, ' ').trim();
