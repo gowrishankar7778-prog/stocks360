@@ -2014,15 +2014,48 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       warmList.push({ symbol: 'GIFTNIFTY', exchange: 'NSEIX' });
     }
 
-    if (!isWeekend && totalMins >= 540 && totalMins <= 1435) {
+    // Warm MCX Gold & Silver during MCX trading hours: 09:00 - 23:30 IST (summer) / 23:55 IST (winter), Mon-Fri
+    let isUsDst = false;
+    try {
+      const nyTzName = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', timeZoneName: 'short' }).format(new Date(now));
+      isUsDst = /\bEDT\b/i.test(nyTzName);
+    } catch (_) {}
+    const mcxCloseMins = isUsDst ? 1410 : 1435;
+    if (!isWeekend && totalMins >= 540 && totalMins <= mcxCloseMins) {
       warmList.push(
-        { symbol: 'GC=F', exchange: 'COMMODITY' },
-        { symbol: 'SI=F', exchange: 'COMMODITY' },
-        { symbol: 'INR=X', exchange: 'FX' },
         { symbol: 'GOLD1!', exchange: 'MCX' },
         { symbol: 'SILVER1!', exchange: 'MCX' }
       );
     }
+
+    // Warm Global COMEX Gold/Silver & USD/INR during 23h NY session (Sun 18:00 ET - Fri 17:00 ET, excluding 17:00-18:00 ET daily break)
+    try {
+      const nyPartsGlobal = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/New_York',
+        weekday: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+        hourCycle: 'h23'
+      }).formatToParts(new Date(now));
+      const getNyG = (t) => (nyPartsGlobal.find((p) => p.type === t) || {}).value || '';
+      const nyWd = getNyG('weekday');
+      const nyHrRaw = parseInt(getNyG('hour'), 10);
+      const nyHr = nyHrRaw === 24 ? 0 : nyHrRaw;
+      const nyMin = parseInt(getNyG('minute'), 10);
+      const nyMins = nyHr * 60 + nyMin;
+      const isGlobalOpen =
+        (nyWd === 'Sun' && nyMins >= 1080) ||
+        (['Mon', 'Tue', 'Wed', 'Thu'].includes(nyWd) && !(nyMins >= 1020 && nyMins < 1080)) ||
+        (nyWd === 'Fri' && nyMins < 1020);
+      if (isGlobalOpen) {
+        warmList.push(
+          { symbol: 'GC=F', exchange: 'COMMODITY' },
+          { symbol: 'SI=F', exchange: 'COMMODITY' },
+          { symbol: 'INR=X', exchange: 'FX' }
+        );
+      }
+    } catch (_) {}
 
     if (!isWeekend && totalMins >= 555 && totalMins <= 945) {
       warmList.push(
