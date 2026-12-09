@@ -60,17 +60,20 @@ function buildTickerCandidates(rawSym, exchange, bseCode) {
 }
 
 function extractDayOpen(result, meta, cmp) {
+  if (typeof meta.regularMarketDayOpen === 'number' && Number.isFinite(meta.regularMarketDayOpen) && meta.regularMarketDayOpen > 0) {
+    return Number(meta.regularMarketDayOpen.toFixed(2));
+  }
   const opens = result && result.indicators && Array.isArray(result.indicators.quote) && result.indicators.quote[0]
     ? result.indicators.quote[0].open
     : null;
   if (Array.isArray(opens)) {
-    for (let i = 0; i < opens.length; i++) {
+    for (let i = opens.length - 1; i >= 0; i--) {
       if (typeof opens[i] === 'number' && Number.isFinite(opens[i]) && opens[i] > 0) {
         return Number(opens[i].toFixed(2));
       }
     }
   }
-  return typeof meta.regularMarketDayOpen === 'number' ? Number(meta.regularMarketDayOpen.toFixed(2)) : cmp;
+  return cmp;
 }
 
 async function tryFetchYahooChart(ticker) {
@@ -1019,9 +1022,9 @@ async function tryFetchGiftNiftyQuote() {
     const cmp = Number(row[0].toFixed(2));
     const changeAbsRaw = typeof row[2] === 'number' && Number.isFinite(row[2]) ? row[2] : 0;
     const prevClose = Number((cmp - changeAbsRaw).toFixed(2));
-    const dayOpen = typeof row[3] === 'number' && Number.isFinite(row[3]) ? Number(row[3].toFixed(2)) : cmp;
-    const dayHigh = typeof row[4] === 'number' && Number.isFinite(row[4]) ? Number(row[4].toFixed(2)) : cmp;
-    const dayLow = typeof row[5] === 'number' && Number.isFinite(row[5]) ? Number(row[5].toFixed(2)) : cmp;
+    const dayOpen = typeof row[3] === 'number' && Number.isFinite(row[3]) && row[3] > 0 ? Number(row[3].toFixed(2)) : cmp;
+    const dayHigh = typeof row[4] === 'number' && Number.isFinite(row[4]) && row[4] > 0 ? Number(row[4].toFixed(2)) : cmp;
+    const dayLow = typeof row[5] === 'number' && Number.isFinite(row[5]) && row[5] > 0 ? Number(row[5].toFixed(2)) : cmp;
     const dayChange = Number((cmp - prevClose).toFixed(2));
     const dayChangePct = typeof row[1] === 'number' && Number.isFinite(row[1])
       ? Number(row[1].toFixed(2))
@@ -1080,9 +1083,9 @@ async function tryFetchMcxCommodityQuote(rawSym) {
     const cmp = Number(row[0].toFixed(2));
     const changeAbsRaw = typeof row[2] === 'number' && Number.isFinite(row[2]) ? row[2] : 0;
     const prevClose = Number((cmp - changeAbsRaw).toFixed(2));
-    const dayOpen = typeof row[3] === 'number' && Number.isFinite(row[3]) ? Number(row[3].toFixed(2)) : cmp;
-    const dayHigh = typeof row[4] === 'number' && Number.isFinite(row[4]) ? Number(row[4].toFixed(2)) : cmp;
-    const dayLow = typeof row[5] === 'number' && Number.isFinite(row[5]) ? Number(row[5].toFixed(2)) : cmp;
+    const dayOpen = typeof row[3] === 'number' && Number.isFinite(row[3]) && row[3] > 0 ? Number(row[3].toFixed(2)) : cmp;
+    const dayHigh = typeof row[4] === 'number' && Number.isFinite(row[4]) && row[4] > 0 ? Number(row[4].toFixed(2)) : cmp;
+    const dayLow = typeof row[5] === 'number' && Number.isFinite(row[5]) && row[5] > 0 ? Number(row[5].toFixed(2)) : cmp;
     const volume = typeof row[6] === 'number' && Number.isFinite(row[6]) ? Math.round(row[6]) : 0;
     const high52 = typeof row[7] === 'number' && Number.isFinite(row[7]) ? Number(row[7].toFixed(2)) : null;
     const low52 = typeof row[8] === 'number' && Number.isFinite(row[8]) ? Number(row[8].toFixed(2)) : null;
@@ -1149,8 +1152,12 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
   const { result, meta } = matched;
   const cmp = Number(meta.regularMarketPrice.toFixed(2));
   const dayOpen = extractDayOpen(result, meta, cmp);
-  const dayHigh = typeof meta.regularMarketDayHigh === 'number' ? Number(meta.regularMarketDayHigh.toFixed(2)) : cmp;
-  const dayLow = typeof meta.regularMarketDayLow === 'number' ? Number(meta.regularMarketDayLow.toFixed(2)) : cmp;
+  const dayHigh = typeof meta.regularMarketDayHigh === 'number' && Number.isFinite(meta.regularMarketDayHigh) && meta.regularMarketDayHigh > 0
+    ? Number(meta.regularMarketDayHigh.toFixed(2))
+    : cmp;
+  const dayLow = typeof meta.regularMarketDayLow === 'number' && Number.isFinite(meta.regularMarketDayLow) && meta.regularMarketDayLow > 0
+    ? Number(meta.regularMarketDayLow.toFixed(2))
+    : cmp;
   const rqCloses = ((result && result.indicators && result.indicators.quote && result.indicators.quote[0] && result.indicators.quote[0].close) || []).filter(v => typeof v === 'number' && Number.isFinite(v));
   const prevClose = Number((
     (typeof meta.regularMarketPreviousClose === 'number' && meta.regularMarketPreviousClose > 0 ? meta.regularMarketPreviousClose : null)
@@ -2240,7 +2247,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
   },
 
   // Automated 15-minute cron warmer for key indices (09:15-15:45 IST), metals (09:00-23:55 IST),
-  // and GIFT Nifty (Mon-Fri 06:30-15:40 & 16:35-23:59 IST, Tue-Sat 00:00-02:45 IST)
+  // and GIFT Nifty (Mon-Fri 06:30-15:40 & 16:05-23:59 IST, Tue-Sat 00:00-02:45 IST)
   async scheduled(event, env, ctx) {
     const now = Date.now();
     let wd = '';
@@ -2272,7 +2279,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
     const isTueToSat = wd === 'Tue' || wd === 'Wed' || wd === 'Thu' || wd === 'Fri' || wd === 'Sat';
     const isGiftTrading =
       (!isWeekend && totalMins >= 390 && totalMins <= 940) || // Mon-Fri 06:30 - 15:40 IST
-      (!isWeekend && totalMins >= 995) ||                     // Mon-Fri 16:35 - 23:59 IST
+      (!isWeekend && totalMins >= 965) ||                     // Mon-Fri 16:05 - 23:59 IST
       (isTueToSat && totalMins >= 0 && totalMins <= 165);     // Tue-Sat 00:00 - 02:45 IST
     if (isGiftTrading) {
       warmList.push({ symbol: 'GIFTNIFTY', exchange: 'NSEIX' });

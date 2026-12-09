@@ -297,7 +297,7 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     }
 
-    // GIFT Nifty (NSE IX) hours: Mon-Fri 06:30-15:40 & 16:35-23:59 IST, Tue-Sat 00:00-02:45 IST
+    // GIFT Nifty (NSE IX) hours: Mon-Fri 06:30-15:40 & 16:05-23:59 IST, Tue-Sat 00:00-02:45 IST
     function getTargetGiftNiftySlotMs(nowMs) {
       const ts = typeof nowMs === "number" ? nowMs : Date.now();
       const clk = getIstClockParts(ts);
@@ -305,7 +305,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const isTueToSat = clk.wd === "Tue" || clk.wd === "Wed" || clk.wd === "Thu" || clk.wd === "Fri" || clk.wd === "Sat";
       const isTrading =
         (!clk.isWeekend && clk.totalMins >= 390 && clk.totalMins <= 940) ||
-        (!clk.isWeekend && clk.totalMins >= 995) ||
+        (!clk.isWeekend && clk.totalMins >= 965) ||
         (isTueToSat && clk.totalMins >= 0 && clk.totalMins <= 165);
       if (!isTrading) return null;
       return Math.floor(ts / SLOT_MS) * SLOT_MS;
@@ -492,7 +492,14 @@ document.addEventListener("DOMContentLoaded", function () {
           ? item.timestamp
           : (typeof item.marketTime === "number" && item.marketTime > 0 ? item.marketTime * 1000 : lastGiftSlotStart);
         if (tsMs > 0) {
-          pillTimeStr = new Date(tsMs).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
+          const isGiftLive = Boolean(getTargetGiftNiftySlotMs(Date.now()));
+          if (isGiftLive) {
+            pillTimeStr = new Date(tsMs).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
+          } else {
+            const dPart = new Date(tsMs).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short" });
+            const tPart = new Date(tsMs).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
+            pillTimeStr = `${dPart}, ${tPart}`;
+          }
         }
       }
       const a11yText = hasVal
@@ -568,7 +575,7 @@ document.addEventListener("DOMContentLoaded", function () {
             year: "numeric"
           });
           if (eodReady) {
-            metaEl.textContent = `Official EOD • ${dateStr}`;
+            metaEl.textContent = `Official EOD • ${dateStr}, 03:30 pm IST`;
           } else if (isLiveSlot) {
             const timeStr = new Date(updatedTs).toLocaleTimeString("en-IN", {
               timeZone: "Asia/Kolkata",
@@ -593,7 +600,42 @@ document.addEventListener("DOMContentLoaded", function () {
     let lastSlotStart = 0;
     let lastLoadedIsEod = false;
     let refreshTimerId = null;
+    let giftRefreshTimerId = null;
     let indexRetryCount = 0;
+
+    function scheduleNextGiftRefresh() {
+      if (giftRefreshTimerId) {
+        clearTimeout(giftRefreshTimerId);
+        giftRefreshTimerId = null;
+      }
+      const now = Date.now();
+      const clk = getIstClockParts(now);
+      if (!clk) return;
+      const giftSlot = getTargetGiftNiftySlotMs(now);
+      if (giftSlot) {
+        let nextBoundaryMs = (Math.floor(now / SLOT_MS) + 1) * SLOT_MS;
+        // Session 1 ends at 15:40 IST (940 mins), before the 15:45 boundary; wake right after 15:40 to stamp closed
+        if (!clk.isWeekend && clk.totalMins >= 390 && clk.totalMins <= 940) {
+          const secsToClose1 = (940 - clk.totalMins) * 60 - clk.sec;
+          if (secsToClose1 > 0) {
+            const close1Ms = now + secsToClose1 * 1000 + 3000;
+            if (close1Ms < nextBoundaryMs) nextBoundaryMs = close1Ms;
+          }
+        }
+        giftRefreshTimerId = setTimeout(fetchGiftNifty, Math.max(2000, nextBoundaryMs - now + 2000));
+        return;
+      }
+      // Wake up at Session 1 open (06:30 IST) or Session 2 open (16:05 IST) on weekdays
+      if (!clk.isWeekend) {
+        let nextOpenMins = null;
+        if (clk.totalMins < 390) nextOpenMins = 390;
+        else if (clk.totalMins > 940 && clk.totalMins < 965) nextOpenMins = 965;
+        if (nextOpenMins !== null) {
+          const secsToOpen = (nextOpenMins - clk.totalMins) * 60 - clk.sec;
+          giftRefreshTimerId = setTimeout(fetchGiftNifty, Math.max(2000, secsToOpen * 1000 + 2000));
+        }
+      }
+    }
 
     function scheduleNextRefresh() {
       if (refreshTimerId) {
@@ -708,7 +750,9 @@ document.addEventListener("DOMContentLoaded", function () {
               slotStart: targetSlot,
               timestamp: displayTs,
               isEod: true,
-              items: results
+              items: results,
+              giftNiftyItem: giftNiftyItem,
+              giftSlotStart: lastGiftSlotStart
             })
           );
         } catch (_) {}
@@ -721,12 +765,22 @@ document.addEventListener("DOMContentLoaded", function () {
     async function fetchGiftNifty() {
       const now = Date.now();
       const targetGiftSlot = getTargetGiftNiftySlotMs(now);
-      if (giftNiftyItem && targetGiftSlot && lastGiftSlotStart === targetGiftSlot) return;
-      if (giftNiftyItem && !targetGiftSlot) return;
+      if (giftNiftyItem && targetGiftSlot && lastGiftSlotStart === targetGiftSlot) {
+        scheduleNextGiftRefresh();
+        return;
+      }
+      if (giftNiftyItem && !targetGiftSlot) {
+        if (lastRenderedItems) renderIndices(lastRenderedItems, lastRenderedTs);
+        scheduleNextGiftRefresh();
+        return;
+      }
       const giftSlotParam = targetGiftSlot ? `&slot=${targetGiftSlot}` : "";
       try {
         const res = await fetch(`${PROXY_BASE}?symbol=GIFTNIFTY&exchange=NSEIX${giftSlotParam}`, { cache: "no-store" });
-        if (!res.ok) return;
+        if (!res.ok) {
+          scheduleNextGiftRefresh();
+          return;
+        }
         const data = await res.json();
         if (typeof data.cmp === "number" && Number.isFinite(data.cmp)) {
           giftNiftyItem = {
@@ -738,7 +792,9 @@ document.addEventListener("DOMContentLoaded", function () {
             dayOpen: data.dayOpen,
             dayHigh: data.dayHigh,
             dayLow: data.dayLow,
-            prevClose: data.prevClose
+            prevClose: data.prevClose,
+            marketTime: data.marketTime,
+            timestamp: data.timestamp
           };
           if (targetGiftSlot) lastGiftSlotStart = targetGiftSlot;
           try {
@@ -750,6 +806,7 @@ document.addEventListener("DOMContentLoaded", function () {
           if (lastRenderedItems) renderIndices(lastRenderedItems, lastRenderedTs);
         }
       } catch (_) {}
+      scheduleNextGiftRefresh();
     }
 
     let lastRenderedItems = null;
@@ -821,7 +878,9 @@ document.addEventListener("DOMContentLoaded", function () {
               JSON.stringify({
                 slotStart: targetSlot || 0,
                 timestamp: displayTs,
-                items: results
+                items: results,
+                giftNiftyItem: giftNiftyItem,
+                giftSlotStart: lastGiftSlotStart
               })
             );
           } catch (_) {}
@@ -899,6 +958,7 @@ document.addEventListener("DOMContentLoaded", function () {
       fetchAllIndices();
     } else {
       scheduleNextRefresh();
+      scheduleNextGiftRefresh();
     }
 
     // 3. Catch up immediately if tab wakes up in a newer 15-minute IST slot
@@ -910,6 +970,7 @@ document.addEventListener("DOMContentLoaded", function () {
         fetchAllIndices();
       } else {
         scheduleNextRefresh();
+        scheduleNextGiftRefresh();
       }
     });
   })();
@@ -926,7 +987,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const SLOT_MS = 15 * 60 * 1000;
     const PROXY_BASE = "https://stocks360-quotes.stocks360-app.workers.dev/quote";
 
-    let metalsState = { gold: null, silver: null, goldGlobal: null, silverGlobal: null, usdinr: null, brent: null, updatedTs: 0 };
+    let metalsState = { gold: null, silver: null, goldGlobal: null, silverGlobal: null, usdinr: null, brent: null, updatedTs: 0, mcxUpdatedTs: 0 };
     let activeMetalKey = null;
     let lastSlotStart = 0;
     let lastMcxSlotStart = 0;
@@ -940,6 +1001,9 @@ document.addEventListener("DOMContentLoaded", function () {
         const parts = new Intl.DateTimeFormat("en-US", {
           timeZone: "Asia/Kolkata",
           weekday: "short",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
           hour: "2-digit",
           minute: "2-digit",
           second: "2-digit",
@@ -951,15 +1015,39 @@ document.addEventListener("DOMContentLoaded", function () {
           return p ? p.value : "";
         };
         const wd = getVal("weekday");
+        const year = parseInt(getVal("year"), 10);
+        const month = parseInt(getVal("month"), 10);
+        const day = parseInt(getVal("day"), 10);
         const hrRaw = parseInt(getVal("hour"), 10);
         const hr = hrRaw === 24 ? 0 : hrRaw;
         const min = parseInt(getVal("minute"), 10);
         const sec = parseInt(getVal("second"), 10) || 0;
         if (!Number.isFinite(hr) || !Number.isFinite(min)) return null;
-        return { isWeekend: wd === "Sat" || wd === "Sun", totalMins: hr * 60 + min, sec: sec };
+        return {
+          wd: wd,
+          year: year,
+          month: month,
+          day: day,
+          isWeekend: wd === "Sat" || wd === "Sun",
+          totalMins: hr * 60 + min,
+          sec: sec
+        };
       } catch (_) {
         return null;
       }
+    }
+
+    function isUsDstAt(ts) {
+      try {
+        const nyTzName = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", timeZoneName: "short" }).format(new Date(ts));
+        return /\bEDT\b/i.test(nyTzName);
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function getMcxCloseMins(ts) {
+      return isUsDstAt(ts) ? 1410 : 1435; // 23:30 IST (summer US DST) / 23:55 IST (winter US DST)
     }
 
     // MCX Gold/Silver hours: 09:00 AM to 11:30 PM IST (summer US DST) / 11:55 PM IST (winter US DST), Mon-Fri
@@ -967,14 +1055,31 @@ document.addEventListener("DOMContentLoaded", function () {
       const ts = typeof nowMs === "number" ? nowMs : Date.now();
       const clk = getIstClock(ts);
       if (!clk || clk.isWeekend) return null;
-      let isUsDst = false;
-      try {
-        const nyTzName = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", timeZoneName: "short" }).format(new Date(ts));
-        isUsDst = /\bEDT\b/i.test(nyTzName);
-      } catch (_) {}
-      const closeMins = isUsDst ? 1410 : 1435;
+      const closeMins = getMcxCloseMins(ts);
       if (clk.totalMins < 540 || clk.totalMins > closeMins) return null;
       return Math.floor(ts / SLOT_MS) * SLOT_MS;
+    }
+
+    // Returns the exact UTC ms of the most recent MCX session close (23:30 or 23:55 IST on the last trading weekday)
+    function getLastMcxCloseSlotMs(nowMs) {
+      const ts = typeof nowMs === "number" ? nowMs : Date.now();
+      const clk = getIstClock(ts);
+      if (!clk || !Number.isFinite(clk.year)) return 0;
+      const IST_OFFSET_MS = 5.5 * 3600 * 1000;
+      let dayMidnightIstMs = Date.UTC(clk.year, clk.month - 1, clk.day) - IST_OFFSET_MS;
+      const todayCloseMins = getMcxCloseMins(ts);
+      if (!clk.isWeekend && clk.totalMins > todayCloseMins) {
+        return dayMidnightIstMs + todayCloseMins * 60 * 1000;
+      }
+      // Otherwise step back to the previous weekday's close
+      for (let i = 1; i <= 4; i++) {
+        const prevMid = dayMidnightIstMs - i * 86400 * 1000;
+        const prevClk = getIstClock(prevMid + 12 * 3600 * 1000);
+        if (prevClk && !prevClk.isWeekend) {
+          return prevMid + getMcxCloseMins(prevMid + 12 * 3600 * 1000) * 60 * 1000;
+        }
+      }
+      return 0;
     }
 
     // Global COMEX Gold/Silver & USD/INR hours: Sun 18:00 ET - Fri 17:00 ET (excluding 17:00-18:00 ET daily break)
@@ -1141,12 +1246,12 @@ document.addEventListener("DOMContentLoaded", function () {
       const pillBorder = isUp ? "#bbf7d0" : "#fecaca";
       const sign = isUp ? "+" : "-";
       const sourceNote = key === "usdinr"
-        ? "Global Interbank Spot Rate (INR per 1 USD) &bull; 15-min delayed"
+        ? `Global Interbank Spot Rate (INR per 1 USD) &bull; ${isLiveSession ? "15-min delayed" : "Session Closed"}`
         : (key === "brent"
-          ? "ICE Brent Crude Futures (USD / bbl) &bull; 15-min delayed"
+          ? `ICE Brent Crude Futures (USD / bbl) &bull; ${isLiveSession ? "15-min delayed" : "Session Closed"}`
           : (key === "gold"
-            ? "MCX Gold Futures (INR per 10 grams) &bull; 15-min delayed"
-            : "MCX Silver Futures (INR per 1 kg) &bull; 15-min delayed"));
+            ? `MCX Gold Futures (INR per 10 grams) &bull; ${isLiveSession ? "15-min delayed" : "Session Closed"}`
+            : `MCX Silver Futures (INR per 1 kg) &bull; ${isLiveSession ? "15-min delayed" : "Session Closed"}`));
 
       const globalObj = key === "gold" ? metalsState.goldGlobal : (key === "silver" ? metalsState.silverGlobal : null);
       let globalSectionHtml = "";
@@ -1222,17 +1327,34 @@ document.addEventListener("DOMContentLoaded", function () {
         const absChgStr = fmtStripVal(cfg.key, Math.abs(chg));
         const chgTxt = `${sign}${absChgStr} (${pctSign}${chgPct.toFixed(2)}%)`;
         let pillTimeStr = "";
+        const nowMs = Date.now();
+        const isItemLive = (cfg.key === "gold" || cfg.key === "silver")
+          ? Boolean(getTargetMcxSlotMs(nowMs))
+          : (cfg.key === "brent"
+            ? Boolean(getTargetBrentSlotMs(nowMs))
+            : Boolean(getTargetMetalSlotMs(nowMs)));
         if (cfg.key === "brent" || cfg.key === "gold" || cfg.key === "silver") {
-          const fallbackSlot = cfg.key === "brent" ? lastBrentSlotStart : lastMcxSlotStart;
-          const tsMs = fallbackSlot || (typeof m.marketTime === "number" && m.marketTime > 0 ? m.marketTime * 1000 : 0) || metalsState.updatedTs || 0;
+          let tsMs = 0;
+          if (cfg.key === "brent") {
+            tsMs = lastBrentSlotStart || (typeof m.marketTime === "number" && m.marketTime > 0 ? m.marketTime * 1000 : 0) || metalsState.updatedTs || 0;
+          } else {
+            const closeFallback = !isItemLive ? getLastMcxCloseSlotMs(nowMs) : 0;
+            tsMs = (isItemLive ? (lastMcxSlotStart || metalsState.mcxUpdatedTs) : (closeFallback || metalsState.mcxUpdatedTs || lastMcxSlotStart)) || metalsState.updatedTs || 0;
+          }
           if (tsMs > 0) {
-            pillTimeStr = new Date(tsMs).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
+            const tPart = new Date(tsMs).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
+            if (isItemLive) {
+              pillTimeStr = tPart;
+            } else {
+              const dPart = new Date(tsMs).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short" });
+              pillTimeStr = `${dPart}, ${tPart}`;
+            }
           }
         }
         btn.style.background = isUp ? "#f0fdf4" : "#fef2f2";
         btn.style.borderColor = isOpen ? "#2563eb" : (isUp ? "#bbf7d0" : "#fecaca");
         btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
-        btn.setAttribute("aria-label", `${cfg.title}: ${priceStr}, ${chgTxt}${pillTimeStr ? `, updated ${pillTimeStr} IST` : ""}`);
+        btn.setAttribute("aria-label", `${cfg.title}: ${priceStr}, ${chgTxt}${pillTimeStr ? `, ${isItemLive ? "updated" : "closed"} ${pillTimeStr} IST` : ""}`);
         btn.innerHTML = `
           <strong style="color:${cfg.titleColor}; font-weight:800;">${cfg.title}</strong>
           <span style="display:inline-flex; align-items:center; gap:5px;">
@@ -1243,24 +1365,41 @@ document.addEventListener("DOMContentLoaded", function () {
         `;
       });
 
-      if (metaEl && metalsState.updatedTs) {
+      if (metaEl && (metalsState.updatedTs || metalsState.mcxUpdatedTs)) {
         try {
-          const isLiveSlot = Boolean(getTargetMetalSlotMs(Date.now()) || getTargetMcxSlotMs(Date.now()) || getTargetBrentSlotMs(Date.now()));
-          const tStr = new Date(metalsState.updatedTs).toLocaleTimeString("en-IN", {
+          const nowMs = Date.now();
+          const isMcxLive = Boolean(getTargetMcxSlotMs(nowMs));
+          const isGlobalLive = Boolean(getTargetMetalSlotMs(nowMs));
+          const isBrentLive = Boolean(getTargetBrentSlotMs(nowMs));
+          const refTs = metalsState.updatedTs || metalsState.mcxUpdatedTs;
+          const tStr = new Date(refTs).toLocaleTimeString("en-IN", {
             timeZone: "Asia/Kolkata",
             hour: "2-digit",
             minute: "2-digit"
           });
-          if (isLiveSlot) {
+          if (isMcxLive) {
             metaEl.textContent = `15-min delayed • Updated ${tStr} IST`;
+          } else if (isGlobalLive || isBrentLive) {
+            const mcxCloseTs = getLastMcxCloseSlotMs(nowMs) || metalsState.mcxUpdatedTs || lastMcxSlotStart || refTs;
+            const mcxD = new Date(mcxCloseTs).toLocaleDateString("en-IN", {
+              timeZone: "Asia/Kolkata",
+              day: "2-digit",
+              month: "short"
+            });
+            const mcxT = new Date(mcxCloseTs).toLocaleTimeString("en-IN", {
+              timeZone: "Asia/Kolkata",
+              hour: "2-digit",
+              minute: "2-digit"
+            });
+            metaEl.textContent = `MCX Closed (${mcxD}, ${mcxT} IST) • Global 15m (${tStr} IST)`;
           } else {
-            const dStr = new Date(metalsState.updatedTs).toLocaleDateString("en-IN", {
+            const dStr = new Date(refTs).toLocaleDateString("en-IN", {
               timeZone: "Asia/Kolkata",
               day: "2-digit",
               month: "short",
               year: "numeric"
             });
-            metaEl.textContent = `Last Updated ${dStr}, ${tStr} IST`;
+            metaEl.textContent = `Market Closed • Last Updated ${dStr}, ${tStr} IST`;
           }
         } catch (_) {}
       }
@@ -1279,15 +1418,28 @@ document.addEventListener("DOMContentLoaded", function () {
       const metalSlot = getTargetMetalSlotMs(now);
       const mcxSlot = getTargetMcxSlotMs(now);
       const brentSlot = getTargetBrentSlotMs(now);
+      const clk = getIstClock(now);
       if (metalSlot || mcxSlot || brentSlot) {
-        const nextBoundaryMs = (Math.floor(now / SLOT_MS) + 1) * SLOT_MS;
+        let nextBoundaryMs = (Math.floor(now / SLOT_MS) + 1) * SLOT_MS;
+        // If MCX is currently live and its session close (e.g. 23:55 IST) falls before the next 15-min boundary (00:00 IST),
+        // wake up right after MCX closes to fetch the final closing quote and stamp the end-of-session date/time.
+        if (mcxSlot && clk && !clk.isWeekend) {
+          const closeMins = getMcxCloseMins(now);
+          const secsToClose = (closeMins - clk.totalMins) * 60 - clk.sec;
+          if (secsToClose > 0) {
+            const closeAtMs = now + secsToClose * 1000;
+            if (closeAtMs < nextBoundaryMs) {
+              nextBoundaryMs = closeAtMs + 3000;
+            }
+          }
+        }
         refreshTimerId = setTimeout(fetchMetals, Math.max(2000, nextBoundaryMs - now + 2000));
         return;
       }
-      const clk = getIstClock(now);
-      if (clk && !clk.isWeekend && clk.totalMins < 390) {
-        const secsTo0630 = (390 - clk.totalMins) * 60 - clk.sec;
-        refreshTimerId = setTimeout(fetchMetals, Math.max(2000, secsTo0630 * 1000 + 2000));
+      if (clk && !clk.isWeekend && clk.totalMins < 540) {
+        const nextOpenMins = clk.totalMins < 330 ? 330 : (clk.totalMins < 390 ? 390 : 540);
+        const secsToOpen = (nextOpenMins - clk.totalMins) * 60 - clk.sec;
+        refreshTimerId = setTimeout(fetchMetals, Math.max(2000, secsToOpen * 1000 + 2000));
       }
     }
 
@@ -1296,13 +1448,15 @@ document.addEventListener("DOMContentLoaded", function () {
       const targetSlot = getTargetMetalSlotMs(now);
       const targetMcxSlot = getTargetMcxSlotMs(now);
       const targetBrentSlot = getTargetBrentSlotMs(now);
+      const lastMcxCloseMs = !targetMcxSlot ? getLastMcxCloseSlotMs(now) : 0;
       const slotParam = targetSlot ? `&slot=${targetSlot}` : "";
-      const mcxSlotParam = targetMcxSlot ? `&slot=${targetMcxSlot}` : "";
+      const mcxSlotParam = targetMcxSlot ? `&slot=${targetMcxSlot}` : (lastMcxCloseMs ? `&slot=${lastMcxCloseMs}` : "");
       const brentSlotParam = targetBrentSlot ? `&slot=${targetBrentSlot}` : "";
-      const shouldFetchMcx = !metalsState.gold || !metalsState.silver || (targetMcxSlot && lastMcxSlotStart !== targetMcxSlot);
+      const shouldFetchMcx = !metalsState.gold || !metalsState.silver || (targetMcxSlot && lastMcxSlotStart !== targetMcxSlot) || (!targetMcxSlot && lastMcxCloseMs > 0 && lastMcxSlotStart < lastMcxCloseMs);
       const shouldFetchMetals = !metalsState.goldGlobal || !metalsState.silverGlobal || !metalsState.usdinr || (targetSlot && lastSlotStart !== targetSlot);
       const shouldFetchBrent = !metalsState.brent || (targetBrentSlot && lastBrentSlotStart !== targetBrentSlot);
       if (!shouldFetchMcx && !shouldFetchMetals && !shouldFetchBrent) {
+        renderMetalButtons();
         scheduleNextMetalRefresh();
         return;
       }
@@ -1334,6 +1488,7 @@ document.addEventListener("DOMContentLoaded", function () {
             (brentRaw && typeof brentRaw.marketTime === "number") ? brentRaw.marketTime : 0
           );
           const displayTs = targetSlot || targetMcxSlot || targetBrentSlot || (rawMktSec > 0 ? rawMktSec * 1000 : now);
+          const mcxTs = targetMcxSlot || lastMcxCloseMs || metalsState.mcxUpdatedTs || displayTs;
           metalsState = {
             gold: mcxGoldRaw ? buildMetalQuote(mcxGoldRaw, "MCX Gold", "MCX Gold Futures (₹ / 10g)") : metalsState.gold,
             silver: mcxSilverRaw ? buildMetalQuote(mcxSilverRaw, "MCX Silver", "MCX Silver Futures (₹ / kg)") : metalsState.silver,
@@ -1341,10 +1496,15 @@ document.addEventListener("DOMContentLoaded", function () {
             silverGlobal: silverRaw ? buildMetalQuote(silverRaw, "Global Silver", "Global COMEX Silver Spot ($ / oz)") : metalsState.silverGlobal,
             usdinr: fxRaw ? buildMetalQuote(fxRaw, "USD / INR", "USD / INR (Global Spot Rate)") : metalsState.usdinr,
             brent: brentRaw ? buildMetalQuote(brentRaw, "Brent Crude", "Brent Crude (USD / bbl)") : metalsState.brent,
-            updatedTs: displayTs
+            updatedTs: displayTs,
+            mcxUpdatedTs: mcxTs
           };
           if (targetSlot) lastSlotStart = targetSlot;
-          if (targetMcxSlot) lastMcxSlotStart = targetMcxSlot;
+          if (targetMcxSlot) {
+            lastMcxSlotStart = targetMcxSlot;
+          } else if (lastMcxCloseMs > 0 && (mcxGoldRaw || mcxSilverRaw)) {
+            lastMcxSlotStart = lastMcxCloseMs;
+          }
           if (targetBrentSlot) lastBrentSlotStart = targetBrentSlot;
           renderMetalButtons();
           try {
@@ -1437,8 +1597,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const initialSlot = getTargetMetalSlotMs(Date.now());
     const initialMcxSlot = getTargetMcxSlotMs(Date.now());
+    const initialLastMcxClose = !initialMcxSlot ? getLastMcxCloseSlotMs(Date.now()) : 0;
     const initialBrentSlot = getTargetBrentSlotMs(Date.now());
-    if ((initialSlot && lastSlotStart !== initialSlot) || (initialMcxSlot && lastMcxSlotStart !== initialMcxSlot) || (initialBrentSlot && lastBrentSlotStart !== initialBrentSlot) || !hasCache || !metalsState.brent) {
+    if ((initialSlot && lastSlotStart !== initialSlot) || (initialMcxSlot && lastMcxSlotStart !== initialMcxSlot) || (!initialMcxSlot && initialLastMcxClose > 0 && lastMcxSlotStart < initialLastMcxClose) || (initialBrentSlot && lastBrentSlotStart !== initialBrentSlot) || !hasCache || !metalsState.brent) {
       fetchMetals();
     } else {
       scheduleNextMetalRefresh();
@@ -1448,10 +1609,12 @@ document.addEventListener("DOMContentLoaded", function () {
       if (document.hidden) return;
       const currentSlot = getTargetMetalSlotMs(Date.now());
       const currentMcxSlot = getTargetMcxSlotMs(Date.now());
+      const currentLastMcxClose = !currentMcxSlot ? getLastMcxCloseSlotMs(Date.now()) : 0;
       const currentBrentSlot = getTargetBrentSlotMs(Date.now());
-      if ((currentSlot && lastSlotStart !== currentSlot) || (currentMcxSlot && lastMcxSlotStart !== currentMcxSlot) || (currentBrentSlot && lastBrentSlotStart !== currentBrentSlot)) {
+      if ((currentSlot && lastSlotStart !== currentSlot) || (currentMcxSlot && lastMcxSlotStart !== currentMcxSlot) || (!currentMcxSlot && currentLastMcxClose > 0 && lastMcxSlotStart < currentLastMcxClose) || (currentBrentSlot && lastBrentSlotStart !== currentBrentSlot)) {
         fetchMetals();
       } else {
+        renderMetalButtons();
         scheduleNextMetalRefresh();
       }
     });
