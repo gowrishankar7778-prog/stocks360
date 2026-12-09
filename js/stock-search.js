@@ -661,6 +661,8 @@ document.addEventListener("DOMContentLoaded", function () {
         </table>
       </div>
     `;
+
+    wirePeerCompareHandlers(stockResult, stock);
   }
 
   function buildQuarterlyTableHtml(quarterlyResults, isLoading, mainSymbol, peerList) {
@@ -740,6 +742,8 @@ document.addEventListener("DOMContentLoaded", function () {
         </table>
       </div>
     `;
+
+    wirePeerCompareHandlers(stockResult, stock);
   }
 
   function buildAnnualPnlTableHtml(annualPnl, isLoading, mainSymbol, peerList) {
@@ -819,6 +823,8 @@ document.addEventListener("DOMContentLoaded", function () {
         </table>
       </div>
     `;
+
+    wirePeerCompareHandlers(stockResult, stock);
   }
 
   function buildBalanceSheetTableHtml(balanceSheet, isLoading, mainSymbol, peerList) {
@@ -902,6 +908,8 @@ document.addEventListener("DOMContentLoaded", function () {
         </table>
       </div>
     `;
+
+    wirePeerCompareHandlers(stockResult, stock);
   }
 
   function buildCashFlowTableHtml(cashFlows, isLoading, mainSymbol, peerList) {
@@ -972,6 +980,8 @@ document.addEventListener("DOMContentLoaded", function () {
         </table>
       </div>
     `;
+
+    wirePeerCompareHandlers(stockResult, stock);
   }
 
   function extractFiscalPeriodKey(yearStr) {
@@ -1271,6 +1281,8 @@ document.addEventListener("DOMContentLoaded", function () {
         </table>
       </div>
     `;
+
+    wirePeerCompareHandlers(stockResult, stock);
   }
 
   function matchAmcForMutualFundsLink(holderName) {
@@ -1427,6 +1439,8 @@ document.addEventListener("DOMContentLoaded", function () {
         </table>
       </div>
     `;
+
+    wirePeerCompareHandlers(stockResult, stock);
   }
 
   function buildInstitutionalHoldingsModalHtml(stock, isLoading) {
@@ -1446,6 +1460,8 @@ document.addEventListener("DOMContentLoaded", function () {
         </button>
       </div>
     `;
+
+    wirePeerCompareHandlers(stockResult, stock);
 
     if (!sh) {
       return `
@@ -1499,6 +1515,8 @@ document.addEventListener("DOMContentLoaded", function () {
         </div>
       </div>
     `;
+
+    wirePeerCompareHandlers(stockResult, stock);
 
     const diiTableHtml = buildInstitutionalTableHtml(
       `Domestic Institutional Investors (DII ≥ 1% Stake)`,
@@ -1584,6 +1602,8 @@ document.addEventListener("DOMContentLoaded", function () {
         </p>
       </div>
     `;
+
+    wirePeerCompareHandlers(stockResult, stock);
   }
 
   function buildShareholdingQoqCell(prevVal, currVal, isBold = false) {
@@ -1902,6 +1922,8 @@ document.addEventListener("DOMContentLoaded", function () {
         </div>
       </div>
     `;
+
+    wirePeerCompareHandlers(stockResult, stock);
   }
 
   function buildFundamentalsGridHtml(stock, quoteOverride, peerList) {
@@ -2156,6 +2178,8 @@ document.addEventListener("DOMContentLoaded", function () {
         `).join("")}
       </div>
     `;
+
+    wirePeerCompareHandlers(stockResult, stock);
   }
 
   function computeStocks360QvtScore(stock) {
@@ -2717,7 +2741,28 @@ document.addEventListener("DOMContentLoaded", function () {
     const dvAllCos = [stock, ...dvPeers];
     const getDvMetricsForCo = (co, idx) => {
       if (idx === 0) {
-        return { vol: dvTrendRows[0].vol, deliv: dvTrendRows[0].deliv, verdict: dvTrendRows[0].verdict };
+        const pVol = typeof co.volume === "number" && co.volume > 0 ? co.volume : null;
+        const pVolChg = typeof co.volumeChangePct === "number" && Number.isFinite(co.volumeChangePct) ? co.volumeChangePct : null;
+        const pDeliv = typeof co.deliveryPct === "number" && co.deliveryPct > 0 ? co.deliveryPct : null;
+        const pDelivChg = typeof co.deliveryChangePct === "number" && Number.isFinite(co.deliveryChangePct) ? co.deliveryChangePct : null;
+        const pV20 = typeof co.volAvg20d === "number" && co.volAvg20d > 0 ? co.volAvg20d : null;
+        const pD20 = typeof co.deliveryAvg20d === "number" && co.deliveryAvg20d > 0 ? co.deliveryAvg20d : null;
+        const pChg = Number(co.dayChangePct) || 0;
+        let pVerdict = "Neutral";
+        if (pDeliv === null && pVol === null) pVerdict = "Insufficient Data";
+        else {
+          const hDeliv = pDeliv !== null && (pDeliv >= 50 || (pD20 !== null && pDeliv > pD20));
+          const lDeliv = pDeliv !== null && pDeliv < 35;
+          const hVol = pVol !== null && pV20 !== null && pVol >= pV20;
+          if (pChg > 0 && hDeliv && (hVol || pV20 === null)) pVerdict = "Bullish";
+          else if (pChg < 0 && hDeliv) pVerdict = "Dip Accumulation Watch";
+          else if (pChg < 0 && lDeliv && hVol) pVerdict = "Bearish";
+        }
+        return {
+          vol: pVol !== null ? `${pVol.toLocaleString("en-IN")}${pVolChg !== null ? ` (${fmtSignedPct(pVolChg)})` : ""}` : "--",
+          deliv: pDeliv !== null ? `${pDeliv.toFixed(2)}%${pDelivChg !== null ? ` (${fmtSignedPct(pDelivChg)})` : ""}` : "--",
+          verdict: pVerdict
+        };
       }
       const pVol = idx === 1 ? co.volAvg5d : idx === 2 ? co.volAvg10d : co.volAvg20d;
       const pDeliv = idx === 1 ? co.deliveryAvg5d : idx === 2 ? co.deliveryAvg10d : co.deliveryAvg20d;
@@ -2817,7 +2862,10 @@ document.addEventListener("DOMContentLoaded", function () {
         </div>
       </div>
 
-      <h4 style="font-size:1.05rem; color:#0f172a; margin:0 0 10px 0; font-weight:800;">Moving Averages</h4>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin:0 0 10px 0;">
+        <h4 style="font-size:1.05rem; color:#0f172a; margin:0; font-weight:800;">Moving Averages</h4>
+        ${buildPeerCompareControlHtml("tech-ma", "Compare Moving Averages", stock, selMap["tech-ma"] || [])}
+      </div>
       <div id="company-tech-ma-container" class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:20px;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:560px;">
           <thead>
@@ -2831,7 +2879,10 @@ document.addEventListener("DOMContentLoaded", function () {
         </table>
       </div>
 
-      <h4 style="font-size:1.05rem; color:#0f172a; margin:0 0 10px 0; font-weight:800;">Indicators</h4>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin:0 0 10px 0;">
+        <h4 style="font-size:1.05rem; color:#0f172a; margin:0; font-weight:800;">Indicators</h4>
+        ${buildPeerCompareControlHtml("tech-indicators", "Compare Indicators", stock, selMap["tech-indicators"] || [])}
+      </div>
       <div id="company-tech-indicators-container" class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:20px;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:500px;">
           <thead>
@@ -2845,7 +2896,10 @@ document.addEventListener("DOMContentLoaded", function () {
         </table>
       </div>
 
-      <h4 style="font-size:1.05rem; color:#0f172a; margin:0 0 10px 0; font-weight:800;">Delivery &amp; Volume Trends</h4>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin:0 0 10px 0;">
+        <h4 style="font-size:1.05rem; color:#0f172a; margin:0; font-weight:800;">Delivery &amp; Volume Trends</h4>
+        ${buildPeerCompareControlHtml("tech-delivery", "Compare Delivery & Volume", stock, selMap["tech-delivery"] || [])}
+      </div>
       <div id="company-tech-delivery-container" class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:20px;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:520px;">
           <thead>
@@ -3001,6 +3055,8 @@ document.addEventListener("DOMContentLoaded", function () {
         </div>
       </div>
     `;
+
+    wirePeerCompareHandlers(stockResult, stock);
   }
 
   function hydrateStockWithVerifiedProfile(targetStock, verified) {
@@ -3441,6 +3497,8 @@ document.addEventListener("DOMContentLoaded", function () {
         <strong style="color:#92400e;">Disclaimer:</strong> The Stocks 360 QVT Score is a rule-based analytical metric derived solely from the last 3 years of official NSE financial filings and daily market technicals. Because multi-decade historical data is not used for backtesting, this score is not backtested across prior market cycles and is meant strictly for educational and screening reference, not SEBI-registered investment advice. Stocks 360 is not a SEBI registered investment adviser.
       </div>
     `;
+
+    wirePeerCompareHandlers(stockResult, stock);
   }
 
   function buildStockPeerComparisonHtml(stock) {
@@ -3622,6 +3680,8 @@ document.addEventListener("DOMContentLoaded", function () {
         </table>
       </div>
     `;
+
+    wirePeerCompareHandlers(stockResult, stock);
   }
 
   // ---------------- VERIFIED REAL COMPANY PROFILES & STATEMENTS ----------------
@@ -4221,7 +4281,10 @@ document.addEventListener("DOMContentLoaded", function () {
         <!-- TAB PANEL 2: FUNDAMENTALS -->
         <div id="panel-fundamentals" class="company-tab-panel" role="tabpanel" aria-labelledby="tab-fundamentals" tabindex="0" hidden>
           <section id="sec-fundamentals" class="company-section-card" style="margin-bottom:8px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
-            <h3 style="font-size:1.25rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Fundamentals</h3>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin:0 0 14px 0;">
+              <h3 style="font-size:1.25rem; color:#0f172a; margin:0; font-weight:700;">Fundamentals</h3>
+              ${buildPeerCompareControlHtml("fin-fundamentals", "Compare Fundamentals", stock, getUnifiedSelectedPeers(stock))}
+            </div>
             <div id="company-fundamentals-container">
               ${buildFundamentalsGridHtml(stock)}
             </div>
@@ -4252,7 +4315,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
             <!-- 4.1: QUARTERLY RESULTS -->
             <div id="sec-quarterly" class="company-section-card" style="margin-bottom:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
-              <h4 style="font-size:1.15rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Quarterly Results (₹ Crores)</h4>
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin:0 0 14px 0;">
+                <h4 style="font-size:1.15rem; color:#0f172a; margin:0; font-weight:700;">Quarterly Results (₹ Crores)</h4>
+                ${buildPeerCompareControlHtml("fin-quarterly", "Compare Quarterly", stock, getUnifiedSelectedPeers(stock))}
+              </div>
               <div id="company-quarterly-container">
                 ${buildQuarterlyTableHtml(quarterlyResults, isProfileLoading, stock.symbol)}
               </div>
@@ -4268,7 +4334,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
             <!-- 4.2: ANNUAL PROFIT & LOSS -->
             <div id="sec-annual-pnl" class="company-section-card" style="margin-bottom:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
-              <h4 style="font-size:1.15rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Annual Profit &amp; Loss (₹ Crores)</h4>
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin:0 0 14px 0;">
+                <h4 style="font-size:1.15rem; color:#0f172a; margin:0; font-weight:700;">Annual Profit &amp; Loss (₹ Crores)</h4>
+                ${buildPeerCompareControlHtml("fin-annual-pnl", "Compare Annual P&L", stock, getUnifiedSelectedPeers(stock))}
+              </div>
               <div id="company-annual-pnl-container">
                 ${buildAnnualPnlTableHtml((!isBseOnly && Array.isArray(stock.annualPnl)) ? stock.annualPnl : [], isProfileLoading, stock.symbol)}
               </div>
@@ -4276,7 +4345,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
             <!-- 4.3: BALANCE SHEET -->
             <div id="sec-balancesheet" class="company-section-card" style="margin-bottom:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
-              <h4 style="font-size:1.15rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Balance Sheet (₹ Crores)</h4>
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin:0 0 14px 0;">
+                <h4 style="font-size:1.15rem; color:#0f172a; margin:0; font-weight:700;">Balance Sheet (₹ Crores)</h4>
+                ${buildPeerCompareControlHtml("fin-balancesheet", "Compare Balance Sheet", stock, getUnifiedSelectedPeers(stock))}
+              </div>
               <div id="company-balancesheet-container">
                 ${buildBalanceSheetTableHtml(balanceSheet, isProfileLoading, stock.symbol)}
               </div>
@@ -4284,7 +4356,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
             <!-- 4.4: CASH FLOWS -->
             <div id="sec-cashflow" class="company-section-card" style="margin-bottom:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
-              <h4 style="font-size:1.15rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Cash Flows (₹ Crores)</h4>
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin:0 0 14px 0;">
+                <h4 style="font-size:1.15rem; color:#0f172a; margin:0; font-weight:700;">Cash Flows (₹ Crores)</h4>
+                ${buildPeerCompareControlHtml("fin-cashflow", "Compare Cash Flows", stock, getUnifiedSelectedPeers(stock))}
+              </div>
               <div id="company-cashflow-container">
                 ${buildCashFlowTableHtml(cashFlows, isProfileLoading, stock.symbol)}
               </div>
@@ -4292,7 +4367,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
             <!-- 4.5: FINANCIAL & EFFICIENCY RATIOS -->
             <div id="sec-ratios" class="company-section-card" style="margin-bottom:8px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
-              <h4 style="font-size:1.15rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Financial &amp; Efficiency Ratios</h4>
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin:0 0 14px 0;">
+                <h4 style="font-size:1.15rem; color:#0f172a; margin:0; font-weight:700;">Financial &amp; Efficiency Ratios</h4>
+                ${buildPeerCompareControlHtml("fin-ratios", "Compare Ratios", stock, getUnifiedSelectedPeers(stock))}
+              </div>
               <div id="company-ratios-container">
                 ${buildFinancialRatiosTableHtml(stock, isProfileLoading)}
               </div>
@@ -4303,7 +4381,10 @@ document.addEventListener("DOMContentLoaded", function () {
         <!-- TAB PANEL 5: SHAREHOLDING PATTERN -->
         <div id="panel-shareholding" class="company-tab-panel" role="tabpanel" aria-labelledby="tab-shareholding" tabindex="0" hidden>
           <section id="sec-shareholding" class="company-section-card" style="margin-bottom:8px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
-            <h3 style="font-size:1.25rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Shareholding Pattern</h3>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin:0 0 14px 0;">
+              <h3 style="font-size:1.25rem; color:#0f172a; margin:0; font-weight:700;">Shareholding Pattern</h3>
+              ${buildPeerCompareControlHtml("fin-shareholding", "Compare Shareholding", stock, getUnifiedSelectedPeers(stock))}
+            </div>
             <div id="company-shareholding-container">
               ${buildShareholdingHtml(shareholding, isProfileLoading)}
             </div>
@@ -4335,6 +4416,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
       </div>
     `;
+
+    wirePeerCompareHandlers(stockResult, stock);
 
     // Delegated click handler for Ratio Information toggle buttons and Peer Company Links
     if (!stockResult.dataset.ratioInfoBound) {
