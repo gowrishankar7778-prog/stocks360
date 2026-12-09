@@ -3044,10 +3044,20 @@ document.addEventListener("DOMContentLoaded", function () {
               const isDisabled = !isSel && maxReached;
               const searchKey = `${p.symbol} ${p.name || ""}`.toLowerCase();
               return `
-                <label role="option" data-peer-search="${escapeHtml(searchKey)}" aria-selected="${isSel ? "true" : "false"}" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:6px; cursor:${isDisabled ? "not-allowed" : "pointer"}; font-size:0.84rem; font-weight:600; color:#0f172a; opacity:${isDisabled ? "0.5" : "1"}; background:${isSel ? "#eff6ff" : "transparent"};">
-                  <input type="checkbox" class="peer-cmp-checkbox" data-section="${escapeHtml(sectionKey)}" value="${escapeHtml(p.symbol)}" ${isSel ? "checked" : ""} ${isDisabled ? "disabled" : ""}>
+                <button
+                  type="button"
+                  role="option"
+                  class="deals-combo-option peer-cmp-option"
+                  data-section="${escapeHtml(sectionKey)}"
+                  data-symbol="${escapeHtml(p.symbol)}"
+                  data-peer-search="${escapeHtml(searchKey)}"
+                  aria-selected="${isSel ? "true" : "false"}"
+                  aria-disabled="${isDisabled ? "true" : "false"}"
+                  style="display:flex; align-items:center; gap:8px; width:100%; text-align:left; padding:8px 10px; border:none; border-radius:6px; cursor:${isDisabled ? "not-allowed" : "pointer"}; font-size:0.84rem; font-weight:${isSel ? "700" : "600"}; color:${isSel ? "#1d4ed8" : "#1e293b"}; opacity:${isDisabled ? "0.5" : "1"}; background:${isSel ? "#eff6ff" : "#ffffff"};"
+                >
+                  <span class="peer-opt-check" aria-hidden="true" style="font-size:0.9rem; width:16px; flex-shrink:0; text-align:center;">${isSel ? "☑" : "☐"}</span>
                   <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(p.symbol)}${p.name ? ` — ${escapeHtml(String(p.name))}` : ""}</span>
-                </label>
+                </button>
               `;
             })
             .join("")}
@@ -3122,19 +3132,19 @@ document.addEventListener("DOMContentLoaded", function () {
         btn.style.background = selected.length > 0 ? "#eff6ff" : "#ffffff";
       }
       if (listEl) {
-        listEl.querySelectorAll("label[role='option']").forEach((lbl) => {
-          const box = lbl.querySelector(".peer-cmp-checkbox");
-          const val = box ? box.value : "";
+        listEl.querySelectorAll(".peer-cmp-option").forEach((optEl) => {
+          const val = optEl.getAttribute("data-symbol") || "";
           const sel = Boolean(val && selected.includes(val));
           const dis = !sel && maxReached;
-          if (box) {
-            box.checked = sel;
-            box.disabled = dis;
-          }
-          lbl.setAttribute("aria-selected", String(sel));
-          lbl.style.background = sel ? "#eff6ff" : "transparent";
-          lbl.style.opacity = dis ? "0.5" : "1";
-          lbl.style.cursor = dis ? "not-allowed" : "pointer";
+          optEl.setAttribute("aria-selected", sel ? "true" : "false");
+          optEl.setAttribute("aria-disabled", dis ? "true" : "false");
+          optEl.style.background = sel ? "#eff6ff" : "#ffffff";
+          optEl.style.color = sel ? "#1d4ed8" : "#1e293b";
+          optEl.style.fontWeight = sel ? "700" : "600";
+          optEl.style.opacity = dis ? "0.5" : "1";
+          optEl.style.cursor = dis ? "not-allowed" : "pointer";
+          const chk = optEl.querySelector(".peer-opt-check");
+          if (chk) chk.textContent = sel ? "☑" : "☐";
         });
       }
     });
@@ -3206,11 +3216,14 @@ document.addEventListener("DOMContentLoaded", function () {
   function wirePeerCompareHandlers(rootEl, stock) {
     if (!rootEl) return;
 
-    function getVisibleCheckboxes(listEl) {
-      return Array.from(listEl.querySelectorAll("label[role='option']"))
-        .filter((lbl) => lbl.style.display !== "none")
-        .map((lbl) => lbl.querySelector(".peer-cmp-checkbox"))
-        .filter(Boolean);
+    function getVisibleOptions(listEl) {
+      return Array.from(listEl.querySelectorAll(".peer-cmp-option")).filter(
+        (opt) => opt.style.display !== "none"
+      );
+    }
+
+    function hasHiddenAttr(el) {
+      return Boolean(el.hidden || (typeof el.hasAttribute === "function" && el.hasAttribute("hidden")));
     }
 
     function positionPeerListbox(btn, listEl) {
@@ -3232,9 +3245,25 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     }
 
+    function collapsePeerListbox(btn, listEl, restoreFocus) {
+      if (listEl) {
+        listEl.hidden = true;
+        if (typeof listEl.setAttribute === "function") listEl.setAttribute("hidden", "");
+      }
+      if (btn) {
+        btn.setAttribute("aria-expanded", "false");
+        if (restoreFocus && typeof btn.focus === "function") {
+          btn.focus({ preventScroll: true });
+        }
+      }
+    }
+
     function openPeerListbox(btn, listEl, focusLast) {
       rootEl.querySelectorAll(".peer-compare-listbox").forEach((other) => {
-        if (other !== listEl) other.hidden = true;
+        if (other !== listEl) {
+          other.hidden = true;
+          if (typeof other.setAttribute === "function") other.setAttribute("hidden", "");
+        }
       });
       rootEl.querySelectorAll(".peer-compare-toggle-btn").forEach((otherBtn) => {
         if (otherBtn !== btn) otherBtn.setAttribute("aria-expanded", "false");
@@ -3242,30 +3271,14 @@ document.addEventListener("DOMContentLoaded", function () {
       positionPeerListbox(btn, listEl);
       btn.setAttribute("aria-expanded", "true");
       listEl.hidden = false;
-      const boxes = getVisibleCheckboxes(listEl);
-      const target = focusLast ? boxes[boxes.length - 1] : boxes[0];
-      if (target) target.focus({ preventScroll: true });
-    }
-
-    function focusSectionTable(key, fallbackBtn) {
-      const containerMap = {
-        "fin-fundamentals": "company-fundamentals-container",
-        "fin-shareholding": "company-shareholding-container",
-        "fin-quarterly": "company-quarterly-container",
-        "fin-annual-pnl": "company-annual-pnl-container",
-        "fin-balancesheet": "company-balancesheet-container",
-        "fin-cashflow": "company-cashflow-container",
-        "fin-ratios": "company-ratios-container"
-      };
-      const cid = containerMap[key] || (key.startsWith("tech-") ? `company-${key}-container` : "");
-      const container = cid ? document.getElementById(cid) : null;
-      const tbl = container ? (container.querySelector("table") || container) : null;
-      if (tbl) {
-        if (!tbl.hasAttribute("tabindex")) tbl.setAttribute("tabindex", "-1");
-        tbl.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        tbl.focus({ preventScroll: true });
-      } else if (fallbackBtn) {
-        fallbackBtn.focus();
+      if (typeof listEl.removeAttribute === "function") listEl.removeAttribute("hidden");
+      const opts = getVisibleOptions(listEl);
+      const firstSelectedIdx = opts.findIndex((o) => o.getAttribute("aria-selected") === "true");
+      const target = focusLast
+        ? opts[opts.length - 1]
+        : (firstSelectedIdx >= 0 ? opts[firstSelectedIdx] : opts[0]);
+      if (target && typeof target.focus === "function") {
+        target.focus({ preventScroll: true });
       }
     }
 
@@ -3277,12 +3290,10 @@ document.addEventListener("DOMContentLoaded", function () {
         const key = btn.getAttribute("data-section");
         const listEl = rootEl.querySelector(`#peer-combo-list-${key}`);
         if (!listEl) return;
-        const nextOpen = btn.getAttribute("aria-expanded") !== "true";
-        if (nextOpen) {
+        if (hasHiddenAttr(listEl)) {
           openPeerListbox(btn, listEl, false);
         } else {
-          btn.setAttribute("aria-expanded", "false");
-          listEl.hidden = true;
+          collapsePeerListbox(btn, listEl, false);
         }
       });
       btn.addEventListener("keydown", (e) => {
@@ -3295,55 +3306,9 @@ document.addEventListener("DOMContentLoaded", function () {
         } else if (e.key === "ArrowUp" || e.key === "Up") {
           e.preventDefault();
           openPeerListbox(btn, listEl, true);
-        }
-      });
-    });
-
-    rootEl.querySelectorAll(".peer-compare-listbox").forEach((listEl) => {
-      if (listEl.dataset.kbdBound) return;
-      listEl.dataset.kbdBound = "1";
-      listEl.addEventListener("keydown", (e) => {
-        const key = listEl.id.replace("peer-combo-list-", "");
-        const btn = rootEl.querySelector(`#peer-combo-btn-${key}`);
-        if (e.key === "Escape" || e.key === "Esc") {
+        } else if ((e.key === "Escape" || e.key === "Esc") && !hasHiddenAttr(listEl)) {
           e.preventDefault();
-          e.stopPropagation();
-          listEl.hidden = true;
-          if (btn) {
-            btn.setAttribute("aria-expanded", "false");
-            btn.focus({ preventScroll: true });
-          }
-          return;
-        }
-        if (e.key === "Enter") {
-          e.preventDefault();
-          listEl.hidden = true;
-          if (btn) btn.setAttribute("aria-expanded", "false");
-          const pending = window._stocks360PendingMerge && window._stocks360PendingMerge[key];
-          if (pending && typeof pending.then === "function") {
-            pending.then(() => focusSectionTable(key, btn));
-          } else {
-            focusSectionTable(key, btn);
-          }
-          return;
-        }
-        const boxes = getVisibleCheckboxes(listEl);
-        if (boxes.length === 0) return;
-        const idx = boxes.indexOf(document.activeElement);
-        if (e.key === "ArrowDown" || e.key === "Down") {
-          e.preventDefault();
-          const next = idx >= 0 ? boxes[(idx + 1) % boxes.length] : boxes[0];
-          if (next) next.focus();
-        } else if (e.key === "ArrowUp" || e.key === "Up") {
-          e.preventDefault();
-          const prev = idx >= 0 ? boxes[(idx - 1 + boxes.length) % boxes.length] : boxes[boxes.length - 1];
-          if (prev) prev.focus();
-        } else if (e.key === "Home" && document.activeElement && !document.activeElement.classList.contains("peer-combo-search")) {
-          e.preventDefault();
-          if (boxes[0]) boxes[0].focus();
-        } else if (e.key === "End" && document.activeElement && !document.activeElement.classList.contains("peer-combo-search")) {
-          e.preventDefault();
-          if (boxes[boxes.length - 1]) boxes[boxes.length - 1].focus();
+          collapsePeerListbox(btn, listEl, true);
         }
       });
     });
@@ -3357,51 +3322,94 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!listEl) return;
         const q = inp.value.trim().toLowerCase();
         let visible = 0;
-        listEl.querySelectorAll("label[role='option']").forEach((lbl) => {
-          const match = !q || (lbl.getAttribute("data-peer-search") || "").includes(q);
-          lbl.style.display = match ? "flex" : "none";
+        listEl.querySelectorAll(".peer-cmp-option").forEach((optEl) => {
+          const match = !q || (optEl.getAttribute("data-peer-search") || "").includes(q);
+          optEl.style.display = match ? "flex" : "none";
           if (match) visible++;
         });
         const emptyEl = listEl.querySelector(".peer-combo-empty");
         if (emptyEl) emptyEl.hidden = visible > 0;
       });
-    });
-
-    rootEl.querySelectorAll(".peer-cmp-checkbox").forEach((cb) => {
-      if (cb.dataset.bound) return;
-      cb.dataset.bound = "1";
-      cb.addEventListener("change", () => {
-        const key = cb.getAttribute("data-section");
+      inp.addEventListener("keydown", (e) => {
+        const key = inp.getAttribute("data-section");
         const listEl = rootEl.querySelector(`#peer-combo-list-${key}`);
         const btn = rootEl.querySelector(`#peer-combo-btn-${key}`);
-        if (!listEl) return;
-        const checkedBoxes = Array.from(listEl.querySelectorAll(".peer-cmp-checkbox:checked"));
-        if (checkedBoxes.length > 2) {
-          cb.checked = false;
-          return;
+        if (e.key === "Escape" || e.key === "Esc") {
+          e.preventDefault();
+          e.stopPropagation();
+          collapsePeerListbox(btn, listEl, true);
+        } else if (e.key === "ArrowDown" || e.key === "Down") {
+          e.preventDefault();
+          const opts = listEl ? getVisibleOptions(listEl) : [];
+          if (opts[0]) opts[0].focus({ preventScroll: true });
         }
-        const maxReached = checkedBoxes.length >= 2;
-        listEl.querySelectorAll("label[role='option']").forEach((lbl) => {
-          const box = lbl.querySelector(".peer-cmp-checkbox");
-          const sel = Boolean(box && box.checked);
-          const dis = !sel && maxReached;
-          if (box) box.disabled = dis;
-          lbl.setAttribute("aria-selected", String(sel));
-          lbl.style.background = sel ? "#eff6ff" : "transparent";
-          lbl.style.opacity = dis ? "0.5" : "1";
-          lbl.style.cursor = dis ? "not-allowed" : "pointer";
-        });
-        const selectedSyms = checkedBoxes.map((x) => x.value);
-        syncAllPeerComboControls(document.getElementById("stock-result") || rootEl, selectedSyms);
-        listEl.hidden = true;
-        if (btn) btn.setAttribute("aria-expanded", "false");
-        window._stocks360PendingMerge = window._stocks360PendingMerge || {};
-        const mergePromise = applyPeerMergeToSection(key, stock, selectedSyms);
-        window._stocks360PendingMerge[key] = mergePromise;
-        if (mergePromise && typeof mergePromise.then === "function") {
-          mergePromise.then(() => focusSectionTable(key, btn));
+      });
+    });
+
+    rootEl.querySelectorAll(".peer-cmp-option").forEach((optEl) => {
+      if (optEl.dataset.bound) return;
+      optEl.dataset.bound = "1";
+      optEl.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (optEl.getAttribute("aria-disabled") === "true") return;
+        const key = optEl.getAttribute("data-section");
+        const sym = optEl.getAttribute("data-symbol");
+        const listEl = rootEl.querySelector(`#peer-combo-list-${key}`);
+        const btn = rootEl.querySelector(`#peer-combo-btn-${key}`);
+        if (!listEl || !sym) return;
+
+        const curSelected = Array.from(listEl.querySelectorAll(".peer-cmp-option[aria-selected='true']"))
+          .map((el) => el.getAttribute("data-symbol"))
+          .filter(Boolean);
+        let nextSelected;
+        if (curSelected.includes(sym)) {
+          nextSelected = curSelected.filter((s) => s !== sym);
         } else {
-          focusSectionTable(key, btn);
+          if (curSelected.length >= 2) return;
+          nextSelected = [...curSelected, sym];
+        }
+
+        syncAllPeerComboControls(document.getElementById("stock-result") || rootEl, nextSelected);
+        collapsePeerListbox(btn, listEl, true);
+        window._stocks360PendingMerge = window._stocks360PendingMerge || {};
+        window._stocks360PendingMerge[key] = applyPeerMergeToSection(key, stock, nextSelected);
+      });
+      optEl.addEventListener("mouseenter", () => {
+        if (optEl.getAttribute("aria-selected") !== "true" && optEl.getAttribute("aria-disabled") !== "true") {
+          optEl.style.background = "#f8fafc";
+        }
+      });
+      optEl.addEventListener("mouseleave", () => {
+        if (optEl.getAttribute("aria-selected") !== "true") {
+          optEl.style.background = "#ffffff";
+        }
+      });
+      optEl.addEventListener("keydown", (e) => {
+        const key = optEl.getAttribute("data-section");
+        const listEl = rootEl.querySelector(`#peer-combo-list-${key}`);
+        const btn = rootEl.querySelector(`#peer-combo-btn-${key}`);
+        const opts = listEl ? getVisibleOptions(listEl) : [];
+        const idx = opts.indexOf(optEl);
+        if (e.key === "ArrowDown" || e.key === "Down") {
+          e.preventDefault();
+          const next = idx >= 0 ? opts[(idx + 1) % opts.length] : opts[0];
+          if (next) next.focus({ preventScroll: true });
+        } else if (e.key === "ArrowUp" || e.key === "Up") {
+          e.preventDefault();
+          const prev = idx >= 0 ? opts[(idx - 1 + opts.length) % opts.length] : opts[opts.length - 1];
+          if (prev) prev.focus({ preventScroll: true });
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          if (opts[0]) opts[0].focus({ preventScroll: true });
+        } else if (e.key === "End") {
+          e.preventDefault();
+          if (opts[opts.length - 1]) opts[opts.length - 1].focus({ preventScroll: true });
+        } else if (e.key === "Escape" || e.key === "Esc") {
+          e.preventDefault();
+          e.stopPropagation();
+          collapsePeerListbox(btn, listEl, true);
+        } else if (e.key === "Tab") {
+          collapsePeerListbox(btn, listEl, false);
         }
       });
     });
@@ -3412,6 +3420,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (e.target.closest(".peer-compare-block")) return;
         document.querySelectorAll(".peer-compare-listbox:not([hidden])").forEach((el) => {
           el.hidden = true;
+          if (typeof el.setAttribute === "function") el.setAttribute("hidden", "");
         });
         document.querySelectorAll(".peer-compare-toggle-btn[aria-expanded='true']").forEach((b) => {
           b.setAttribute("aria-expanded", "false");
