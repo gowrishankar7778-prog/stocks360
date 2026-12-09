@@ -13,11 +13,27 @@
 
 const EDGE_CACHE_SECONDS = 900; // 15-minute delay cache
 
-function corsHeaders() {
+const ALLOWED_ORIGINS = new Set([
+  'https://stocks360.in',
+  'https://www.stocks360.in',
+  'https://stocks360.web.app',
+  'https://stocks360.firebaseapp.com'
+]);
+
+function isAllowedOrigin(origin) {
+  if (!origin) return false;
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+}
+
+function corsHeaders(request) {
+  const origin = request && request.headers ? (request.headers.get('Origin') || '') : '';
+  const allowOrigin = isAllowedOrigin(origin) ? origin : 'https://stocks360.in';
   return {
-    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Vary': 'Origin'
   };
 }
 
@@ -226,10 +242,20 @@ async function extractPdfTextInWorker(bytes) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    const headers = corsHeaders();
+    const headers = corsHeaders(request);
+    const reqOrigin = request.headers.get('Origin') || '';
 
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers });
+    }
+
+    // Block cross-site browser POSTs from unauthorized origins to AI/TTS endpoints
+    const protectedPostRoutes = new Set(['/api/chat', '/api/parse-screen', '/api/concall-summary', '/api/tts']);
+    if (request.method === 'POST' && protectedPostRoutes.has(url.pathname) && reqOrigin && !isAllowedOrigin(reqOrigin)) {
+      return new Response(JSON.stringify({ error: 'Forbidden origin' }), {
+        status: 403,
+        headers: { ...headers, 'Content-Type': 'application/json' }
+      });
     }
 
     // -------------------------------------------------------------
