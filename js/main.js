@@ -270,6 +270,9 @@ document.addEventListener("DOMContentLoaded", function () {
         const parts = new Intl.DateTimeFormat("en-US", {
           timeZone: "Asia/Kolkata",
           weekday: "short",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
           hour: "2-digit",
           minute: "2-digit",
           second: "2-digit",
@@ -281,6 +284,9 @@ document.addEventListener("DOMContentLoaded", function () {
           return p ? p.value : "";
         };
         const wd = getVal("weekday");
+        const year = parseInt(getVal("year"), 10);
+        const month = parseInt(getVal("month"), 10);
+        const day = parseInt(getVal("day"), 10);
         const hrRaw = parseInt(getVal("hour"), 10);
         const hr = hrRaw === 24 ? 0 : hrRaw;
         const min = parseInt(getVal("minute"), 10);
@@ -288,6 +294,9 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!Number.isFinite(hr) || !Number.isFinite(min)) return null;
         return {
           wd: wd,
+          year: year,
+          month: month,
+          day: day,
           isWeekend: wd === "Sat" || wd === "Sun",
           totalMins: hr * 60 + min,
           sec: sec
@@ -309,6 +318,31 @@ document.addEventListener("DOMContentLoaded", function () {
         (isTueToSat && clk.totalMins >= 0 && clk.totalMins <= 165);
       if (!isTrading) return null;
       return Math.floor(ts / SLOT_MS) * SLOT_MS;
+    }
+
+    // Returns the exact UTC ms of the most recent GIFT Nifty session close (15:40 IST or 02:45 IST)
+    function getLastGiftNiftyCloseSlotMs(nowMs) {
+      const ts = typeof nowMs === "number" ? nowMs : Date.now();
+      const clk = getIstClockParts(ts);
+      if (!clk || !Number.isFinite(clk.year)) return 0;
+      const IST_OFFSET_MS = 5.5 * 3600 * 1000;
+      const dayMidnightIstMs = Date.UTC(clk.year, clk.month - 1, clk.day) - IST_OFFSET_MS;
+      const isTueToSat = clk.wd === "Tue" || clk.wd === "Wed" || clk.wd === "Thu" || clk.wd === "Fri" || clk.wd === "Sat";
+      if (!clk.isWeekend && clk.totalMins > 940 && clk.totalMins < 965) {
+        return dayMidnightIstMs + 940 * 60 * 1000; // 15:40 IST today
+      }
+      if (isTueToSat && clk.totalMins > 165) {
+        return dayMidnightIstMs + 165 * 60 * 1000; // 02:45 IST today
+      }
+      // Step back to most recent Tue-Sat 02:45 IST
+      for (let i = 1; i <= 3; i++) {
+        const prevMid = dayMidnightIstMs - i * 86400 * 1000;
+        const prevClk = getIstClockParts(prevMid + 12 * 3600 * 1000);
+        if (prevClk && (prevClk.wd === "Tue" || prevClk.wd === "Wed" || prevClk.wd === "Thu" || prevClk.wd === "Fri" || prevClk.wd === "Sat")) {
+          return prevMid + 165 * 60 * 1000;
+        }
+      }
+      return 0;
     }
 
     // Returns the active 15-min IST slot start timestamp (09:15, 09:30, 09:45, ..., 15:45 IST),
@@ -488,16 +522,19 @@ document.addEventListener("DOMContentLoaded", function () {
       const chgTxt = hasVal ? `${sign}${chg.toFixed(2)} (${sign}${chgPct.toFixed(2)}%)` : "--";
       let pillTimeStr = "";
       if (hasVal && key === "giftnifty") {
-        const tsMs = (typeof item.timestamp === "number" && item.timestamp > 0)
-          ? item.timestamp
-          : (typeof item.marketTime === "number" && item.marketTime > 0 ? item.marketTime * 1000 : lastGiftSlotStart);
+        const nowMs = Date.now();
+        const isGiftLive = Boolean(getTargetGiftNiftySlotMs(nowMs));
+        const closeFallback = !isGiftLive ? getLastGiftNiftyCloseSlotMs(nowMs) : 0;
+        const tsMs = (isGiftLive
+          ? (lastGiftSlotStart || (typeof item.timestamp === "number" && item.timestamp > 0 ? item.timestamp : 0))
+          : (closeFallback || lastGiftSlotStart || (typeof item.timestamp === "number" && item.timestamp > 0 ? item.timestamp : 0)))
+          || (typeof item.marketTime === "number" && item.marketTime > 0 ? item.marketTime * 1000 : 0);
         if (tsMs > 0) {
-          const isGiftLive = Boolean(getTargetGiftNiftySlotMs(Date.now()));
+          const tPart = new Date(tsMs).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
           if (isGiftLive) {
-            pillTimeStr = new Date(tsMs).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
+            pillTimeStr = tPart;
           } else {
             const dPart = new Date(tsMs).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short" });
-            const tPart = new Date(tsMs).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true });
             pillTimeStr = `${dPart}, ${tPart}`;
           }
         }
@@ -765,16 +802,17 @@ document.addEventListener("DOMContentLoaded", function () {
     async function fetchGiftNifty() {
       const now = Date.now();
       const targetGiftSlot = getTargetGiftNiftySlotMs(now);
+      const lastGiftCloseMs = !targetGiftSlot ? getLastGiftNiftyCloseSlotMs(now) : 0;
       if (giftNiftyItem && targetGiftSlot && lastGiftSlotStart === targetGiftSlot) {
         scheduleNextGiftRefresh();
         return;
       }
-      if (giftNiftyItem && !targetGiftSlot) {
+      if (giftNiftyItem && !targetGiftSlot && (!lastGiftCloseMs || lastGiftSlotStart >= lastGiftCloseMs)) {
         if (lastRenderedItems) renderIndices(lastRenderedItems, lastRenderedTs);
         scheduleNextGiftRefresh();
         return;
       }
-      const giftSlotParam = targetGiftSlot ? `&slot=${targetGiftSlot}` : "";
+      const giftSlotParam = targetGiftSlot ? `&slot=${targetGiftSlot}` : (lastGiftCloseMs ? `&slot=${lastGiftCloseMs}` : "");
       try {
         const res = await fetch(`${PROXY_BASE}?symbol=GIFTNIFTY&exchange=NSEIX${giftSlotParam}`, { cache: "no-store" });
         if (!res.ok) {
@@ -796,7 +834,11 @@ document.addEventListener("DOMContentLoaded", function () {
             marketTime: data.marketTime,
             timestamp: data.timestamp
           };
-          if (targetGiftSlot) lastGiftSlotStart = targetGiftSlot;
+          if (targetGiftSlot) {
+            lastGiftSlotStart = targetGiftSlot;
+          } else if (lastGiftCloseMs > 0) {
+            lastGiftSlotStart = lastGiftCloseMs;
+          }
           try {
             const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null") || {};
             cached.giftNiftyItem = giftNiftyItem;
