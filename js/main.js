@@ -1758,10 +1758,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function renderMood() {
       if (!currentMoodData) return;
-      tsEl.textContent = currentMoodData.timestampLabel || currentMoodData.updatedIst || "";
+      const isEod = currentMoodData.mode === "eod";
+      const rawTs = currentMoodData.timestampLabel || currentMoodData.updatedIst || "";
+      tsEl.textContent = isEod ? rawTs : (rawTs ? `Last updated at ${rawTs}` : "");
 
       const palette = getMoodBadgeColors(currentMoodData.mood);
-      const isEod = currentMoodData.mode === "eod";
       const modeTitle = isEod ? "End-of-Day Market Wrap" : "15-Minute Live Market Briefing";
       const paragraphs = String(currentMoodData.analysis || "")
         .split(/\n{2,}/)

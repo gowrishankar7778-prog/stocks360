@@ -52,10 +52,11 @@
   <section class="top-search-section" aria-label="Search for Stocks">
     <div class="container">
       <!-- MARKET MOOD BY STOCKS 360 AI (15-MIN INTRADAY & EOD WRAP) -->
-      <div id="home-ai-mood-strip" class="home-ai-mood-strip" aria-label="Market Mood by Stocks 360 AI" style="margin-bottom: 8px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 6px 10px; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);">
-        <button type="button" id="ai-mood-toggle-btn" aria-expanded="false" aria-controls="home-ai-mood-detail" style="width:100%; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; background:transparent; border:none; padding:6px 4px; cursor:pointer; font-family:inherit; text-align:left; border-radius:8px;">
+      <div id="home-ai-mood-strip" class="home-ai-mood-strip" aria-label="Market Mood by Stocks 360 AI" style="margin-bottom: 8px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 6px 12px; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);">
+        <button type="button" id="ai-mood-toggle-btn" aria-expanded="false" aria-controls="home-ai-mood-detail" style="width:100%; display:block; background:transparent; border:none; padding:6px 2px; cursor:pointer; font-family:inherit; text-align:left; border-radius:8px; line-height:1.35;">
           <span style="font-size:0.86rem; font-weight:800; color:#1e3a8a; letter-spacing:0.2px;">Market Mood by Stocks 360 AI</span>
-          <span id="home-ai-mood-timestamp" style="font-size:0.78rem; color:#475569; font-weight:600;">Loading...</span>
+          <span aria-hidden="true" style="color:#94a3b8; margin:0 6px;">|</span>
+          <span id="home-ai-mood-timestamp" style="font-size:0.8rem; color:#475569; font-weight:600;">Loading...</span>
         </button>
         <div id="home-ai-mood-detail" hidden aria-live="polite" style="margin-top:8px; padding:14px 16px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px;"></div>
       </div>
