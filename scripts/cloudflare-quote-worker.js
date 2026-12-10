@@ -2066,7 +2066,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const mode = istInfo.isMorningHours ? 'morning' : (istInfo.isMarketHours ? 'intraday' : 'eod');
       const cache = caches && caches.default ? caches.default : null;
       const cacheKeyUrl = new URL(url.origin + '/api/market-ai-pulse');
-      cacheKeyUrl.searchParams.set('v', '9');
+      cacheKeyUrl.searchParams.set('v', '10');
       if (mode === 'morning') {
         cacheKeyUrl.searchParams.set('morning', istInfo.morningDateKey);
       } else if (mode === 'intraday') {
@@ -2087,9 +2087,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
 
       const kvKey = mode === 'morning'
-        ? `market:ai-mood:v9:morning:${istInfo.morningDateKey}`
-        : (mode === 'intraday' ? `market:ai-mood:v9:${slotStart}` : `market:ai-mood:v9:eod:${istInfo.eodDateKey}`);
-      const latestKvKey = 'market:ai-mood:v9:latest';
+        ? `market:ai-mood:v10:morning:${istInfo.morningDateKey}`
+        : (mode === 'intraday' ? `market:ai-mood:v10:${slotStart}` : `market:ai-mood:v10:eod:${istInfo.eodDateKey}`);
+      const latestKvKey = 'market:ai-mood:v10:latest';
       const cacheMaxAge = mode === 'intraday' ? 900 : 3600;
       const kvTtl = mode === 'intraday' ? 3600 : (mode === 'morning' ? 86400 : 345600);
 
@@ -2327,7 +2327,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       ].filter(Boolean).join('\n');
 
       const aiSys = mode === 'morning'
-        ? 'You are the senior markets editor at Stocks 360 AI writing the daily 6:00 AM IST Morning Market Outlook news dispatch. Cover ALL morning cues—GIFT Nifty indication, overnight US market close, global commodities (Brent Crude, Gold, Silver), USD/INR, the previous Indian session close and volatility, and recent NSE corporate filings—using ONLY the provided data. Write like a real financial news article with a sharp headline and 3 cohesive, varied paragraphs. NEVER start with boilerplate like "The Indian equity market is witnessing". Do NOT use bullet points, markdown, arrow symbols, or buy/sell advice. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp factual headline under 115 chars>\n\n<Your 3 news-article paragraphs>'
+        ? 'You are the senior markets editor at Stocks 360 AI writing the daily 6:00 AM IST Morning Market Outlook news dispatch. Write a sharp headline, 2 cohesive paragraphs (Paragraph 1: Overnight Developments influencing Indian markets—GIFT Nifty, overnight US market close, Brent Crude, Gold, Silver, USD/INR; Paragraph 2: Previous Indian Session Close, Midcap/Smallcap, India VIX, and Sectoral Posture), followed by a STOCKS TO WATCH section listing 3 to 5 stocks from the provided NSE filings with a 1-2 sentence factual news description for each. Use ONLY the provided data. NEVER use boilerplate openings, markdown bolding, arrow symbols, or buy/sell advice. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp factual headline under 115 chars>\n\n<Paragraph 1: Overnight Developments>\n\n<Paragraph 2: Indian Market Setup>\n\nSTOCKS TO WATCH:\n- SYMBOL: <1-2 sentence news description>'
         : (mode === 'eod'
           ? 'You are the senior markets editor at Stocks 360 AI writing the 4:00 PM IST End of the Day Market Snapshot news dispatch. Do NOT mention US markets. Focus deeply on Indian benchmarks (Nifty 50, Sensex, Bank Nifty), broader indices (Midcap, Smallcap), advance/decline breadth, India VIX, sectoral gainers and laggards, top Nifty 50 stock gainers and laggards, commodities/USD-INR, and notable NSE filings using ONLY the provided data. Write like a real financial news article with a sharp headline and 3 cohesive, varied paragraphs. NEVER start with boilerplate like "The Indian equity market is witnessing". Do NOT use bullet points, markdown, arrow symbols, or buy/sell advice. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp factual headline under 115 chars>\n\n<Your 3 news-article paragraphs>'
           : 'You are Stocks 360 AI, an Indian equity market analyst. Do NOT mention US markets. Write a sharp factual headline and 2 to 3 natural, dynamic paragraphs gauging current Indian market mood across indices, broader market, sectors, top Nifty 50 movers, commodities/USD-INR, and filings using ONLY the provided data and Editorial Angle. Vary your wording naturally; NEVER use repetitive boilerplate openings like "The Indian equity market is witnessing". Do NOT use bullet points, markdown, arrow symbols, or buy/sell advice. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 short factual headline under 115 chars>\n\n<Your 2-3 paragraphs>');
@@ -2348,8 +2348,22 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           if (!moodVal) moodVal = leadingMoodLine[1].trim();
           body = body.slice(leadingMoodLine[0].length).trim();
         }
+        let stocksToWatch = [];
+        const watchSplit = body.split(/\n*STOCKS TO WATCH:\s*\n*/i);
+        if (watchSplit.length > 1) {
+          body = watchSplit[0].trim();
+          stocksToWatch = watchSplit[1]
+            .split(/\n+/)
+            .map((line) => line.replace(/^[-*•\d.)\s]+/, '').trim())
+            .map((line) => {
+              const m = line.match(/^([A-Z0-9&.-]{2,20})\s*[:\-–—]\s*(.+)$/);
+              return m ? { symbol: m[1].trim(), note: m[2].trim() } : null;
+            })
+            .filter(Boolean)
+            .slice(0, 5);
+        }
         if (!body || body.length < 40) return null;
-        return { mood: moodVal || fallbackMood, headline: headVal, analysis: body };
+        return { mood: moodVal || fallbackMood, headline: headVal, analysis: body, stocksToWatch };
       };
 
       let parsedAi = null;
@@ -2410,6 +2424,13 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         usdinrRes && usdinrRes.ok && usdinrRes.payload ? { name: 'USD/INR', last: usdinrRes.payload.cmp, changePct: usdinrRes.payload.dayChangePct, unit: 'INR ' } : null
       ].filter(Boolean);
 
+      const fallbackStocksToWatch = mode === 'morning'
+        ? annItems.slice(0, 4).map((f) => ({ symbol: f.symbol, note: f.summary }))
+        : [];
+      const stocksToWatch = (parsedAi && Array.isArray(parsedAi.stocksToWatch) && parsedAi.stocksToWatch.length > 0)
+        ? parsedAi.stocksToWatch
+        : fallbackStocksToWatch;
+
       const finalOut = {
         slotStart,
         mode,
@@ -2420,6 +2441,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         mood: String((parsedAi && parsedAi.mood) || fallbackMood),
         headline: String((parsedAi && parsedAi.headline) || ''),
         analysis: String((parsedAi && parsedAi.analysis) || fallbackAnalysis),
+        stocksToWatch,
         marketData: {
           indices: indexRows,
           sectors: sectorRows,

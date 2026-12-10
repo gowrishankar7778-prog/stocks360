@@ -3,7 +3,7 @@
 
 document.addEventListener("DOMContentLoaded", function () {
   const API_URL = "https://stocks360-quotes.stocks360-app.workers.dev/api/market-ai-pulse";
-  const CACHE_KEY = "stocks360_home_ai_mood_v9";
+  const CACHE_KEY = "stocks360_home_ai_mood_v10";
   const SLOT_MS = 15 * 60 * 1000;
 
   const titleEl = document.getElementById("mm-page-title");
@@ -13,6 +13,9 @@ document.addEventListener("DOMContentLoaded", function () {
   const bodyEl = document.getElementById("mm-article-body");
   const globalSecEl = document.getElementById("mm-global-section");
   const globalGridEl = document.getElementById("mm-global-grid");
+  const watchSecEl = document.getElementById("mm-stocks-watch-section");
+  const watchListEl = document.getElementById("mm-stocks-watch-list");
+  const moversSecEl = document.getElementById("mm-movers-section");
   const breadthEl = document.getElementById("mm-breadth-label");
   const indicesBodyEl = document.getElementById("mm-indices-body");
   const sectorsBodyEl = document.getElementById("mm-sectors-body");
@@ -136,6 +139,21 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     }
 
+    if (watchSecEl && watchListEl) {
+      const watchItems = Array.isArray(data.stocksToWatch) ? data.stocksToWatch : [];
+      if (watchItems.length > 0) {
+        watchSecEl.hidden = false;
+        watchListEl.innerHTML = watchItems.map(function (w) {
+          return `<div style="padding:10px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px;">
+            <h3 style="margin:0 0 4px 0; font-size:0.95rem;"><a href="index.html?symbol=${encodeURIComponent(w.symbol)}" style="color:#1d4ed8; text-decoration:none;">${esc(w.symbol)}</a></h3>
+            <p style="margin:0; font-size:0.88rem; color:#1e293b; line-height:1.5;">${esc(w.note)}</p>
+          </div>`;
+        }).join("");
+      } else {
+        watchSecEl.hidden = true;
+      }
+    }
+
     if (breadthEl && md.breadth && md.breadth.adv != null && md.breadth.dec != null) {
       breadthEl.textContent = `Nifty 50 Breadth: ${md.breadth.adv} Advances / ${md.breadth.dec} Declines`;
     }
@@ -177,6 +195,11 @@ document.addEventListener("DOMContentLoaded", function () {
           <strong style="color:${pctColor(s.changePct)}; margin-left:6px;">${fmtPct(s.changePct)}</strong>
         </li>`;
       }).join("") || `<li style="color:#64748b;">No mover data available.</li>`;
+    }
+    const hasGainers = Array.isArray(md.stockGainers) && md.stockGainers.length > 0;
+    const hasLosers = Array.isArray(md.stockLosers) && md.stockLosers.length > 0;
+    if (moversSecEl) {
+      moversSecEl.hidden = !(hasGainers || hasLosers);
     }
     renderMovers(gainersListEl, md.stockGainers);
     renderMovers(losersListEl, md.stockLosers);
