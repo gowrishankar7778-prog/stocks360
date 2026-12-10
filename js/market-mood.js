@@ -3,7 +3,7 @@
 
 document.addEventListener("DOMContentLoaded", function () {
   const API_URL = "https://stocks360-quotes.stocks360-app.workers.dev/api/market-ai-pulse";
-  const CACHE_KEY = "stocks360_home_ai_mood_v10";
+  const CACHE_KEY = "stocks360_home_ai_mood_v11";
   const SLOT_MS = 15 * 60 * 1000;
 
   const titleEl = document.getElementById("mm-page-title");
