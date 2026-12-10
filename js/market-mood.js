@@ -3,7 +3,7 @@
 
 document.addEventListener("DOMContentLoaded", function () {
   const API_URL = "https://stocks360-quotes.stocks360-app.workers.dev/api/market-ai-pulse";
-  const CACHE_KEY = "stocks360_home_ai_mood_v15";
+  const CACHE_KEY = "stocks360_home_ai_mood_v16";
   const SLOT_MS = 15 * 60 * 1000;
 
   const titleEl = document.getElementById("mm-page-title");
@@ -141,7 +141,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const b = md.breadth && md.breadth.adv != null && md.breadth.dec != null
         ? ` (Nifty 50 Breadth: ${md.breadth.adv} Advances / ${md.breadth.dec} Declines)`
         : "";
-      lines.push("", `Indian Indices${b}:`);
+      lines.push("", `Indian Indices (NSE & BSE)${b}:`);
       md.indices.slice().sort(function (a, b2) { return (Number(b2.changePct) || 0) - (Number(a.changePct) || 0); }).forEach(function (ix) {
         const isVix = String(ix.name || "").toUpperCase() === "INDIA VIX";
         lines.push(`- ${ix.name}: ${fmtVal(ix.last, isVix ? 2 : 0)} (${fmtPct(ix.changePct)})`);

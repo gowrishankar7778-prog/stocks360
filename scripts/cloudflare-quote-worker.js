@@ -2066,7 +2066,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const mode = istInfo.isMorningHours ? 'morning' : (istInfo.isMarketHours ? 'intraday' : 'eod');
       const cache = caches && caches.default ? caches.default : null;
       const cacheKeyUrl = new URL(url.origin + '/api/market-ai-pulse');
-      cacheKeyUrl.searchParams.set('v', '15');
+      cacheKeyUrl.searchParams.set('v', '16');
       if (mode === 'morning') {
         cacheKeyUrl.searchParams.set('morning', istInfo.morningDateKey);
       } else if (mode === 'intraday') {
@@ -2087,9 +2087,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
 
       const kvKey = mode === 'morning'
-        ? `market:ai-mood:v15:morning:${istInfo.morningDateKey}`
-        : (mode === 'intraday' ? `market:ai-mood:v15:${slotStart}` : `market:ai-mood:v15:eod:${istInfo.eodDateKey}`);
-      const latestKvKey = 'market:ai-mood:v15:latest';
+        ? `market:ai-mood:v16:morning:${istInfo.morningDateKey}`
+        : (mode === 'intraday' ? `market:ai-mood:v16:${slotStart}` : `market:ai-mood:v16:eod:${istInfo.eodDateKey}`);
+      const latestKvKey = 'market:ai-mood:v16:latest';
       const cacheMaxAge = mode === 'intraday' ? 900 : 3600;
       const kvTtl = mode === 'intraday' ? 3600 : (mode === 'morning' ? 86400 : 345600);
 
@@ -2179,9 +2179,11 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       };
 
       const isMorningMode = mode === 'morning';
-      const [nseIdxRes, nseN50StocksRes, nseAnnRes, sensexRes, niftyFallbackRes, bankNiftyFallbackRes, vixFallbackRes, giftRes, sp500Res, nasdaqRes, dowRes, brentRes, goldRes, silverRes, usdinrRes, rssSnippets] = await Promise.all([
+      const [nseIdxRes, bseIdxSparkRes, nseAnnRes, sensexRes, niftyFallbackRes, bankNiftyFallbackRes, vixFallbackRes, giftRes, sp500Res, nasdaqRes, dowRes, brentRes, goldRes, silverRes, usdinrRes, rssSnippets] = await Promise.all([
         fetch('https://www.nseindia.com/api/allIndices', { headers: nseHeaders }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-        fetch('https://www.nseindia.com/api/equity-stockIndices?index=NIFTY%2050', { headers: nseHeaders }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch('https://query1.finance.yahoo.com/v8/finance/spark?symbols=BSE-100.BO,BSE-500.BO,BSE-BANK.BO&range=5d&interval=1d', {
+          headers: { 'User-Agent': nseHeaders['User-Agent'], 'Accept': 'application/json' }
+        }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch('https://www.nseindia.com/api/corporate-announcements?index=equities', { headers: nseHeaders }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         resolveQuotePayload('^BSESN', 'INDEX', '').catch(() => ({ ok: false })),
         resolveQuotePayload('^NSEI', 'INDEX', '').catch(() => ({ ok: false })),
@@ -2229,52 +2231,64 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const adv = n50 && n50.advances != null ? n50.advances : null;
       const dec = n50 && n50.declines != null ? n50.declines : null;
 
-      let stockRows = (nseN50StocksRes && Array.isArray(nseN50StocksRes.data) ? nseN50StocksRes.data : [])
-        .filter((s) => s && s.symbol && String(s.symbol).toUpperCase() !== 'NIFTY 50' && typeof s.pChange === 'number')
-        .sort((a, b) => b.pChange - a.pChange);
-
-      if (stockRows.length === 0) {
-        const n50Syms = [
-          'ADANIENT', 'ADANIPORTS', 'APOLLOHOSP', 'ASIANPAINT', 'AXISBANK', 'BAJAJ-AUTO', 'BAJFINANCE', 'BAJAJFINSV',
-          'BEL', 'BHARTIARTL', 'BPCL', 'BRITANNIA', 'CIPLA', 'COALINDIA', 'DRREDDY', 'EICHERMOT', 'GRASIM',
-          'HCLTECH', 'HDFCBANK', 'HDFCLIFE', 'HEROMOTOCO', 'HINDALCO', 'HINDUNILVR', 'ICICIBANK', 'INDUSINDBK',
-          'INFY', 'ITC', 'JIOFIN', 'JSWSTEEL', 'KOTAKBANK', 'LT', 'M&M', 'MARUTI', 'NESTLEIND', 'NTPC', 'ONGC',
-          'POWERGRID', 'RELIANCE', 'SBILIFE', 'SBIN', 'SHRIRAMFIN', 'SUNPHARMA', 'TATACONSUM', 'TATAMOTORS',
-          'TATASTEEL', 'TCS', 'TECHM', 'TITAN', 'TRENT', 'ULTRACEMCO', 'WIPRO'
-        ];
-        const batches = [n50Syms.slice(0, 17), n50Syms.slice(17, 34), n50Syms.slice(34)];
-        const sparkResults = await Promise.all(batches.map((b) => {
-          const symParam = b.map((s) => encodeURIComponent(`${s}.NS`)).join(',');
-          return fetch(`https://query1.finance.yahoo.com/v8/finance/spark?symbols=${symParam}&range=5d&interval=1d`, {
-            headers: { 'User-Agent': nseHeaders['User-Agent'], 'Accept': 'application/json' }
-          }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-        }));
-        const yahooRows = [];
-        for (const sp of sparkResults) {
-          if (!sp || typeof sp !== 'object') continue;
-          for (const [k, item] of Object.entries(sp)) {
-            if (!item || typeof item !== 'object') continue;
-            const sym = String(item.symbol || k).replace(/\.NS$/i, '').trim();
-            const closes = Array.isArray(item.close) ? item.close.filter((v) => typeof v === 'number' && Number.isFinite(v)) : [];
-            const lastPrice = typeof item.fulldayPrice === 'number' ? item.fulldayPrice : (closes.length > 0 ? closes[closes.length - 1] : null);
-            let pChange = typeof item.fulldayChangePercent === 'number' ? item.fulldayChangePercent : null;
-            if (pChange === null && closes.length >= 2 && closes[closes.length - 2] > 0) {
-              pChange = ((closes[closes.length - 1] - closes[closes.length - 2]) / closes[closes.length - 2]) * 100;
-            }
-            if (sym && typeof pChange === 'number' && Number.isFinite(pChange)) {
-              yahooRows.push({ symbol: sym, lastPrice, pChange });
-            }
+      const broadIndianSyms = [
+        'ADANIENT', 'ADANIPORTS', 'APOLLOHOSP', 'ASIANPAINT', 'AXISBANK', 'BAJAJ-AUTO', 'BAJFINANCE', 'BAJAJFINSV',
+        'BEL', 'BHARTIARTL', 'BPCL', 'BRITANNIA', 'CIPLA', 'COALINDIA', 'DRREDDY', 'EICHERMOT', 'GRASIM',
+        'HCLTECH', 'HDFCBANK', 'HDFCLIFE', 'HEROMOTOCO', 'HINDALCO', 'HINDUNILVR', 'ICICIBANK', 'INDUSINDBK',
+        'INFY', 'ITC', 'JIOFIN', 'JSWSTEEL', 'KOTAKBANK', 'LT', 'M&M', 'MARUTI', 'NESTLEIND', 'NTPC', 'ONGC',
+        'POWERGRID', 'RELIANCE', 'SBILIFE', 'SBIN', 'SHRIRAMFIN', 'SUNPHARMA', 'TATACONSUM', 'TATAMOTORS',
+        'TATASTEEL', 'TCS', 'TECHM', 'TITAN', 'TRENT', 'ULTRACEMCO', 'WIPRO',
+        'HAL', 'DMART', 'PIDILITIND', 'SIEMENS', 'ABB', 'BANKBARODA', 'PNB', 'CANBK', 'IOC', 'GAIL',
+        'PFC', 'RECLTD', 'IRCTC', 'IRFC', 'RVNL', 'MAZDOCK', 'CGPOWER', 'DIXON', 'PERSISTENT', 'COFORGE',
+        'LTIM', 'MPHASIS', 'POLYCAB', 'HAVELLS', 'VOLTAS', 'GODREJCP', 'DABUR', 'MARICO', 'COLPAL',
+        'TORNTPHARM', 'LUPIN', 'AUROPHARMA', 'BIOCON', 'ZYDUSLIFE', 'DIVISLAB', 'DLF', 'LODHA',
+        'OBEROIRLTY', 'INDIGO', 'VBL', 'TVSMOTOR', 'MOTHERSON', 'BHEL', 'TATAELXSI', 'SUZLON',
+        'YESBANK', 'IDFCFIRSTB', 'FEDERALBNK', 'ETERNAL'
+      ];
+      const batches = [];
+      for (let i = 0; i < broadIndianSyms.length; i += 20) {
+        batches.push(broadIndianSyms.slice(i, i + 20));
+      }
+      const sparkResults = await Promise.all(batches.map((b) => {
+        const symParam = b.map((s) => encodeURIComponent(`${s}.NS`)).join(',');
+        return fetch(`https://query1.finance.yahoo.com/v8/finance/spark?symbols=${symParam}&range=5d&interval=1d`, {
+          headers: { 'User-Agent': nseHeaders['User-Agent'], 'Accept': 'application/json' }
+        }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      }));
+      const yahooRows = [];
+      for (const sp of sparkResults) {
+        if (!sp || typeof sp !== 'object') continue;
+        for (const [k, item] of Object.entries(sp)) {
+          if (!item || typeof item !== 'object') continue;
+          const sym = String(item.symbol || k).replace(/\.NS$/i, '').trim();
+          const closes = Array.isArray(item.close) ? item.close.filter((v) => typeof v === 'number' && Number.isFinite(v)) : [];
+          const lastPrice = typeof item.fulldayPrice === 'number' ? item.fulldayPrice : (closes.length > 0 ? closes[closes.length - 1] : null);
+          let pChange = typeof item.fulldayChangePercent === 'number' ? item.fulldayChangePercent : null;
+          if (pChange === null && closes.length >= 2 && closes[closes.length - 2] > 0) {
+            pChange = ((closes[closes.length - 1] - closes[closes.length - 2]) / closes[closes.length - 2]) * 100;
+          }
+          if (sym && typeof pChange === 'number' && Number.isFinite(pChange)) {
+            yahooRows.push({ symbol: sym, lastPrice, pChange });
           }
         }
-        stockRows = yahooRows.sort((a, b) => b.pChange - a.pChange);
       }
+      const stockRows = yahooRows.sort((a, b) => b.pChange - a.pChange);
       const topStockGainers = stockRows.slice(0, 5).map((s) => `${s.symbol} (${s.pChange >= 0 ? '+' : ''}${s.pChange.toFixed(2)}%)`);
       const topStockLosers = stockRows.slice(-5).reverse().map((s) => `${s.symbol} (${s.pChange >= 0 ? '+' : ''}${s.pChange.toFixed(2)}%)`);
 
       const trackedIndexNames = ['NIFTY 50', 'NIFTY BANK', 'NIFTY NEXT 50', 'NIFTY 100', 'NIFTY 500', 'NIFTY MIDCAP 100', 'NIFTY SMLCAP 100', 'INDIA VIX'];
       const indexRows = [];
       if (typeof sensexVal === 'number') {
-        indexRows.push({ name: 'SENSEX', last: sensexVal, changePct: sensexPct });
+        indexRows.push({ name: 'BSE SENSEX', last: sensexVal, changePct: sensexPct });
+      }
+      const bseMap = { 'BSE-100.BO': 'BSE 100', 'BSE-500.BO': 'BSE 500', 'BSE-BANK.BO': 'BSE BANKEX' };
+      if (bseIdxSparkRes && typeof bseIdxSparkRes === 'object') {
+        Object.entries(bseMap).forEach(([bSym, bLabel]) => {
+          const item = bseIdxSparkRes[bSym];
+          if (item && typeof item.fulldayPrice === 'number' && typeof item.fulldayChangePercent === 'number') {
+            indexRows.push({ name: bLabel, last: item.fulldayPrice, changePct: item.fulldayChangePercent });
+          }
+        });
       }
       trackedIndexNames.forEach((ixName) => {
         const row = findNseIdx(ixName);
