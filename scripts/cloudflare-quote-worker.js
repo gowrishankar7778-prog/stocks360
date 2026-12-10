@@ -2053,10 +2053,10 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const cache = caches && caches.default ? caches.default : null;
       const cacheKeyUrl = new URL(url.origin + '/api/market-ai-pulse');
       if (mode === 'intraday') {
-        cacheKeyUrl.searchParams.set('v', '5');
+        cacheKeyUrl.searchParams.set('v', '6');
         cacheKeyUrl.searchParams.set('slot', String(slotStart));
       } else {
-        cacheKeyUrl.searchParams.set('v', '5');
+        cacheKeyUrl.searchParams.set('v', '6');
         cacheKeyUrl.searchParams.set('eod', istInfo.eodDateKey);
       }
       const cacheKey = new Request(cacheKeyUrl.toString(), { method: 'GET' });
@@ -2072,9 +2072,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
 
       const kvKey = mode === 'intraday'
-        ? `market:ai-mood:v5:${slotStart}`
-        : `market:ai-mood:v5:eod:${istInfo.eodDateKey}`;
-      const latestKvKey = 'market:ai-mood:v5:latest';
+        ? `market:ai-mood:v6:${slotStart}`
+        : `market:ai-mood:v6:eod:${istInfo.eodDateKey}`;
+      const latestKvKey = 'market:ai-mood:v6:latest';
       const cacheMaxAge = mode === 'intraday' ? 900 : 3600;
       const kvTtl = mode === 'intraday' ? 3600 : 345600;
 
@@ -2151,12 +2151,27 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const topStockGainers = stockRows.slice(0, 3).map((s) => `${s.symbol} (${s.pChange >= 0 ? '+' : ''}${s.pChange.toFixed(2)}%)`);
       const topStockLosers = stockRows.slice(-3).reverse().map((s) => `${s.symbol} (${s.pChange >= 0 ? '+' : ''}${s.pChange.toFixed(2)}%)`);
 
+      const importantFilingRx = /(bagging|order|contract|award|loa|result|dividend|bonus|split|buyback|allotment|qip|fund|capital|acquisition|merger|amalgamation|joint venture|mou|agreement|commissioning|approval|usfda|patent|launch|outcome of board|credit rating|rating|resignation|appointment|insider trading|regulation 7|press release|demise|dispute|litigation|penalty)/i;
+      const genericDescRx = /^(updates|general updates|press release|clarification)$/i;
       const seenFilings = new Set();
       const annItems = (Array.isArray(nseAnnRes) ? nseAnnRes : [])
         .filter((a) => a && (a.sm_name || a.symbol) && (a.desc || a.attchmntText))
         .map((a) => {
           const symbol = String(a.symbol || a.sm_name || '').trim();
-          const summary = String(a.desc || a.attchmntText || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+          const desc = String(a.desc || '').replace(/\s+/g, ' ').trim();
+          const rawAtt = String(a.attchmntText || '')
+            .replace(/\s+/g, ' ')
+            .replace(/^[^.]{2,90}?\bhas informed the Exchange (?:about|regarding|that)\s*/i, '')
+            .trim();
+          const isImportant = importantFilingRx.test(`${desc} ${rawAtt}`);
+          const hasExtraDetail = rawAtt.length > 25 && rawAtt.toLowerCase() !== desc.toLowerCase();
+          let summary = desc || rawAtt.slice(0, 140);
+          if (isImportant && hasExtraDetail) {
+            const brief = rawAtt.length > 180 ? `${rawAtt.slice(0, 177).trim()}...` : rawAtt;
+            summary = (!desc || genericDescRx.test(desc)) ? brief : `${desc} — ${brief}`;
+          } else if (summary.length > 140) {
+            summary = `${summary.slice(0, 137).trim()}...`;
+          }
           return { symbol, summary };
         })
         .filter((a) => {
