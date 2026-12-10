@@ -1662,27 +1662,26 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   })();
 
-  // Market Mood by Stocks 360 AI (15-min shared summary, visible Mon-Fri 09:15-15:45 IST, auto-hidden off-hours)
+  // Market Mood by Stocks 360 AI (15-min intraday & EOD wrap, clean button + rich text briefing)
   (function initHomeAiMoodStrip() {
     const stripEl = document.getElementById("home-ai-mood-strip");
-    const badgeEl = document.getElementById("home-ai-mood-badge");
-    const headlineEl = document.getElementById("home-ai-mood-headline");
-    const metaEl = document.getElementById("home-ai-mood-meta");
+    const tsEl = document.getElementById("home-ai-mood-timestamp");
     const toggleBtn = document.getElementById("ai-mood-toggle-btn");
     const detailEl = document.getElementById("home-ai-mood-detail");
-    if (!stripEl || !badgeEl || !headlineEl || !toggleBtn || !detailEl) return;
+    if (!stripEl || !tsEl || !toggleBtn || !detailEl) return;
 
-    const CACHE_KEY = "stocks360_home_ai_mood_v1";
+    const CACHE_KEY = "stocks360_home_ai_mood_v2";
     const SLOT_MS = 15 * 60 * 1000;
     const API_URL = "https://stocks360-quotes.stocks360-app.workers.dev/api/market-ai-pulse";
-    let lastSlotStart = 0;
+    let lastCacheToken = "";
     let currentMoodData = null;
     let isExpanded = false;
     let timerId = null;
 
-    function getIstClock(nowMs) {
+    function getIstState(nowMs) {
+      const ts = typeof nowMs === "number" ? nowMs : Date.now();
       try {
-        const dt = new Date(nowMs || Date.now());
+        const dt = new Date(ts);
         const parts = new Intl.DateTimeFormat("en-US", {
           timeZone: "Asia/Kolkata",
           weekday: "short",
@@ -1702,18 +1701,31 @@ document.addEventListener("DOMContentLoaded", function () {
         const min = parseInt(getVal("minute"), 10);
         const sec = parseInt(getVal("second"), 10) || 0;
         if (!Number.isFinite(hr) || !Number.isFinite(min)) return null;
-        return { isWeekend: wd === "Sat" || wd === "Sun", totalMins: hr * 60 + min, sec: sec };
+        const totalMins = hr * 60 + min;
+        const isWeekend = wd === "Sat" || wd === "Sun";
+        const isMarketHours = !isWeekend && totalMins >= 555 && totalMins <= 945;
+        let backDays = 0;
+        if (wd === "Sat") backDays = 1;
+        else if (wd === "Sun") backDays = 2;
+        else if (totalMins < 555) backDays = wd === "Mon" ? 3 : 1;
+        const eodDateKey = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Kolkata",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit"
+        }).format(new Date(ts - backDays * 86400000));
+        const slotStart = Math.floor(ts / SLOT_MS) * SLOT_MS;
+        return {
+          isWeekend: isWeekend,
+          totalMins: totalMins,
+          sec: sec,
+          isMarketHours: isMarketHours,
+          slotStart: slotStart,
+          cacheToken: isMarketHours ? `intraday:${slotStart}` : `eod:${eodDateKey}`
+        };
       } catch (_) {
         return null;
       }
-    }
-
-    function getTargetAiMoodSlotMs(nowMs) {
-      const ts = typeof nowMs === "number" ? nowMs : Date.now();
-      const clk = getIstClock(ts);
-      if (!clk || clk.isWeekend) return null;
-      if (clk.totalMins < 555 || clk.totalMins > 945) return null; // 09:15 AM - 03:45 PM IST
-      return Math.floor(ts / SLOT_MS) * SLOT_MS;
     }
 
     function getMoodBadgeColors(mood) {
@@ -1734,7 +1746,6 @@ document.addEventListener("DOMContentLoaded", function () {
     function setExpanded(nextOpen, restoreFocus) {
       isExpanded = Boolean(nextOpen);
       toggleBtn.setAttribute("aria-expanded", isExpanded ? "true" : "false");
-      toggleBtn.textContent = isExpanded ? "Hide" : "Details";
       if (isExpanded) {
         detailEl.hidden = false;
         if (typeof detailEl.removeAttribute === "function") detailEl.removeAttribute("hidden");
@@ -1746,37 +1757,28 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     function renderMood() {
-      const activeSlot = getTargetAiMoodSlotMs(Date.now());
-      if (!activeSlot) {
-        stripEl.hidden = true;
-        if (typeof stripEl.setAttribute === "function") stripEl.setAttribute("hidden", "");
-        setExpanded(false, false);
-        return;
-      }
-      stripEl.hidden = false;
-      if (typeof stripEl.removeAttribute === "function") stripEl.removeAttribute("hidden");
       if (!currentMoodData) return;
+      tsEl.textContent = currentMoodData.timestampLabel || currentMoodData.updatedIst || "";
 
       const palette = getMoodBadgeColors(currentMoodData.mood);
-      badgeEl.textContent = currentMoodData.mood || "Range-Bound";
-      badgeEl.style.background = palette.bg;
-      badgeEl.style.color = palette.color;
-      badgeEl.style.borderColor = palette.border;
-      headlineEl.textContent = currentMoodData.headline || "";
-      if (metaEl && currentMoodData.updatedIst) {
-        metaEl.textContent = `15-min delayed • Updated ${currentMoodData.updatedIst}`;
-      }
+      const isEod = currentMoodData.mode === "eod";
+      const modeTitle = isEod ? "End-of-Day Market Wrap" : "15-Minute Live Market Briefing";
+      const sections = Array.isArray(currentMoodData.sections) ? currentMoodData.sections : [];
 
-      const bullets = Array.isArray(currentMoodData.bullets) ? currentMoodData.bullets : [];
       detailEl.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid #e2e8f0;">
-          <strong style="font-size:0.9rem; color:#0f172a;">15-Minute Market Mood Breakdown</strong>
-          <button type="button" id="home-ai-mood-close-btn" aria-label="Close Market Mood details" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:3px 9px; font-size:0.78rem; font-weight:700; color:#475569; cursor:pointer;">Close</button>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid #e2e8f0;">
+          <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
+            <span style="font-size:0.75rem; font-weight:700; padding:2px 9px; border-radius:999px; background:${palette.bg}; color:${palette.color}; border:1px solid ${palette.border};">${escapeHtmlSafe(currentMoodData.mood || "Range-Bound")}</span>
+            <strong style="font-size:0.9rem; color:#0f172a;">${modeTitle}</strong>
+          </div>
+          <button type="button" id="home-ai-mood-close-btn" aria-label="Close Market Mood details" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:4px 10px; font-size:0.78rem; font-weight:700; color:#475569; cursor:pointer;">Close</button>
         </div>
-        <ul style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:6px; font-size:0.84rem; color:#1e293b; line-height:1.45;">
-          ${bullets.map(function (b) { return `<li>${escapeHtmlSafe(b)}</li>`; }).join("")}
-        </ul>
-        <p style="margin:8px 0 0 0; font-size:0.74rem; color:#64748b;">Educational market summary only; not investment advice.</p>
+        <div style="display:flex; flex-direction:column; gap:10px; font-size:0.86rem; color:#1e293b; line-height:1.55;">
+          ${sections.map(function (sec) {
+            return `<div><h4 style="margin:0 0 2px 0; font-size:0.84rem; font-weight:800; color:#0f172a;">${escapeHtmlSafe(sec.heading)}</h4><p style="margin:0;">${escapeHtmlSafe(sec.body)}</p></div>`;
+          }).join("")}
+        </div>
+        <p style="margin:10px 0 0 0; font-size:0.74rem; color:#64748b;">Educational market summary only; not investment advice.</p>
       `;
       const closeBtn = document.getElementById("home-ai-mood-close-btn");
       if (closeBtn) {
@@ -1792,20 +1794,19 @@ document.addEventListener("DOMContentLoaded", function () {
         timerId = null;
       }
       const now = Date.now();
-      const clk = getIstClock(now);
-      if (!clk || clk.isWeekend) return;
-      if (clk.totalMins < 555) {
-        const secsToOpen = (555 - clk.totalMins) * 60 - clk.sec;
+      const st = getIstState(now);
+      if (!st || st.isWeekend) return;
+      if (st.totalMins < 555) {
+        const secsToOpen = (555 - st.totalMins) * 60 - st.sec;
         timerId = setTimeout(fetchAiMood, Math.max(2000, secsToOpen * 1000 + 3000));
         return;
       }
-      if (clk.totalMins <= 945) {
+      if (st.totalMins <= 945) {
         let nextMs = (Math.floor(now / SLOT_MS) + 1) * SLOT_MS;
-        // Also wake at 15:46:00 IST (946 mins) to auto-hide after market hours
-        const secsToHide = (946 - clk.totalMins) * 60 - clk.sec;
-        if (secsToHide > 0) {
-          const hideAtMs = now + secsToHide * 1000;
-          if (hideAtMs < nextMs) nextMs = hideAtMs;
+        const secsToEod = (946 - st.totalMins) * 60 - st.sec;
+        if (secsToEod > 0) {
+          const eodAtMs = now + secsToEod * 1000;
+          if (eodAtMs < nextMs) nextMs = eodAtMs;
         }
         timerId = setTimeout(fetchAiMood, Math.max(2000, nextMs - now + 3000));
       }
@@ -1813,26 +1814,23 @@ document.addEventListener("DOMContentLoaded", function () {
 
     async function fetchAiMood() {
       const now = Date.now();
-      const activeSlot = getTargetAiMoodSlotMs(now);
-      if (!activeSlot) {
+      const st = getIstState(now);
+      const token = st ? st.cacheToken : `intraday:${Math.floor(now / SLOT_MS) * SLOT_MS}`;
+      if (currentMoodData && lastCacheToken === token) {
         renderMood();
         scheduleNextMoodTick();
         return;
       }
-      renderMood();
-      if (currentMoodData && lastSlotStart === activeSlot) {
-        scheduleNextMoodTick();
-        return;
-      }
       try {
-        const res = await fetch(`${API_URL}?slot=${activeSlot}`, { cache: "no-store" });
+        const query = st && st.isMarketHours ? `?slot=${st.slotStart}` : `?eod=${encodeURIComponent(token)}`;
+        const res = await fetch(`${API_URL}${query}`, { cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
-          if (data && data.headline) {
+          if (data && Array.isArray(data.sections) && data.sections.length > 0) {
             currentMoodData = data;
-            lastSlotStart = activeSlot;
+            lastCacheToken = token;
             try {
-              localStorage.setItem(CACHE_KEY, JSON.stringify({ slotStart: activeSlot, data: data }));
+              localStorage.setItem(CACHE_KEY, JSON.stringify({ cacheToken: token, data: data }));
             } catch (_) {}
             renderMood();
           }
@@ -1858,10 +1856,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
     try {
       const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
-      const activeSlot = getTargetAiMoodSlotMs(Date.now());
-      if (cached && activeSlot && Number(cached.slotStart) === activeSlot && cached.data) {
-        lastSlotStart = activeSlot;
+      const st = getIstState(Date.now());
+      if (cached && st && cached.cacheToken === st.cacheToken && cached.data && Array.isArray(cached.data.sections)) {
+        lastCacheToken = st.cacheToken;
         currentMoodData = cached.data;
+        renderMood();
       }
     } catch (_) {}
 
