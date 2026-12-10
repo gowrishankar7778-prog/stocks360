@@ -912,6 +912,76 @@ document.addEventListener("DOMContentLoaded", function () {
     wirePeerCompareHandlers(stockResult, stock);
   }
 
+  function buildCreditRatingsTableHtml(newsItems, isLoading) {
+    if (isLoading && (!Array.isArray(newsItems) || newsItems.length === 0)) {
+      return `<div style="padding:14px; color:#64748b; background:#f8fafc; border-radius:8px;">Loading credit rating filings from exchange announcements...</div>`;
+    }
+    const items = (Array.isArray(newsItems) ? newsItems : []).filter((it) => {
+      if (!it) return false;
+      const cat = String(it.category || "");
+      const head = String(it.headline || "");
+      const combined = `${cat} ${head}`;
+      return /credit\s*rating/i.test(combined) ||
+        (/(crisil|icra|care\s*ratings?|india\s*ratings|acuit[eé]|brickwork|infomerics)\b/i.test(combined) && /rating/i.test(combined));
+    });
+
+    if (items.length === 0) {
+      return `<div style="padding:14px; color:#64748b; background:#f8fafc; border-radius:8px; font-size:0.88rem;">No credit rating filings found in recent exchange announcements.</div>`;
+    }
+
+    const extractAgency = (txt) => {
+      const m = String(txt || "").match(/\b(CRISIL|ICRA|CARE|India\s+Ratings|Acuit[eé]|Brickwork|Infomerics)\b/i);
+      return m ? m[1] : "";
+    };
+
+    const getActionBadge = (cat, head) => {
+      const txt = `${cat} ${head}`;
+      if (/upgrade/i.test(txt)) return { label: cat || "Upgraded", bg: "#f0fdf4", color: "#15803d", border: "#bbf7d0" };
+      if (/downgrade/i.test(txt)) return { label: cat || "Downgraded", bg: "#fef2f2", color: "#b91c1c", border: "#fecaca" };
+      if (/reaffirm/i.test(txt)) return { label: cat || "Reaffirmed", bg: "#eff6ff", color: "#1d4ed8", border: "#bfdbfe" };
+      if (/revision/i.test(txt)) return { label: cat || "Revision", bg: "#fffbeb", color: "#b45309", border: "#fde68a" };
+      return { label: cat || "Credit Rating", bg: "#f1f5f9", color: "#334155", border: "#cbd5e1" };
+    };
+
+    return `
+      <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
+        <table class="stocks360-data-table" id="company-credit-ratings-table" aria-label="Credit Ratings" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:620px;">
+          <thead>
+            <tr style="background:#f8fafc;">
+              <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">Date</th>
+              <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">Rating Action / Agency</th>
+              <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700;">Exchange Filing Summary</th>
+              <th scope="col" style="padding:10px 14px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">Official Filing</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${items.map((it, idx) => {
+              const bg = idx % 2 === 0 ? "#ffffff" : "#f8fafc";
+              const agency = extractAgency(`${it.category || ""} ${it.headline || ""}`);
+              const badge = getActionBadge(it.category || "", it.headline || "");
+              const hasPdf = it.link && /^https?:\/\//i.test(it.link);
+              return `
+                <tr style="background:${bg}; border-bottom:1px solid #f1f5f9;">
+                  <td style="padding:10px 14px; font-weight:600; color:#334155; white-space:nowrap;">${escapeHtml(String(it.date || "--"))}</td>
+                  <td style="padding:10px 14px; white-space:nowrap;">
+                    ${agency ? `<span style="display:inline-block; margin-right:6px; padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:700; background:#e0e7ff; color:#3730a3;">${escapeHtml(agency)}</span>` : ""}
+                    <span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:700; background:${badge.bg}; color:${badge.color}; border:1px solid ${badge.border};">${escapeHtml(badge.label)}</span>
+                  </td>
+                  <td style="padding:10px 14px; color:#0f172a; line-height:1.45;">${escapeHtml(String(it.headline || ""))}</td>
+                  <td style="padding:10px 14px; text-align:right; white-space:nowrap;">
+                    ${hasPdf
+                      ? `<a href="${escapeHtml(it.link)}" target="_blank" rel="noopener noreferrer" style="color:#2563eb; font-weight:700; text-decoration:none;">Open Filing PDF</a>`
+                      : `<span style="color:#94a3b8;">--</span>`}
+                  </td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
   function buildCashFlowTableHtml(cashFlows, isLoading, mainSymbol, peerList) {
     if (!Array.isArray(cashFlows) || cashFlows.length === 0) {
       return `<div style="padding:16px; color:#64748b; background:#f8fafc; border-radius:8px;">${isLoading ? "Loading official NSE XBRL cash flows..." : "Cash flow statements pending exchange filing."}</div>`;
@@ -4374,6 +4444,14 @@ document.addEventListener("DOMContentLoaded", function () {
               </div>
             </div>
 
+            <!-- 4.4B: CREDIT RATINGS (EXCHANGE FILINGS) -->
+            <div id="sec-credit-ratings" class="company-section-card" style="margin-bottom:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
+              <h4 style="font-size:1.15rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Credit Ratings</h4>
+              <div id="company-credit-ratings-container">
+                ${buildCreditRatingsTableHtml(initialNews || [], !initialNews)}
+              </div>
+            </div>
+
             <!-- 4.5: FINANCIAL & EFFICIENCY RATIOS -->
             <div id="sec-ratios" class="company-section-card" style="margin-bottom:8px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin:0 0 14px 0;">
@@ -5074,6 +5152,10 @@ document.addEventListener("DOMContentLoaded", function () {
       const listEl = document.getElementById("company-news-list");
       if (listEl && (items.length > 0 || !initialNews)) {
         listEl.innerHTML = renderNewsItems(items.map((n) => Object.assign({ source: "NSE Filing" }, n)), stock);
+      }
+      const crEl = document.getElementById("company-credit-ratings-container");
+      if (crEl) {
+        crEl.innerHTML = buildCreditRatingsTableHtml(items || [], false);
       }
 
       // Automatically detect if the company has published an official Annual Report PDF in NSE filings
