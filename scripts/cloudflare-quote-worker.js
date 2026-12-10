@@ -2028,7 +2028,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         const min = parseInt(gv('minute'), 10) || 0;
         const totalMins = hr * 60 + min;
         const isWeekend = wd === 'Sat' || wd === 'Sun';
-        const isMarketHours = !isWeekend && totalMins >= 555 && totalMins <= 945;
+        const isMarketHours = !isWeekend && totalMins >= 555 && totalMins < 960; // 09:15 AM - 03:59 PM IST
         let backDays = 0;
         if (wd === 'Sat') backDays = 1;
         else if (wd === 'Sun') backDays = 2;
@@ -2053,10 +2053,10 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const cache = caches && caches.default ? caches.default : null;
       const cacheKeyUrl = new URL(url.origin + '/api/market-ai-pulse');
       if (mode === 'intraday') {
-        cacheKeyUrl.searchParams.set('v', '4');
+        cacheKeyUrl.searchParams.set('v', '5');
         cacheKeyUrl.searchParams.set('slot', String(slotStart));
       } else {
-        cacheKeyUrl.searchParams.set('v', '4');
+        cacheKeyUrl.searchParams.set('v', '5');
         cacheKeyUrl.searchParams.set('eod', istInfo.eodDateKey);
       }
       const cacheKey = new Request(cacheKeyUrl.toString(), { method: 'GET' });
@@ -2072,9 +2072,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
 
       const kvKey = mode === 'intraday'
-        ? `market:ai-mood:v4:${slotStart}`
-        : `market:ai-mood:v4:eod:${istInfo.eodDateKey}`;
-      const latestKvKey = 'market:ai-mood:v4:latest';
+        ? `market:ai-mood:v5:${slotStart}`
+        : `market:ai-mood:v5:eod:${istInfo.eodDateKey}`;
+      const latestKvKey = 'market:ai-mood:v5:latest';
       const cacheMaxAge = mode === 'intraday' ? 900 : 3600;
       const kvTtl = mode === 'intraday' ? 3600 : 345600;
 
@@ -2179,7 +2179,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const nseTsRaw = nseIdxRes && nseIdxRes.timestamp ? String(nseIdxRes.timestamp).trim() : '';
       const timestampLabel = mode === 'intraday'
         ? updatedIst
-        : `EOD • ${nseTsRaw ? nseTsRaw.replace(/\s+\d{2}:\d{2}(:\d{2})?$/, '') : istInfo.eodDisplayDate}, 03:45 pm IST`;
+        : `EOD • ${nseTsRaw ? nseTsRaw.replace(/\s+\d{2}:\d{2}(:\d{2})?$/, '') : istInfo.eodDisplayDate}, 04:00 pm IST`;
 
       const fallbackMood = typeof niftyPct === 'number'
         ? (niftyPct >= 0.6 ? 'Bullish' : niftyPct >= 0.15 ? 'Constructive' : niftyPct <= -0.6 ? 'Bearish' : niftyPct <= -0.15 ? 'Cautious' : 'Range-Bound')
@@ -2194,9 +2194,33 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         `${adv !== null && dec !== null ? `Market breadth on the Nifty 50 shows ${adv} advances against ${dec} declines, while India VIX is at ${typeof vixVal === 'number' ? vixVal.toFixed(2) : 'N/A'} (${fmtPct(vixPct)}). ` : ''}${sectors.length > 0 ? `On the sectoral front, ${topGainers.join(', ')} are relatively resilient, whereas ${topLaggards.join(', ')} are weighing on the broader tape.` : ''}`
       ].filter(Boolean).join('\n\n');
 
+      const leadSignals = [];
+      if (typeof vixPct === 'number' && Math.abs(vixPct) >= 2.5) {
+        leadSignals.push(`Lead with the sharp ${fmtPct(vixPct)} move in India VIX (${typeof vixVal === 'number' ? vixVal.toFixed(2) : ''}) and what it signals for risk appetite.`);
+      }
+      if (n50 && typeof n50.high === 'number' && typeof n50.low === 'number' && typeof niftyVal === 'number' && n50.high > n50.low) {
+        const rangePos = (niftyVal - n50.low) / (n50.high - n50.low);
+        if (rangePos >= 0.75) leadSignals.push('Highlight how Nifty 50 is holding near the upper end of its intraday range, indicating steady buying support.');
+        else if (rangePos <= 0.25) leadSignals.push('Highlight how Nifty 50 is trading near the lower end of its intraday range, reflecting sustained selling pressure.');
+      }
+      if (typeof midPct === 'number' && typeof niftyPct === 'number' && Math.abs(midPct - niftyPct) >= 0.5) {
+        leadSignals.push(`Note the divergence between large-caps (Nifty 50 ${fmtPct(niftyPct)}) and broader midcaps (Nifty Midcap 100 ${fmtPct(midPct)}).`);
+      }
+      if (sectors.length > 0) {
+        const topSec = sectors[0];
+        const botSec = sectors[sectors.length - 1];
+        if (Math.abs(topSec.percentChange) >= 1.2 || Math.abs(botSec.percentChange) >= 1.2) {
+          leadSignals.push(`Focus on sectoral rotation led by ${topSec.index} (${fmtPct(topSec.percentChange)}) versus pressure in ${botSec.index} (${fmtPct(botSec.percentChange)}).`);
+        }
+      }
+      const leadAngle = leadSignals.length > 0
+        ? leadSignals[slotStart % leadSignals.length]
+        : 'Open with the key driver behind benchmark positioning, then weave in market breadth, sector rotation, and filing context naturally.';
+
       const dataPrompt = [
-        `Mode: ${mode === 'eod' ? 'End-of-Day Market Wrap (Market Closed)' : '15-Minute Intraday Market Mood'}`,
+        `Mode: ${mode === 'eod' ? 'End-of-Day Market Wrap (Settled Close at 4:00 PM IST)' : '15-Minute Intraday Market Mood'}`,
         `Timestamp Label: ${timestampLabel}`,
+        `Editorial Angle: ${leadAngle}`,
         `Nifty 50: ${fmtNum(niftyVal)} (${fmtPct(niftyPct)})${n50 && typeof n50.open === 'number' ? ` | Open: ${fmtNum(n50.open)}, High: ${fmtNum(n50.high)}, Low: ${fmtNum(n50.low)}` : ''}`,
         `Sensex: ${fmtNum(sensexVal)} (${fmtPct(sensexPct)})`,
         `Bank Nifty: ${fmtNum(bnfVal)} (${fmtPct(bnfPct)})`,
@@ -2211,7 +2235,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         annList.length ? `Recent NSE Filings:\n- ${annList.join('\n- ')}` : ''
       ].filter(Boolean).join('\n');
 
-      const aiSys = 'You are Stocks 360 AI, an Indian equity market analyst. Write a natural, insightful, cohesive market commentary (2 to 3 short paragraphs) that helps readers gauge the market mood, breadth, volatility, sectoral rotation, and intraday/closing positioning using ONLY the provided data. Do NOT use section headings, bullet points, markdown formatting, arrow symbols, or buy/sell recommendations. Format your response strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\n\n<Your 2-3 paragraphs of natural market commentary>';
+      const aiSys = mode === 'eod'
+        ? 'You are Stocks 360 AI, a senior Indian equity market strategist writing the daily End-of-Day Market Wrap. Write 3 rich, varied, cohesive paragraphs that explain the full session story—opening vs. closing positioning, breadth, volatility, sectoral/stock drivers, and notable filings—using ONLY the provided data. Vary your sentence structure and opening naturally; NEVER start with boilerplate like "The Indian equity market is witnessing" or "The breadth of the market". Do NOT use section headings, bullet points, markdown, arrow symbols, or buy/sell advice. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\n\n<Your 3 paragraphs>'
+        : 'You are Stocks 360 AI, an Indian equity market analyst. Write 2 to 3 natural, dynamic paragraphs gauging current market mood using ONLY the provided data and following the Editorial Angle. Vary your wording and structure naturally; NEVER use repetitive boilerplate openings like "The Indian equity market is witnessing" or "The breadth of the market". Do NOT use section headings, bullet points, markdown, arrow symbols, or buy/sell advice. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\n\n<Your 2-3 paragraphs>';
 
       const parsePlainAiResponse = (rawTxt) => {
         const txt = String(rawTxt || '').trim();
@@ -2229,18 +2255,27 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       };
 
       let parsedAi = null;
+      const aiModels = mode === 'eod'
+        ? ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast']
+        : ['@cf/meta/llama-3.1-8b-instruct-fast'];
+      const aiTemp = mode === 'eod' ? 0.5 : 0.55;
+      const aiMaxTokens = mode === 'eod' ? 850 : 650;
+
       if (env && env.AI && typeof env.AI.run === 'function') {
-        try {
-          const aiRes = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fast', {
-            messages: [
-              { role: 'system', content: aiSys },
-              { role: 'user', content: dataPrompt }
-            ],
-            temperature: 0.35,
-            max_tokens: 650
-          });
-          parsedAi = parsePlainAiResponse(aiRes && (aiRes.response || aiRes.text));
-        } catch (_) {}
+        for (const modelId of aiModels) {
+          try {
+            const aiRes = await env.AI.run(modelId, {
+              messages: [
+                { role: 'system', content: aiSys },
+                { role: 'user', content: dataPrompt }
+              ],
+              temperature: aiTemp,
+              max_tokens: aiMaxTokens
+            });
+            parsedAi = parsePlainAiResponse(aiRes && (aiRes.response || aiRes.text));
+            if (parsedAi) break;
+          } catch (_) {}
+        }
       }
 
       if (!parsedAi && env && env.GEMINI_API_KEY) {
@@ -2723,8 +2758,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       );
     }
 
-    // Warm Market Mood by Stocks 360 AI during market hours (09:15 - 15:45 IST) and EOD close window (15:46 - 16:15 IST)
-    if (!isWeekend && totalMins >= 555 && totalMins <= 975) {
+    // Warm Market Mood by Stocks 360 AI during market hours (09:15 - 15:45 IST) and EOD 70B wrap at 16:00 - 16:15 IST
+    if (!isWeekend && ((totalMins >= 555 && totalMins <= 945) || (totalMins >= 960 && totalMins <= 975))) {
       warmFetches.push(
         fetch(`https://stocks360-quotes.stocks360-app.workers.dev/api/market-ai-pulse?slot=${slot}`).catch(() => {})
       );

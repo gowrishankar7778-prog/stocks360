@@ -1670,7 +1670,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const detailEl = document.getElementById("home-ai-mood-detail");
     if (!stripEl || !tsEl || !toggleBtn || !detailEl) return;
 
-    const CACHE_KEY = "stocks360_home_ai_mood_v3";
+    const CACHE_KEY = "stocks360_home_ai_mood_v5";
     const SLOT_MS = 15 * 60 * 1000;
     const API_URL = "https://stocks360-quotes.stocks360-app.workers.dev/api/market-ai-pulse";
     let lastCacheToken = "";
@@ -1703,7 +1703,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!Number.isFinite(hr) || !Number.isFinite(min)) return null;
         const totalMins = hr * 60 + min;
         const isWeekend = wd === "Sat" || wd === "Sun";
-        const isMarketHours = !isWeekend && totalMins >= 555 && totalMins <= 945;
+        const isMarketHours = !isWeekend && totalMins >= 555 && totalMins < 960; // 09:15 AM - 03:59 PM IST
         let backDays = 0;
         if (wd === "Sat") backDays = 1;
         else if (wd === "Sun") backDays = 2;
@@ -1815,9 +1815,9 @@ document.addEventListener("DOMContentLoaded", function () {
         timerId = setTimeout(fetchAiMood, Math.max(2000, secsToOpen * 1000 + 3000));
         return;
       }
-      if (st.totalMins <= 945) {
+      if (st.totalMins < 960) {
         let nextMs = (Math.floor(now / SLOT_MS) + 1) * SLOT_MS;
-        const secsToEod = (946 - st.totalMins) * 60 - st.sec;
+        const secsToEod = (961 - st.totalMins) * 60 - st.sec;
         if (secsToEod > 0) {
           const eodAtMs = now + secsToEod * 1000;
           if (eodAtMs < nextMs) nextMs = eodAtMs;
