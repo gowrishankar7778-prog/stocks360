@@ -2066,7 +2066,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const mode = istInfo.isMorningHours ? 'morning' : (istInfo.isMarketHours ? 'intraday' : 'eod');
       const cache = caches && caches.default ? caches.default : null;
       const cacheKeyUrl = new URL(url.origin + '/api/market-ai-pulse');
-      cacheKeyUrl.searchParams.set('v', '12');
+      cacheKeyUrl.searchParams.set('v', '13');
       if (mode === 'morning') {
         cacheKeyUrl.searchParams.set('morning', istInfo.morningDateKey);
       } else if (mode === 'intraday') {
@@ -2087,9 +2087,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
 
       const kvKey = mode === 'morning'
-        ? `market:ai-mood:v12:morning:${istInfo.morningDateKey}`
-        : (mode === 'intraday' ? `market:ai-mood:v12:${slotStart}` : `market:ai-mood:v12:eod:${istInfo.eodDateKey}`);
-      const latestKvKey = 'market:ai-mood:v12:latest';
+        ? `market:ai-mood:v13:morning:${istInfo.morningDateKey}`
+        : (mode === 'intraday' ? `market:ai-mood:v13:${slotStart}` : `market:ai-mood:v13:eod:${istInfo.eodDateKey}`);
+      const latestKvKey = 'market:ai-mood:v13:latest';
       const cacheMaxAge = mode === 'intraday' ? 900 : 3600;
       const kvTtl = mode === 'intraday' ? 3600 : (mode === 'morning' ? 86400 : 345600);
 
@@ -2229,9 +2229,45 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const adv = n50 && n50.advances != null ? n50.advances : null;
       const dec = n50 && n50.declines != null ? n50.declines : null;
 
-      const stockRows = (nseN50StocksRes && Array.isArray(nseN50StocksRes.data) ? nseN50StocksRes.data : [])
+      let stockRows = (nseN50StocksRes && Array.isArray(nseN50StocksRes.data) ? nseN50StocksRes.data : [])
         .filter((s) => s && s.symbol && String(s.symbol).toUpperCase() !== 'NIFTY 50' && typeof s.pChange === 'number')
         .sort((a, b) => b.pChange - a.pChange);
+
+      if (stockRows.length === 0) {
+        const n50Syms = [
+          'ADANIENT', 'ADANIPORTS', 'APOLLOHOSP', 'ASIANPAINT', 'AXISBANK', 'BAJAJ-AUTO', 'BAJFINANCE', 'BAJAJFINSV',
+          'BEL', 'BHARTIARTL', 'BPCL', 'BRITANNIA', 'CIPLA', 'COALINDIA', 'DRREDDY', 'EICHERMOT', 'GRASIM',
+          'HCLTECH', 'HDFCBANK', 'HDFCLIFE', 'HEROMOTOCO', 'HINDALCO', 'HINDUNILVR', 'ICICIBANK', 'INDUSINDBK',
+          'INFY', 'ITC', 'JIOFIN', 'JSWSTEEL', 'KOTAKBANK', 'LT', 'M&M', 'MARUTI', 'NESTLEIND', 'NTPC', 'ONGC',
+          'POWERGRID', 'RELIANCE', 'SBILIFE', 'SBIN', 'SHRIRAMFIN', 'SUNPHARMA', 'TATACONSUM', 'TATAMOTORS',
+          'TATASTEEL', 'TCS', 'TECHM', 'TITAN', 'TRENT', 'ULTRACEMCO', 'WIPRO'
+        ];
+        const batches = [n50Syms.slice(0, 17), n50Syms.slice(17, 34), n50Syms.slice(34)];
+        const sparkResults = await Promise.all(batches.map((b) => {
+          const symParam = b.map((s) => encodeURIComponent(`${s}.NS`)).join(',');
+          return fetch(`https://query1.finance.yahoo.com/v8/finance/spark?symbols=${symParam}&range=5d&interval=1d`, {
+            headers: { 'User-Agent': nseHeaders['User-Agent'], 'Accept': 'application/json' }
+          }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        }));
+        const yahooRows = [];
+        for (const sp of sparkResults) {
+          if (!sp || typeof sp !== 'object') continue;
+          for (const [k, item] of Object.entries(sp)) {
+            if (!item || typeof item !== 'object') continue;
+            const sym = String(item.symbol || k).replace(/\.NS$/i, '').trim();
+            const closes = Array.isArray(item.close) ? item.close.filter((v) => typeof v === 'number' && Number.isFinite(v)) : [];
+            const lastPrice = typeof item.fulldayPrice === 'number' ? item.fulldayPrice : (closes.length > 0 ? closes[closes.length - 1] : null);
+            let pChange = typeof item.fulldayChangePercent === 'number' ? item.fulldayChangePercent : null;
+            if (pChange === null && closes.length >= 2 && closes[closes.length - 2] > 0) {
+              pChange = ((closes[closes.length - 1] - closes[closes.length - 2]) / closes[closes.length - 2]) * 100;
+            }
+            if (sym && typeof pChange === 'number' && Number.isFinite(pChange)) {
+              yahooRows.push({ symbol: sym, lastPrice, pChange });
+            }
+          }
+        }
+        stockRows = yahooRows.sort((a, b) => b.pChange - a.pChange);
+      }
       const topStockGainers = stockRows.slice(0, 5).map((s) => `${s.symbol} (${s.pChange >= 0 ? '+' : ''}${s.pChange.toFixed(2)}%)`);
       const topStockLosers = stockRows.slice(-5).reverse().map((s) => `${s.symbol} (${s.pChange >= 0 ? '+' : ''}${s.pChange.toFixed(2)}%)`);
 
