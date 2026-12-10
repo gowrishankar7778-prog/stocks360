@@ -2066,7 +2066,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const mode = istInfo.isMorningHours ? 'morning' : (istInfo.isMarketHours ? 'intraday' : 'eod');
       const cache = caches && caches.default ? caches.default : null;
       const cacheKeyUrl = new URL(url.origin + '/api/market-ai-pulse');
-      cacheKeyUrl.searchParams.set('v', '14');
+      cacheKeyUrl.searchParams.set('v', '15');
       if (mode === 'morning') {
         cacheKeyUrl.searchParams.set('morning', istInfo.morningDateKey);
       } else if (mode === 'intraday') {
@@ -2087,9 +2087,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
 
       const kvKey = mode === 'morning'
-        ? `market:ai-mood:v14:morning:${istInfo.morningDateKey}`
-        : (mode === 'intraday' ? `market:ai-mood:v14:${slotStart}` : `market:ai-mood:v14:eod:${istInfo.eodDateKey}`);
-      const latestKvKey = 'market:ai-mood:v14:latest';
+        ? `market:ai-mood:v15:morning:${istInfo.morningDateKey}`
+        : (mode === 'intraday' ? `market:ai-mood:v15:${slotStart}` : `market:ai-mood:v15:eod:${istInfo.eodDateKey}`);
+      const latestKvKey = 'market:ai-mood:v15:latest';
       const cacheMaxAge = mode === 'intraday' ? 900 : 3600;
       const kvTtl = mode === 'intraday' ? 3600 : (mode === 'morning' ? 86400 : 345600);
 
@@ -2346,10 +2346,10 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }) + ' IST';
       const buttonLabel = mode === 'morning'
         ? `Market Outlook for ${istInfo.morningDisplayDate}`
-        : (mode === 'intraday' ? 'Market Mood' : `Market Snapshot as on ${istInfo.eodDisplayDate}`);
+        : (mode === 'intraday' ? 'Market Mood by Stocks 360 AI' : `Market Snapshot as on ${istInfo.eodDisplayDate}`);
       const timestampLabel = mode === 'morning'
-        ? '06:00 am IST'
-        : (mode === 'intraday' ? `Last updated at ${updatedIst}` : '04:00 pm IST');
+        ? '06:00 am IST by Stocks 360 AI'
+        : (mode === 'intraday' ? `Last updated at ${updatedIst}` : '04:00 pm IST by Stocks 360 AI');
 
       const fallbackMood = typeof niftyPct === 'number'
         ? (niftyPct >= 0.6 ? 'Bullish' : niftyPct >= 0.15 ? 'Constructive' : niftyPct <= -0.6 ? 'Bearish' : niftyPct <= -0.15 ? 'Cautious' : 'Range-Bound')
