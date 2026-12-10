@@ -1661,4 +1661,213 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     });
   })();
+
+  // Market Mood by Stocks 360 AI (15-min shared summary, visible Mon-Fri 09:15-15:45 IST, auto-hidden off-hours)
+  (function initHomeAiMoodStrip() {
+    const stripEl = document.getElementById("home-ai-mood-strip");
+    const badgeEl = document.getElementById("home-ai-mood-badge");
+    const headlineEl = document.getElementById("home-ai-mood-headline");
+    const metaEl = document.getElementById("home-ai-mood-meta");
+    const toggleBtn = document.getElementById("ai-mood-toggle-btn");
+    const detailEl = document.getElementById("home-ai-mood-detail");
+    if (!stripEl || !badgeEl || !headlineEl || !toggleBtn || !detailEl) return;
+
+    const CACHE_KEY = "stocks360_home_ai_mood_v1";
+    const SLOT_MS = 15 * 60 * 1000;
+    const API_URL = "https://stocks360-quotes.stocks360-app.workers.dev/api/market-ai-pulse";
+    let lastSlotStart = 0;
+    let currentMoodData = null;
+    let isExpanded = false;
+    let timerId = null;
+
+    function getIstClock(nowMs) {
+      try {
+        const dt = new Date(nowMs || Date.now());
+        const parts = new Intl.DateTimeFormat("en-US", {
+          timeZone: "Asia/Kolkata",
+          weekday: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false,
+          hourCycle: "h23"
+        }).formatToParts(dt);
+        const getVal = function (type) {
+          const p = parts.find(function (x) { return x.type === type; });
+          return p ? p.value : "";
+        };
+        const wd = getVal("weekday");
+        const hrRaw = parseInt(getVal("hour"), 10);
+        const hr = hrRaw === 24 ? 0 : hrRaw;
+        const min = parseInt(getVal("minute"), 10);
+        const sec = parseInt(getVal("second"), 10) || 0;
+        if (!Number.isFinite(hr) || !Number.isFinite(min)) return null;
+        return { isWeekend: wd === "Sat" || wd === "Sun", totalMins: hr * 60 + min, sec: sec };
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function getTargetAiMoodSlotMs(nowMs) {
+      const ts = typeof nowMs === "number" ? nowMs : Date.now();
+      const clk = getIstClock(ts);
+      if (!clk || clk.isWeekend) return null;
+      if (clk.totalMins < 555 || clk.totalMins > 945) return null; // 09:15 AM - 03:45 PM IST
+      return Math.floor(ts / SLOT_MS) * SLOT_MS;
+    }
+
+    function getMoodBadgeColors(mood) {
+      const m = String(mood || "").toLowerCase();
+      if (/bullish|constructive/.test(m)) return { bg: "#f0fdf4", color: "#15803d", border: "#bbf7d0" };
+      if (/bearish|cautious/.test(m)) return { bg: "#fef2f2", color: "#b91c1c", border: "#fecaca" };
+      return { bg: "#fffbeb", color: "#b45309", border: "#fde68a" };
+    }
+
+    function escapeHtmlSafe(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function setExpanded(nextOpen, restoreFocus) {
+      isExpanded = Boolean(nextOpen);
+      toggleBtn.setAttribute("aria-expanded", isExpanded ? "true" : "false");
+      toggleBtn.textContent = isExpanded ? "Hide" : "Details";
+      if (isExpanded) {
+        detailEl.hidden = false;
+        if (typeof detailEl.removeAttribute === "function") detailEl.removeAttribute("hidden");
+      } else {
+        detailEl.hidden = true;
+        if (typeof detailEl.setAttribute === "function") detailEl.setAttribute("hidden", "");
+        if (restoreFocus && typeof toggleBtn.focus === "function") toggleBtn.focus();
+      }
+    }
+
+    function renderMood() {
+      const activeSlot = getTargetAiMoodSlotMs(Date.now());
+      if (!activeSlot) {
+        stripEl.hidden = true;
+        if (typeof stripEl.setAttribute === "function") stripEl.setAttribute("hidden", "");
+        setExpanded(false, false);
+        return;
+      }
+      stripEl.hidden = false;
+      if (typeof stripEl.removeAttribute === "function") stripEl.removeAttribute("hidden");
+      if (!currentMoodData) return;
+
+      const palette = getMoodBadgeColors(currentMoodData.mood);
+      badgeEl.textContent = currentMoodData.mood || "Range-Bound";
+      badgeEl.style.background = palette.bg;
+      badgeEl.style.color = palette.color;
+      badgeEl.style.borderColor = palette.border;
+      headlineEl.textContent = currentMoodData.headline || "";
+      if (metaEl && currentMoodData.updatedIst) {
+        metaEl.textContent = `15-min delayed • Updated ${currentMoodData.updatedIst}`;
+      }
+
+      const bullets = Array.isArray(currentMoodData.bullets) ? currentMoodData.bullets : [];
+      detailEl.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid #e2e8f0;">
+          <strong style="font-size:0.9rem; color:#0f172a;">15-Minute Market Mood Breakdown</strong>
+          <button type="button" id="home-ai-mood-close-btn" aria-label="Close Market Mood details" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:3px 9px; font-size:0.78rem; font-weight:700; color:#475569; cursor:pointer;">Close</button>
+        </div>
+        <ul style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:6px; font-size:0.84rem; color:#1e293b; line-height:1.45;">
+          ${bullets.map(function (b) { return `<li>${escapeHtmlSafe(b)}</li>`; }).join("")}
+        </ul>
+        <p style="margin:8px 0 0 0; font-size:0.74rem; color:#64748b;">Educational market summary only; not investment advice.</p>
+      `;
+      const closeBtn = document.getElementById("home-ai-mood-close-btn");
+      if (closeBtn) {
+        closeBtn.addEventListener("click", function () {
+          setExpanded(false, true);
+        });
+      }
+    }
+
+    function scheduleNextMoodTick() {
+      if (timerId) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+      const now = Date.now();
+      const clk = getIstClock(now);
+      if (!clk || clk.isWeekend) return;
+      if (clk.totalMins < 555) {
+        const secsToOpen = (555 - clk.totalMins) * 60 - clk.sec;
+        timerId = setTimeout(fetchAiMood, Math.max(2000, secsToOpen * 1000 + 3000));
+        return;
+      }
+      if (clk.totalMins <= 945) {
+        let nextMs = (Math.floor(now / SLOT_MS) + 1) * SLOT_MS;
+        // Also wake at 15:46:00 IST (946 mins) to auto-hide after market hours
+        const secsToHide = (946 - clk.totalMins) * 60 - clk.sec;
+        if (secsToHide > 0) {
+          const hideAtMs = now + secsToHide * 1000;
+          if (hideAtMs < nextMs) nextMs = hideAtMs;
+        }
+        timerId = setTimeout(fetchAiMood, Math.max(2000, nextMs - now + 3000));
+      }
+    }
+
+    async function fetchAiMood() {
+      const now = Date.now();
+      const activeSlot = getTargetAiMoodSlotMs(now);
+      if (!activeSlot) {
+        renderMood();
+        scheduleNextMoodTick();
+        return;
+      }
+      renderMood();
+      if (currentMoodData && lastSlotStart === activeSlot) {
+        scheduleNextMoodTick();
+        return;
+      }
+      try {
+        const res = await fetch(`${API_URL}?slot=${activeSlot}`, { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.headline) {
+            currentMoodData = data;
+            lastSlotStart = activeSlot;
+            try {
+              localStorage.setItem(CACHE_KEY, JSON.stringify({ slotStart: activeSlot, data: data }));
+            } catch (_) {}
+            renderMood();
+          }
+        }
+      } catch (_) {}
+      scheduleNextMoodTick();
+    }
+
+    toggleBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      setExpanded(!isExpanded, false);
+    });
+    document.addEventListener("click", function (e) {
+      if (isExpanded && !stripEl.contains(e.target)) {
+        setExpanded(false, false);
+      }
+    });
+    document.addEventListener("keydown", function (e) {
+      if ((e.key === "Escape" || e.key === "Esc") && isExpanded) {
+        setExpanded(false, true);
+      }
+    });
+
+    try {
+      const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+      const activeSlot = getTargetAiMoodSlotMs(Date.now());
+      if (cached && activeSlot && Number(cached.slotStart) === activeSlot && cached.data) {
+        lastSlotStart = activeSlot;
+        currentMoodData = cached.data;
+      }
+    } catch (_) {}
+
+    fetchAiMood();
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) fetchAiMood();
+    });
+  })();
 });

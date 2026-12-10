@@ -2000,6 +2000,216 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       });
     }
 
+    if (url.pathname === '/api/market-ai-pulse') {
+      const slotMs = 15 * 60 * 1000;
+      const nowMs = Date.now();
+      const rawSlot = parseInt(url.searchParams.get('slot') || '', 10);
+      const slotStart = Number.isFinite(rawSlot) && rawSlot > 1e11
+        ? Math.floor(rawSlot / slotMs) * slotMs
+        : (Number.isFinite(rawSlot) && rawSlot > 0 ? rawSlot * slotMs : Math.floor(nowMs / slotMs) * slotMs);
+
+      const cache = caches && caches.default ? caches.default : null;
+      const cacheKeyUrl = new URL(url.origin + '/api/market-ai-pulse');
+      cacheKeyUrl.searchParams.set('slot', String(slotStart));
+      const cacheKey = new Request(cacheKeyUrl.toString(), { method: 'GET' });
+
+      if (cache) {
+        const edgeHit = await cache.match(cacheKey);
+        if (edgeHit) {
+          const hitHeaders = new Headers(edgeHit.headers);
+          Object.entries(headers).forEach(([k, v]) => hitHeaders.set(k, v));
+          hitHeaders.set('X-AI-Pulse-Cache', 'EDGE-HIT');
+          return new Response(edgeHit.body, { status: 200, headers: hitHeaders });
+        }
+      }
+
+      const kvKey = `market:ai-mood:v1:${slotStart}`;
+      const latestKvKey = 'market:ai-mood:v1:latest';
+      if (env && env.TTS_AUDIO_KV) {
+        const kvSlot = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
+        if (kvSlot && kvSlot.headline) {
+          const kvRes = new Response(JSON.stringify(kvSlot), {
+            status: 200,
+            headers: {
+              ...headers,
+              'Content-Type': 'application/json',
+              'Cache-Control': 'public, max-age=900',
+              'X-AI-Pulse-Cache': 'KV-HIT'
+            }
+          });
+          if (cache && ctx && typeof ctx.waitUntil === 'function') {
+            ctx.waitUntil(cache.put(cacheKey, kvRes.clone()));
+          }
+          return kvRes;
+        }
+      }
+
+      const nseHeaders = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+        'Accept': 'application/json, text/plain, */*',
+        'Accept-Language': 'en-US,en;q=0.9',
+        'Referer': 'https://www.nseindia.com/'
+      };
+
+      const [nseIdxRes, nseAnnRes, sensexRes, niftyFallbackRes, bankNiftyFallbackRes, vixFallbackRes] = await Promise.all([
+        fetch('https://www.nseindia.com/api/allIndices', { headers: nseHeaders }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch('https://www.nseindia.com/api/corporate-announcements?index=equities', { headers: nseHeaders }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        resolveQuotePayload('^BSESN', 'INDEX', '').catch(() => ({ ok: false })),
+        resolveQuotePayload('^NSEI', 'INDEX', '').catch(() => ({ ok: false })),
+        resolveQuotePayload('^NSEBANK', 'INDEX', '').catch(() => ({ ok: false })),
+        resolveQuotePayload('^INDIAVIX', 'INDEX', '').catch(() => ({ ok: false }))
+      ]);
+
+      const idxList = nseIdxRes && Array.isArray(nseIdxRes.data) ? nseIdxRes.data : [];
+      const findNseIdx = (name) => idxList.find((x) => x && String(x.index || '').toUpperCase() === name);
+      const n50 = findNseIdx('NIFTY 50');
+      const bnf = findNseIdx('NIFTY BANK');
+      const vix = findNseIdx('INDIA VIX');
+
+      const niftyVal = n50 && typeof n50.last === 'number' ? n50.last : (niftyFallbackRes.ok ? niftyFallbackRes.payload.cmp : null);
+      const niftyPct = n50 && typeof n50.percentChange === 'number' ? n50.percentChange : (niftyFallbackRes.ok ? niftyFallbackRes.payload.dayChangePct : null);
+      const bnfVal = bnf && typeof bnf.last === 'number' ? bnf.last : (bankNiftyFallbackRes.ok ? bankNiftyFallbackRes.payload.cmp : null);
+      const bnfPct = bnf && typeof bnf.percentChange === 'number' ? bnf.percentChange : (bankNiftyFallbackRes.ok ? bankNiftyFallbackRes.payload.dayChangePct : null);
+      const vixVal = vix && typeof vix.last === 'number' ? vix.last : (vixFallbackRes.ok ? vixFallbackRes.payload.cmp : null);
+      const vixPct = vix && typeof vix.percentChange === 'number' ? vix.percentChange : (vixFallbackRes.ok ? vixFallbackRes.payload.dayChangePct : null);
+      const sensexVal = sensexRes.ok ? sensexRes.payload.cmp : null;
+      const sensexPct = sensexRes.ok ? sensexRes.payload.dayChangePct : null;
+
+      const sectorNames = ['NIFTY IT', 'NIFTY AUTO', 'NIFTY PHARMA', 'NIFTY PSU BANK', 'NIFTY METAL', 'NIFTY ENERGY', 'NIFTY FMCG', 'NIFTY REALTY', 'NIFTY MEDIA'];
+      const sectors = sectorNames
+        .map((sn) => findNseIdx(sn))
+        .filter((s) => s && typeof s.percentChange === 'number')
+        .sort((a, b) => b.percentChange - a.percentChange);
+      const topGainers = sectors.slice(0, 2).map((s) => `${s.index} (${s.percentChange >= 0 ? '+' : ''}${s.percentChange.toFixed(2)}%)`);
+      const topLaggards = sectors.slice(-2).reverse().map((s) => `${s.index} (${s.percentChange >= 0 ? '+' : ''}${s.percentChange.toFixed(2)}%)`);
+      const adv = n50 && n50.advances != null ? n50.advances : null;
+      const dec = n50 && n50.declines != null ? n50.declines : null;
+
+      const annList = (Array.isArray(nseAnnRes) ? nseAnnRes : [])
+        .filter((a) => a && (a.sm_name || a.symbol) && (a.desc || a.attchmntText))
+        .slice(0, 6)
+        .map((a) => `${a.symbol || a.sm_name}: ${String(a.desc || a.attchmntText || '').replace(/\s+/g, ' ').trim().slice(0, 110)}`);
+
+      const fmtPct = (v) => (typeof v === 'number' && Number.isFinite(v) ? `${v >= 0 ? '+' : ''}${v.toFixed(2)}%` : 'N/A');
+      const fmtNum = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v).toLocaleString('en-IN') : 'N/A');
+      const updatedIst = new Date(slotStart).toLocaleTimeString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      }) + ' IST';
+
+      const fallbackMood = typeof niftyPct === 'number'
+        ? (niftyPct >= 0.6 ? 'Bullish' : niftyPct >= 0.15 ? 'Constructive' : niftyPct <= -0.6 ? 'Bearish' : niftyPct <= -0.15 ? 'Cautious' : 'Range-Bound')
+        : 'Range-Bound';
+      const fallbackObj = {
+        mood: fallbackMood,
+        headline: `Nifty 50 is at ${fmtNum(niftyVal)} (${fmtPct(niftyPct)}) and Sensex at ${fmtNum(sensexVal)} (${fmtPct(sensexPct)}) as of ${updatedIst}.`,
+        bullets: [
+          `Indices & Volatility: Nifty 50 ${fmtNum(niftyVal)} (${fmtPct(niftyPct)}), Bank Nifty ${fmtNum(bnfVal)} (${fmtPct(bnfPct)}), India VIX ${typeof vixVal === 'number' ? vixVal.toFixed(2) : 'N/A'} (${fmtPct(vixPct)}).`,
+          sectors.length > 0
+            ? `Sectoral Moves: Leaders ${topGainers.join(', ')}; Laggards ${topLaggards.join(', ')}.${adv !== null && dec !== null ? ` Nifty breadth: ${adv} advances / ${dec} declines.` : ''}`
+            : 'Sectoral Moves: Tracking broad market participation across Nifty sectoral indices.',
+          annList.length > 0
+            ? `Exchange Filings & News: ${annList.slice(0, 2).join(' | ')}`
+            : 'Exchange Filings & News: Monitoring live NSE corporate announcements.'
+        ]
+      };
+
+      const dataPrompt = [
+        `Snapshot Time: ${updatedIst}`,
+        `Nifty 50: ${fmtNum(niftyVal)} (${fmtPct(niftyPct)})`,
+        `Sensex: ${fmtNum(sensexVal)} (${fmtPct(sensexPct)})`,
+        `Bank Nifty: ${fmtNum(bnfVal)} (${fmtPct(bnfPct)})`,
+        `India VIX: ${typeof vixVal === 'number' ? vixVal.toFixed(2) : 'N/A'} (${fmtPct(vixPct)})`,
+        adv !== null && dec !== null ? `Nifty 50 Breadth: ${adv} Advances, ${dec} Declines` : '',
+        topGainers.length ? `Top Sectors: ${topGainers.join(', ')}` : '',
+        topLaggards.length ? `Lagging Sectors: ${topLaggards.join(', ')}` : '',
+        annList.length ? `Recent NSE Filings:\n- ${annList.join('\n- ')}` : ''
+      ].filter(Boolean).join('\n');
+
+      const aiSys = 'You are Stocks 360 AI. Summarize Indian equity market mood strictly factually using ONLY the provided numbers and filings. Never give buy/sell advice or price targets. Respond with valid JSON only: {"mood":"Bullish|Constructive|Range-Bound|Cautious|Bearish","headline":"1 short sentence under 140 chars","bullets":["Indices & Volatility: ...","Sectoral Moves: ...","Exchange Filings & News: ..."]}.';
+
+      let parsedAi = null;
+      if (env && env.AI && typeof env.AI.run === 'function') {
+        try {
+          const aiRes = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fast', {
+            messages: [
+              { role: 'system', content: aiSys },
+              { role: 'user', content: dataPrompt }
+            ],
+            temperature: 0.25,
+            max_tokens: 280
+          });
+          const rawTxt = String((aiRes && (aiRes.response || aiRes.text)) || '').trim();
+          const jsonMatch = rawTxt.match(/\{[\s\S]*\}/);
+          if (jsonMatch) {
+            const candidate = JSON.parse(jsonMatch[0]);
+            if (candidate && candidate.headline && Array.isArray(candidate.bullets) && candidate.bullets.length > 0) {
+              parsedAi = candidate;
+            }
+          }
+        } catch (_) {}
+      }
+
+      if (!parsedAi && env && env.GEMINI_API_KEY) {
+        try {
+          const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
+          const gRes = await fetch(gUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: aiSys }] },
+              contents: [{ role: 'user', parts: [{ text: dataPrompt }] }],
+              generationConfig: { temperature: 0.25, maxOutputTokens: 280, responseMimeType: 'application/json' }
+            })
+          });
+          if (gRes.ok) {
+            const gData = await gRes.json();
+            const gTxt = gData && gData.candidates?.[0]?.content?.parts?.[0]?.text;
+            const gMatch = String(gTxt || '').match(/\{[\s\S]*\}/);
+            if (gMatch) {
+              const cand = JSON.parse(gMatch[0]);
+              if (cand && cand.headline && Array.isArray(cand.bullets) && cand.bullets.length > 0) {
+                parsedAi = cand;
+              }
+            }
+          }
+        } catch (_) {}
+      }
+
+      const finalOut = {
+        slotStart,
+        updatedIst,
+        mood: String((parsedAi && parsedAi.mood) || fallbackObj.mood),
+        headline: String((parsedAi && parsedAi.headline) || fallbackObj.headline),
+        bullets: (parsedAi && Array.isArray(parsedAi.bullets) ? parsedAi.bullets : fallbackObj.bullets).slice(0, 3).map((b) => String(b)),
+        generatedAt: new Date().toISOString()
+      };
+
+      const bodyStr = JSON.stringify(finalOut);
+      if (env && env.TTS_AUDIO_KV && ctx && typeof ctx.waitUntil === 'function') {
+        ctx.waitUntil(Promise.all([
+          env.TTS_AUDIO_KV.put(kvKey, bodyStr, { expirationTtl: 3600 }),
+          env.TTS_AUDIO_KV.put(latestKvKey, bodyStr, { expirationTtl: 86400 })
+        ]));
+      }
+
+      const outRes = new Response(bodyStr, {
+        status: 200,
+        headers: {
+          ...headers,
+          'Content-Type': 'application/json',
+          'Cache-Control': 'public, max-age=900',
+          'X-AI-Pulse-Cache': 'MISS'
+        }
+      });
+      if (cache && ctx && typeof ctx.waitUntil === 'function') {
+        ctx.waitUntil(cache.put(cacheKey, outRes.clone()));
+      }
+      return outRes;
+    }
+
     if (url.pathname === '/api/ipo-live') {
       const slotMs = 15 * 60 * 1000;
       const nowMs = Date.now();
@@ -2422,6 +2632,13 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
     if (!isWeekend && totalMins >= 585 && totalMins <= 1050) {
       warmFetches.push(
         fetch(`https://stocks360-quotes.stocks360-app.workers.dev/api/ipo-live?slot=${slot}`).catch(() => {})
+      );
+    }
+
+    // Warm Market Mood by Stocks 360 AI once per 15-min slot during market hours (09:15 - 15:45 IST, Mon-Fri)
+    if (!isWeekend && totalMins >= 555 && totalMins <= 945) {
+      warmFetches.push(
+        fetch(`https://stocks360-quotes.stocks360-app.workers.dev/api/market-ai-pulse?slot=${slot}`).catch(() => {})
       );
     }
 

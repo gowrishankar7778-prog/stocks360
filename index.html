@@ -51,6 +51,22 @@
   <!-- 3. SEARCH FOR STOCKS SECTION (GLOBAL COMPANY SEARCH & ANALYSIS) -->
   <section class="top-search-section" aria-label="Search for Stocks">
     <div class="container">
+      <!-- MARKET MOOD BY STOCKS 360 AI (VISIBLE 09:15 - 15:45 IST MON-FRI) -->
+      <div id="home-ai-mood-strip" class="home-ai-mood-strip" hidden aria-label="Market Mood by Stocks 360 AI" style="margin-bottom: 8px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 10px 14px; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-width:0; flex:1;">
+            <span style="font-size:0.78rem; font-weight:800; color:#1e3a8a; text-transform:uppercase; letter-spacing:0.4px;">Market Mood by Stocks 360 AI</span>
+            <span id="home-ai-mood-badge" style="font-size:0.74rem; font-weight:700; padding:2px 8px; border-radius:999px; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1;">Loading</span>
+            <span id="home-ai-mood-headline" style="font-size:0.84rem; font-weight:600; color:#0f172a; min-width:0;">Preparing 15-minute market mood summary...</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+            <span id="home-ai-mood-meta" style="font-size:0.74rem; color:#64748b; font-weight:600;">15-min delayed</span>
+            <button type="button" id="ai-mood-toggle-btn" aria-expanded="false" aria-controls="home-ai-mood-detail" style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:7px; padding:4px 10px; font-size:0.78rem; font-weight:700; color:#1d4ed8; cursor:pointer; font-family:inherit;">Details</button>
+          </div>
+        </div>
+        <div id="home-ai-mood-detail" hidden aria-live="polite" style="margin-top:10px; padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px;"></div>
+      </div>
+
       <!-- KEY INDICES STRIP (15-MINUTE DELAYED) -->
       <div id="home-indices-strip" class="home-indices-strip" aria-label="Key Market Indices (15-minute delayed)" style="margin-bottom: 8px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 14px; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid #f1f5f9;">
