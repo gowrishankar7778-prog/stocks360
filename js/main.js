@@ -1670,7 +1670,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const detailEl = document.getElementById("home-ai-mood-detail");
     if (!stripEl || !tsEl || !toggleBtn || !detailEl) return;
 
-    const CACHE_KEY = "stocks360_home_ai_mood_v2";
+    const CACHE_KEY = "stocks360_home_ai_mood_v3";
     const SLOT_MS = 15 * 60 * 1000;
     const API_URL = "https://stocks360-quotes.stocks360-app.workers.dev/api/market-ai-pulse";
     let lastCacheToken = "";
@@ -1763,7 +1763,11 @@ document.addEventListener("DOMContentLoaded", function () {
       const palette = getMoodBadgeColors(currentMoodData.mood);
       const isEod = currentMoodData.mode === "eod";
       const modeTitle = isEod ? "End-of-Day Market Wrap" : "15-Minute Live Market Briefing";
-      const sections = Array.isArray(currentMoodData.sections) ? currentMoodData.sections : [];
+      const paragraphs = String(currentMoodData.analysis || "")
+        .split(/\n{2,}/)
+        .map(function (p) { return p.trim(); })
+        .filter(Boolean);
+      const filings = Array.isArray(currentMoodData.filings) ? currentMoodData.filings : [];
 
       detailEl.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid #e2e8f0;">
@@ -1773,11 +1777,21 @@ document.addEventListener("DOMContentLoaded", function () {
           </div>
           <button type="button" id="home-ai-mood-close-btn" aria-label="Close Market Mood details" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:4px 10px; font-size:0.78rem; font-weight:700; color:#475569; cursor:pointer;">Close</button>
         </div>
-        <div style="display:flex; flex-direction:column; gap:10px; font-size:0.86rem; color:#1e293b; line-height:1.55;">
-          ${sections.map(function (sec) {
-            return `<div><h4 style="margin:0 0 2px 0; font-size:0.84rem; font-weight:800; color:#0f172a;">${escapeHtmlSafe(sec.heading)}</h4><p style="margin:0;">${escapeHtmlSafe(sec.body)}</p></div>`;
+        <div style="display:flex; flex-direction:column; gap:10px; font-size:0.87rem; color:#1e293b; line-height:1.6;">
+          ${paragraphs.map(function (p) {
+            return `<p style="margin:0;">${escapeHtmlSafe(p)}</p>`;
           }).join("")}
         </div>
+        ${filings.length > 0 ? `
+          <div style="margin-top:12px; padding-top:10px; border-top:1px solid #e2e8f0;">
+            <strong style="display:block; font-size:0.82rem; color:#0f172a; margin-bottom:6px;">Recent Market Filings (NSE)</strong>
+            <ul style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:4px; font-size:0.82rem; color:#334155; line-height:1.45;">
+              ${filings.map(function (f) {
+                return `<li><strong>${escapeHtmlSafe(f.symbol)}</strong>: ${escapeHtmlSafe(f.summary)}</li>`;
+              }).join("")}
+            </ul>
+          </div>
+        ` : ""}
         <p style="margin:10px 0 0 0; font-size:0.74rem; color:#64748b;">Educational market summary only; not investment advice.</p>
       `;
       const closeBtn = document.getElementById("home-ai-mood-close-btn");
@@ -1826,7 +1840,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const res = await fetch(`${API_URL}${query}`, { cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
-          if (data && Array.isArray(data.sections) && data.sections.length > 0) {
+          if (data && data.analysis) {
             currentMoodData = data;
             lastCacheToken = token;
             try {
@@ -1857,7 +1871,7 @@ document.addEventListener("DOMContentLoaded", function () {
     try {
       const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
       const st = getIstState(Date.now());
-      if (cached && st && cached.cacheToken === st.cacheToken && cached.data && Array.isArray(cached.data.sections)) {
+      if (cached && st && cached.cacheToken === st.cacheToken && cached.data && cached.data.analysis) {
         lastCacheToken = st.cacheToken;
         currentMoodData = cached.data;
         renderMood();

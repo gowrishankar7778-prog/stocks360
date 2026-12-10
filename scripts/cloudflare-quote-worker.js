@@ -2053,10 +2053,10 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const cache = caches && caches.default ? caches.default : null;
       const cacheKeyUrl = new URL(url.origin + '/api/market-ai-pulse');
       if (mode === 'intraday') {
-        cacheKeyUrl.searchParams.set('v', '2');
+        cacheKeyUrl.searchParams.set('v', '3');
         cacheKeyUrl.searchParams.set('slot', String(slotStart));
       } else {
-        cacheKeyUrl.searchParams.set('v', '2');
+        cacheKeyUrl.searchParams.set('v', '3');
         cacheKeyUrl.searchParams.set('eod', istInfo.eodDateKey);
       }
       const cacheKey = new Request(cacheKeyUrl.toString(), { method: 'GET' });
@@ -2072,15 +2072,15 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
 
       const kvKey = mode === 'intraday'
-        ? `market:ai-mood:v2:${slotStart}`
-        : `market:ai-mood:v2:eod:${istInfo.eodDateKey}`;
-      const latestKvKey = 'market:ai-mood:v2:latest';
+        ? `market:ai-mood:v3:${slotStart}`
+        : `market:ai-mood:v3:eod:${istInfo.eodDateKey}`;
+      const latestKvKey = 'market:ai-mood:v3:latest';
       const cacheMaxAge = mode === 'intraday' ? 900 : 3600;
       const kvTtl = mode === 'intraday' ? 3600 : 345600;
 
       if (env && env.TTS_AUDIO_KV) {
         const kvSlot = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
-        if (kvSlot && Array.isArray(kvSlot.sections) && kvSlot.sections.length > 0) {
+        if (kvSlot && kvSlot.analysis) {
           const kvRes = new Response(JSON.stringify(kvSlot), {
             status: 200,
             headers: {
@@ -2151,10 +2151,15 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const topStockGainers = stockRows.slice(0, 3).map((s) => `${s.symbol} (${s.pChange >= 0 ? '+' : ''}${s.pChange.toFixed(2)}%)`);
       const topStockLosers = stockRows.slice(-3).reverse().map((s) => `${s.symbol} (${s.pChange >= 0 ? '+' : ''}${s.pChange.toFixed(2)}%)`);
 
-      const annList = (Array.isArray(nseAnnRes) ? nseAnnRes : [])
+      const annItems = (Array.isArray(nseAnnRes) ? nseAnnRes : [])
         .filter((a) => a && (a.sm_name || a.symbol) && (a.desc || a.attchmntText))
         .slice(0, 6)
-        .map((a) => `${a.symbol || a.sm_name}: ${String(a.desc || a.attchmntText || '').replace(/\s+/g, ' ').trim().slice(0, 120)}`);
+        .map((a) => {
+          const symbol = String(a.symbol || a.sm_name || '').trim();
+          const summary = String(a.desc || a.attchmntText || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+          return { symbol, summary };
+        });
+      const annList = annItems.map((a) => `${a.symbol}: ${a.summary}`);
 
       const fmtPct = (v) => (typeof v === 'number' && Number.isFinite(v) ? `${v >= 0 ? '+' : ''}${v.toFixed(2)}%` : 'N/A');
       const fmtNum = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v).toLocaleString('en-IN') : 'N/A');
@@ -2174,27 +2179,13 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         : 'Range-Bound';
 
       const rangeText = n50 && typeof n50.open === 'number' && typeof n50.high === 'number' && typeof n50.low === 'number'
-        ? `Nifty 50 opened at ${fmtNum(n50.open)} and traded between ${fmtNum(n50.low)} and ${fmtNum(n50.high)} before ${mode === 'eod' ? 'closing' : 'standing'} at ${fmtNum(niftyVal)} (${fmtPct(niftyPct)}).`
+        ? `Nifty 50 opened at ${fmtNum(n50.open)} and traded between ${fmtNum(n50.low)} and ${fmtNum(n50.high)} before ${mode === 'eod' ? 'closing' : 'standing'} at ${fmtNum(niftyVal)} (${fmtPct(niftyPct)}), while Sensex is at ${fmtNum(sensexVal)} (${fmtPct(sensexPct)}).`
         : `Nifty 50 is ${mode === 'eod' ? 'at close' : 'trading'} at ${fmtNum(niftyVal)} (${fmtPct(niftyPct)}) while Sensex is at ${fmtNum(sensexVal)} (${fmtPct(sensexPct)}).`;
 
-      const fallbackSections = [
-        {
-          heading: mode === 'eod' ? 'End-of-Day Narrative' : 'Session Narrative',
-          body: `${rangeText} Overall market tone is ${fallbackMood.toLowerCase()}, with Sensex at ${fmtNum(sensexVal)} (${fmtPct(sensexPct)}).`
-        },
-        {
-          heading: 'Indices & Broad Market Breadth',
-          body: `Bank Nifty is at ${fmtNum(bnfVal)} (${fmtPct(bnfPct)})${midVal !== null ? `, Nifty Midcap 100 at ${fmtNum(midVal)} (${fmtPct(midPct)})` : ''}${smlVal !== null ? `, and Nifty Smallcap 100 at ${fmtNum(smlVal)} (${fmtPct(smlPct)})` : ''}. India VIX stands at ${typeof vixVal === 'number' ? vixVal.toFixed(2) : 'N/A'} (${fmtPct(vixPct)})${adv !== null && dec !== null ? `, with Nifty 50 breadth at ${adv} advances versus ${dec} declines` : ''}.`
-        },
-        {
-          heading: 'Sector & Heavyweight Drivers',
-          body: `${sectors.length > 0 ? `Sectoral leaders include ${topGainers.join(', ')}, while laggards include ${topLaggards.join(', ')}.` : 'Tracking sectoral rotation across NSE indices.'}${topStockGainers.length > 0 ? ` Key Nifty 50 gainers: ${topStockGainers.join(', ')}; key losers: ${topStockLosers.join(', ')}.` : ''}`
-        },
-        {
-          heading: 'Exchange Filings & Takeaway',
-          body: `${annList.length > 0 ? `Notable NSE filings: ${annList.slice(0, 3).join(' | ')}.` : 'Monitoring NSE corporate announcements.'} This factual summary reflects ${mode === 'eod' ? 'closing session data' : '15-minute delayed market data'} for educational reference.`
-        }
-      ];
+      const fallbackAnalysis = [
+        `${rangeText} Overall market sentiment is ${fallbackMood.toLowerCase()}, with Bank Nifty at ${fmtNum(bnfVal)} (${fmtPct(bnfPct)})${midVal !== null ? ` and Nifty Midcap 100 at ${fmtNum(midVal)} (${fmtPct(midPct)})` : ''}.`,
+        `${adv !== null && dec !== null ? `Market breadth on the Nifty 50 shows ${adv} advances against ${dec} declines, while India VIX is at ${typeof vixVal === 'number' ? vixVal.toFixed(2) : 'N/A'} (${fmtPct(vixPct)}). ` : ''}${sectors.length > 0 ? `On the sectoral front, ${topGainers.join(', ')} are relatively resilient, whereas ${topLaggards.join(', ')} are weighing on the broader tape.` : ''}`
+      ].filter(Boolean).join('\n\n');
 
       const dataPrompt = [
         `Mode: ${mode === 'eod' ? 'End-of-Day Market Wrap (Market Closed)' : '15-Minute Intraday Market Mood'}`,
@@ -2213,7 +2204,17 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         annList.length ? `Recent NSE Filings:\n- ${annList.join('\n- ')}` : ''
       ].filter(Boolean).join('\n');
 
-      const aiSys = 'You are Stocks 360 AI. Write an insightful, rich, strictly factual Indian equity market briefing using ONLY the provided numbers, OHLC range, breadth, sector leaders/laggards, stock movers, and filings so readers genuinely understand what drove the market. Never give buy/sell advice, price targets, or arrow symbols. Respond with valid JSON only: {"mood":"Bullish|Constructive|Range-Bound|Cautious|Bearish","sections":[{"heading":"Session Narrative","body":"2-3 clear sentences"},{"heading":"Indices & Broad Market Breadth","body":"2-3 clear sentences"},{"heading":"Sector & Heavyweight Drivers","body":"2-3 clear sentences"},{"heading":"Exchange Filings & Takeaway","body":"2-3 clear sentences"}]}.';
+      const aiSys = 'You are Stocks 360 AI, an Indian equity market analyst. Write a natural, insightful, cohesive market commentary (2 to 3 short paragraphs) that helps readers gauge the market mood, breadth, volatility, sectoral rotation, and intraday/closing positioning using ONLY the provided data. Do NOT use section headings, bullet points, markdown formatting, arrow symbols, or buy/sell recommendations. Format your response strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\n\n<Your 2-3 paragraphs of natural market commentary>';
+
+      const parsePlainAiResponse = (rawTxt) => {
+        const txt = String(rawTxt || '').trim();
+        if (!txt) return null;
+        const moodMatch = txt.match(/^MOOD:\s*([A-Za-z- ]+)/i);
+        const moodVal = moodMatch ? moodMatch[1].trim() : '';
+        const body = txt.replace(/^MOOD:[^\n]*\n*/i, '').trim();
+        if (!body || body.length < 40) return null;
+        return { mood: moodVal || fallbackMood, analysis: body };
+      };
 
       let parsedAi = null;
       if (env && env.AI && typeof env.AI.run === 'function') {
@@ -2223,17 +2224,10 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
               { role: 'system', content: aiSys },
               { role: 'user', content: dataPrompt }
             ],
-            temperature: 0.25,
-            max_tokens: 620
+            temperature: 0.35,
+            max_tokens: 650
           });
-          const rawTxt = String((aiRes && (aiRes.response || aiRes.text)) || '').trim();
-          const jsonMatch = rawTxt.match(/\{[\s\S]*\}/);
-          if (jsonMatch) {
-            const candidate = JSON.parse(jsonMatch[0]);
-            if (candidate && Array.isArray(candidate.sections) && candidate.sections.length > 0) {
-              parsedAi = candidate;
-            }
-          }
+          parsedAi = parsePlainAiResponse(aiRes && (aiRes.response || aiRes.text));
         } catch (_) {}
       }
 
@@ -2246,24 +2240,17 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: aiSys }] },
               contents: [{ role: 'user', parts: [{ text: dataPrompt }] }],
-              generationConfig: { temperature: 0.25, maxOutputTokens: 620, responseMimeType: 'application/json' }
+              generationConfig: { temperature: 0.35, maxOutputTokens: 650 }
             })
           });
           if (gRes.ok) {
             const gData = await gRes.json();
             const gTxt = gData && gData.candidates?.[0]?.content?.parts?.[0]?.text;
-            const gMatch = String(gTxt || '').match(/\{[\s\S]*\}/);
-            if (gMatch) {
-              const cand = JSON.parse(gMatch[0]);
-              if (cand && Array.isArray(cand.sections) && cand.sections.length > 0) {
-                parsedAi = cand;
-              }
-            }
+            parsedAi = parsePlainAiResponse(gTxt);
           }
         } catch (_) {}
       }
 
-      const rawSections = parsedAi && Array.isArray(parsedAi.sections) ? parsedAi.sections : fallbackSections;
       const finalOut = {
         slotStart,
         mode,
@@ -2271,10 +2258,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         updatedIst,
         timestampLabel,
         mood: String((parsedAi && parsedAi.mood) || fallbackMood),
-        sections: rawSections
-          .filter((s) => s && s.heading && s.body)
-          .slice(0, 4)
-          .map((s) => ({ heading: String(s.heading), body: String(s.body) })),
+        analysis: String((parsedAi && parsedAi.analysis) || fallbackAnalysis),
+        filings: annItems,
         generatedAt: new Date().toISOString()
       };
 
