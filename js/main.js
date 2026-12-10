@@ -1669,7 +1669,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const tsEl = document.getElementById("home-ai-mood-timestamp");
     if (!stripEl || !tsEl) return;
 
-    const CACHE_KEY = "stocks360_home_ai_mood_v13";
+    const CACHE_KEY = "stocks360_home_ai_mood_v14";
     const SLOT_MS = 15 * 60 * 1000;
     const API_URL = "https://stocks360-quotes.stocks360-app.workers.dev/api/market-ai-pulse";
     let lastCacheToken = "";
@@ -1748,7 +1748,7 @@ document.addEventListener("DOMContentLoaded", function () {
         } else {
           titleEl.textContent = isMorning
             ? "Market Outlook"
-            : (isEod ? "End of the Day Market Snapshot" : "Market Mood");
+            : (isEod ? "Market Snapshot" : "Market Mood");
         }
       }
       if (currentMoodData.timestampLabel) {
