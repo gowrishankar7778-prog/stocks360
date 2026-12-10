@@ -1665,12 +1665,13 @@ document.addEventListener("DOMContentLoaded", function () {
   // Market Mood by Stocks 360 AI (15-min intraday & EOD wrap, clean button + rich text briefing)
   (function initHomeAiMoodStrip() {
     const stripEl = document.getElementById("home-ai-mood-strip");
+    const titleEl = document.getElementById("home-ai-mood-title");
     const tsEl = document.getElementById("home-ai-mood-timestamp");
     const toggleBtn = document.getElementById("ai-mood-toggle-btn");
     const detailEl = document.getElementById("home-ai-mood-detail");
     if (!stripEl || !tsEl || !toggleBtn || !detailEl) return;
 
-    const CACHE_KEY = "stocks360_home_ai_mood_v7";
+    const CACHE_KEY = "stocks360_home_ai_mood_v8";
     const SLOT_MS = 15 * 60 * 1000;
     const API_URL = "https://stocks360-quotes.stocks360-app.workers.dev/api/market-ai-pulse";
     let lastCacheToken = "";
@@ -1772,12 +1773,26 @@ document.addEventListener("DOMContentLoaded", function () {
       const isEod = currentMoodData.mode === "eod";
       const isMorning = currentMoodData.mode === "morning";
       const rawTs = currentMoodData.timestampLabel || currentMoodData.updatedIst || "";
-      tsEl.textContent = (isEod || isMorning) ? rawTs : (rawTs ? `Last updated at ${rawTs}` : "");
+      if (titleEl) {
+        if (currentMoodData.buttonLabel) {
+          titleEl.textContent = currentMoodData.buttonLabel;
+        } else {
+          titleEl.textContent = isMorning
+            ? "Market Outlook"
+            : (isEod ? "End of the Day Market Snapshot" : "Market Mood");
+        }
+      }
+      if (currentMoodData.timestampLabel) {
+        tsEl.textContent = currentMoodData.timestampLabel;
+      } else {
+        tsEl.textContent = (isEod || isMorning) ? rawTs : (rawTs ? `Last updated at ${rawTs}` : "");
+      }
 
       const palette = getMoodBadgeColors(currentMoodData.mood);
       const modeTitle = isMorning
         ? "Morning Market Outlook (6:00 AM IST)"
-        : (isEod ? "End-of-Day Market Wrap" : "15-Minute Live Market Briefing");
+        : (isEod ? "End of the Day Market Snapshot" : "15-Minute Live Market Mood");
+      const headline = String(currentMoodData.headline || "").trim();
       const paragraphs = String(currentMoodData.analysis || "")
         .split(/\n{2,}/)
         .map(function (p) { return p.trim(); })
@@ -1792,6 +1807,7 @@ document.addEventListener("DOMContentLoaded", function () {
           </div>
           <button type="button" id="home-ai-mood-close-btn" aria-label="Close Market Mood details" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:4px 10px; font-size:0.78rem; font-weight:700; color:#475569; cursor:pointer;">Close</button>
         </div>
+        ${headline ? `<h3 style="margin:0 0 10px 0; font-size:0.98rem; font-weight:800; color:#0f172a; line-height:1.35;">${escapeHtmlSafe(headline)}</h3>` : ""}
         <div style="display:flex; flex-direction:column; gap:10px; font-size:0.87rem; color:#1e293b; line-height:1.6;">
           ${paragraphs.map(function (p) {
             return `<p style="margin:0;">${escapeHtmlSafe(p)}</p>`;
