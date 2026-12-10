@@ -1670,7 +1670,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const detailEl = document.getElementById("home-ai-mood-detail");
     if (!stripEl || !tsEl || !toggleBtn || !detailEl) return;
 
-    const CACHE_KEY = "stocks360_home_ai_mood_v5";
+    const CACHE_KEY = "stocks360_home_ai_mood_v7";
     const SLOT_MS = 15 * 60 * 1000;
     const API_URL = "https://stocks360-quotes.stocks360-app.workers.dev/api/market-ai-pulse";
     let lastCacheToken = "";
@@ -1703,11 +1703,18 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!Number.isFinite(hr) || !Number.isFinite(min)) return null;
         const totalMins = hr * 60 + min;
         const isWeekend = wd === "Sat" || wd === "Sun";
+        const isMorningHours = !isWeekend && totalMins >= 360 && totalMins < 555; // 06:00 AM - 09:14 AM IST
         const isMarketHours = !isWeekend && totalMins >= 555 && totalMins < 960; // 09:15 AM - 03:59 PM IST
         let backDays = 0;
         if (wd === "Sat") backDays = 1;
         else if (wd === "Sun") backDays = 2;
-        else if (totalMins < 555) backDays = wd === "Mon" ? 3 : 1;
+        else if (totalMins < 360) backDays = wd === "Mon" ? 3 : 1;
+        const morningDateKey = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Kolkata",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit"
+        }).format(dt);
         const eodDateKey = new Intl.DateTimeFormat("en-CA", {
           timeZone: "Asia/Kolkata",
           year: "numeric",
@@ -1715,13 +1722,17 @@ document.addEventListener("DOMContentLoaded", function () {
           day: "2-digit"
         }).format(new Date(ts - backDays * 86400000));
         const slotStart = Math.floor(ts / SLOT_MS) * SLOT_MS;
+        const cacheToken = isMorningHours
+          ? `morning:${morningDateKey}`
+          : (isMarketHours ? `intraday:${slotStart}` : `eod:${eodDateKey}`);
         return {
           isWeekend: isWeekend,
           totalMins: totalMins,
           sec: sec,
+          isMorningHours: isMorningHours,
           isMarketHours: isMarketHours,
           slotStart: slotStart,
-          cacheToken: isMarketHours ? `intraday:${slotStart}` : `eod:${eodDateKey}`
+          cacheToken: cacheToken
         };
       } catch (_) {
         return null;
@@ -1759,11 +1770,14 @@ document.addEventListener("DOMContentLoaded", function () {
     function renderMood() {
       if (!currentMoodData) return;
       const isEod = currentMoodData.mode === "eod";
+      const isMorning = currentMoodData.mode === "morning";
       const rawTs = currentMoodData.timestampLabel || currentMoodData.updatedIst || "";
-      tsEl.textContent = isEod ? rawTs : (rawTs ? `Last updated at ${rawTs}` : "");
+      tsEl.textContent = (isEod || isMorning) ? rawTs : (rawTs ? `Last updated at ${rawTs}` : "");
 
       const palette = getMoodBadgeColors(currentMoodData.mood);
-      const modeTitle = isEod ? "End-of-Day Market Wrap" : "15-Minute Live Market Briefing";
+      const modeTitle = isMorning
+        ? "Morning Market Outlook (6:00 AM IST)"
+        : (isEod ? "End-of-Day Market Wrap" : "15-Minute Live Market Briefing");
       const paragraphs = String(currentMoodData.analysis || "")
         .split(/\n{2,}/)
         .map(function (p) { return p.trim(); })
@@ -1811,6 +1825,11 @@ document.addEventListener("DOMContentLoaded", function () {
       const now = Date.now();
       const st = getIstState(now);
       if (!st || st.isWeekend) return;
+      if (st.totalMins < 360) {
+        const secsToMorning = (361 - st.totalMins) * 60 - st.sec;
+        timerId = setTimeout(fetchAiMood, Math.max(2000, secsToMorning * 1000 + 3000));
+        return;
+      }
       if (st.totalMins < 555) {
         const secsToOpen = (555 - st.totalMins) * 60 - st.sec;
         timerId = setTimeout(fetchAiMood, Math.max(2000, secsToOpen * 1000 + 3000));
@@ -1837,7 +1856,9 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
       }
       try {
-        const query = st && st.isMarketHours ? `?slot=${st.slotStart}` : `?eod=${encodeURIComponent(token)}`;
+        const query = st && st.isMarketHours
+          ? `?slot=${st.slotStart}`
+          : (st && st.isMorningHours ? `?morning=${encodeURIComponent(token)}` : `?eod=${encodeURIComponent(token)}`);
         const res = await fetch(`${API_URL}${query}`, { cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
