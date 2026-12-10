@@ -1909,9 +1909,11 @@ document.addEventListener("DOMContentLoaded", function () {
     try {
       const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
       const st = getIstState(Date.now());
-      if (cached && st && cached.cacheToken === st.cacheToken && cached.data && cached.data.analysis) {
-        lastCacheToken = st.cacheToken;
+      if (cached && cached.data && cached.data.analysis) {
         currentMoodData = cached.data;
+        if (st && cached.cacheToken === st.cacheToken) {
+          lastCacheToken = st.cacheToken;
+        }
         renderMood();
       }
     } catch (_) {}
