@@ -2465,11 +2465,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
 
       let parsedAi = null;
       const use70B = mode === 'eod' || mode === 'morning';
-      const aiModels = use70B
-        ? ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast']
-        : ['@cf/meta/llama-3.1-8b-instruct-fast'];
+      const aiModels = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast'];
       const aiTemp = use70B ? 0.5 : 0.55;
-      const aiMaxTokens = use70B ? 1050 : 750;
+      const aiMaxTokens = use70B ? 1050 : 900;
 
       if (env && env.AI && typeof env.AI.run === 'function') {
         for (const modelId of aiModels) {
