@@ -553,7 +553,8 @@ const StocksAuth = (function () {
   }
 
   function updateAdminAsk360Visibility() {
-    const allowed = isAdminUser();
+    // Hidden for all users as of now; change `false` to `isAdminUser()` or `true` to restore.
+    const allowed = false;
     document.querySelectorAll(".stock360-ai-section, #learn-ask360-btn, #detail-ask360-btn, #nl-ask360-btn").forEach((el) => {
       el.hidden = !allowed;
       if (allowed) el.removeAttribute("hidden");
