@@ -1662,21 +1662,18 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   })();
 
-  // Market Mood by Stocks 360 AI (15-min intraday & EOD wrap, clean button + rich text briefing)
+  // Market Mood by Stocks 360 AI (single-line link on Home -> dedicated market-mood.html page)
   (function initHomeAiMoodStrip() {
     const stripEl = document.getElementById("home-ai-mood-strip");
     const titleEl = document.getElementById("home-ai-mood-title");
     const tsEl = document.getElementById("home-ai-mood-timestamp");
-    const toggleBtn = document.getElementById("ai-mood-toggle-btn");
-    const detailEl = document.getElementById("home-ai-mood-detail");
-    if (!stripEl || !tsEl || !toggleBtn || !detailEl) return;
+    if (!stripEl || !tsEl) return;
 
-    const CACHE_KEY = "stocks360_home_ai_mood_v8";
+    const CACHE_KEY = "stocks360_home_ai_mood_v9";
     const SLOT_MS = 15 * 60 * 1000;
     const API_URL = "https://stocks360-quotes.stocks360-app.workers.dev/api/market-ai-pulse";
     let lastCacheToken = "";
     let currentMoodData = null;
-    let isExpanded = false;
     let timerId = null;
 
     function getIstState(nowMs) {
@@ -1740,34 +1737,6 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     }
 
-    function getMoodBadgeColors(mood) {
-      const m = String(mood || "").toLowerCase();
-      if (/bullish|constructive/.test(m)) return { bg: "#f0fdf4", color: "#15803d", border: "#bbf7d0" };
-      if (/bearish|cautious/.test(m)) return { bg: "#fef2f2", color: "#b91c1c", border: "#fecaca" };
-      return { bg: "#fffbeb", color: "#b45309", border: "#fde68a" };
-    }
-
-    function escapeHtmlSafe(str) {
-      return String(str || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    function setExpanded(nextOpen, restoreFocus) {
-      isExpanded = Boolean(nextOpen);
-      toggleBtn.setAttribute("aria-expanded", isExpanded ? "true" : "false");
-      if (isExpanded) {
-        detailEl.hidden = false;
-        if (typeof detailEl.removeAttribute === "function") detailEl.removeAttribute("hidden");
-      } else {
-        detailEl.hidden = true;
-        if (typeof detailEl.setAttribute === "function") detailEl.setAttribute("hidden", "");
-        if (restoreFocus && typeof toggleBtn.focus === "function") toggleBtn.focus();
-      }
-    }
-
     function renderMood() {
       if (!currentMoodData) return;
       const isEod = currentMoodData.mode === "eod";
@@ -1786,50 +1755,6 @@ document.addEventListener("DOMContentLoaded", function () {
         tsEl.textContent = currentMoodData.timestampLabel;
       } else {
         tsEl.textContent = (isEod || isMorning) ? rawTs : (rawTs ? `Last updated at ${rawTs}` : "");
-      }
-
-      const palette = getMoodBadgeColors(currentMoodData.mood);
-      const modeTitle = isMorning
-        ? "Morning Market Outlook (6:00 AM IST)"
-        : (isEod ? "End of the Day Market Snapshot" : "15-Minute Live Market Mood");
-      const headline = String(currentMoodData.headline || "").trim();
-      const paragraphs = String(currentMoodData.analysis || "")
-        .split(/\n{2,}/)
-        .map(function (p) { return p.trim(); })
-        .filter(Boolean);
-      const filings = Array.isArray(currentMoodData.filings) ? currentMoodData.filings : [];
-
-      detailEl.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid #e2e8f0;">
-          <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
-            <span style="font-size:0.75rem; font-weight:700; padding:2px 9px; border-radius:999px; background:${palette.bg}; color:${palette.color}; border:1px solid ${palette.border};">${escapeHtmlSafe(currentMoodData.mood || "Range-Bound")}</span>
-            <strong style="font-size:0.9rem; color:#0f172a;">${modeTitle}</strong>
-          </div>
-          <button type="button" id="home-ai-mood-close-btn" aria-label="Close Market Mood details" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:4px 10px; font-size:0.78rem; font-weight:700; color:#475569; cursor:pointer;">Close</button>
-        </div>
-        ${headline ? `<h3 style="margin:0 0 10px 0; font-size:0.98rem; font-weight:800; color:#0f172a; line-height:1.35;">${escapeHtmlSafe(headline)}</h3>` : ""}
-        <div style="display:flex; flex-direction:column; gap:10px; font-size:0.87rem; color:#1e293b; line-height:1.6;">
-          ${paragraphs.map(function (p) {
-            return `<p style="margin:0;">${escapeHtmlSafe(p)}</p>`;
-          }).join("")}
-        </div>
-        ${filings.length > 0 ? `
-          <div style="margin-top:12px; padding-top:10px; border-top:1px solid #e2e8f0;">
-            <strong style="display:block; font-size:0.82rem; color:#0f172a; margin-bottom:6px;">Recent Market Filings (NSE)</strong>
-            <ul style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:4px; font-size:0.82rem; color:#334155; line-height:1.45;">
-              ${filings.map(function (f) {
-                return `<li><strong>${escapeHtmlSafe(f.symbol)}</strong>: ${escapeHtmlSafe(f.summary)}</li>`;
-              }).join("")}
-            </ul>
-          </div>
-        ` : ""}
-        <p style="margin:10px 0 0 0; font-size:0.74rem; color:#64748b;">Educational market summary only; not investment advice.</p>
-      `;
-      const closeBtn = document.getElementById("home-ai-mood-close-btn");
-      if (closeBtn) {
-        closeBtn.addEventListener("click", function () {
-          setExpanded(false, true);
-        });
       }
     }
 
@@ -1890,21 +1815,6 @@ document.addEventListener("DOMContentLoaded", function () {
       } catch (_) {}
       scheduleNextMoodTick();
     }
-
-    toggleBtn.addEventListener("click", function (e) {
-      e.stopPropagation();
-      setExpanded(!isExpanded, false);
-    });
-    document.addEventListener("click", function (e) {
-      if (isExpanded && !stripEl.contains(e.target)) {
-        setExpanded(false, false);
-      }
-    });
-    document.addEventListener("keydown", function (e) {
-      if ((e.key === "Escape" || e.key === "Esc") && isExpanded) {
-        setExpanded(false, true);
-      }
-    });
 
     try {
       const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");

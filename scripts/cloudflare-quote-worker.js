@@ -2066,7 +2066,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const mode = istInfo.isMorningHours ? 'morning' : (istInfo.isMarketHours ? 'intraday' : 'eod');
       const cache = caches && caches.default ? caches.default : null;
       const cacheKeyUrl = new URL(url.origin + '/api/market-ai-pulse');
-      cacheKeyUrl.searchParams.set('v', '8');
+      cacheKeyUrl.searchParams.set('v', '9');
       if (mode === 'morning') {
         cacheKeyUrl.searchParams.set('morning', istInfo.morningDateKey);
       } else if (mode === 'intraday') {
@@ -2087,9 +2087,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
 
       const kvKey = mode === 'morning'
-        ? `market:ai-mood:v8:morning:${istInfo.morningDateKey}`
-        : (mode === 'intraday' ? `market:ai-mood:v8:${slotStart}` : `market:ai-mood:v8:eod:${istInfo.eodDateKey}`);
-      const latestKvKey = 'market:ai-mood:v8:latest';
+        ? `market:ai-mood:v9:morning:${istInfo.morningDateKey}`
+        : (mode === 'intraday' ? `market:ai-mood:v9:${slotStart}` : `market:ai-mood:v9:eod:${istInfo.eodDateKey}`);
+      const latestKvKey = 'market:ai-mood:v9:latest';
       const cacheMaxAge = mode === 'intraday' ? 900 : 3600;
       const kvTtl = mode === 'intraday' ? 3600 : (mode === 'morning' ? 86400 : 345600);
 
@@ -2119,7 +2119,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         'Referer': 'https://www.nseindia.com/'
       };
 
-      const fetchAllSegments = mode === 'morning' || mode === 'eod';
+      const isMorningMode = mode === 'morning';
       const [nseIdxRes, nseN50StocksRes, nseAnnRes, sensexRes, niftyFallbackRes, bankNiftyFallbackRes, vixFallbackRes, giftRes, sp500Res, nasdaqRes, dowRes, brentRes, goldRes, silverRes, usdinrRes] = await Promise.all([
         fetch('https://www.nseindia.com/api/allIndices', { headers: nseHeaders }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch('https://www.nseindia.com/api/equity-stockIndices?index=NIFTY%2050', { headers: nseHeaders }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
@@ -2128,10 +2128,10 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         resolveQuotePayload('^NSEI', 'INDEX', '').catch(() => ({ ok: false })),
         resolveQuotePayload('^NSEBANK', 'INDEX', '').catch(() => ({ ok: false })),
         resolveQuotePayload('^INDIAVIX', 'INDEX', '').catch(() => ({ ok: false })),
-        fetchAllSegments ? resolveQuotePayload('GIFTNIFTY', 'NSEIX', '').catch(() => ({ ok: false })) : Promise.resolve({ ok: false }),
-        fetchAllSegments ? resolveQuotePayload('^GSPC', 'INDEX', '').catch(() => ({ ok: false })) : Promise.resolve({ ok: false }),
-        fetchAllSegments ? resolveQuotePayload('^IXIC', 'INDEX', '').catch(() => ({ ok: false })) : Promise.resolve({ ok: false }),
-        fetchAllSegments ? resolveQuotePayload('^DJI', 'INDEX', '').catch(() => ({ ok: false })) : Promise.resolve({ ok: false }),
+        isMorningMode ? resolveQuotePayload('GIFTNIFTY', 'NSEIX', '').catch(() => ({ ok: false })) : Promise.resolve({ ok: false }),
+        isMorningMode ? resolveQuotePayload('^GSPC', 'INDEX', '').catch(() => ({ ok: false })) : Promise.resolve({ ok: false }),
+        isMorningMode ? resolveQuotePayload('^IXIC', 'INDEX', '').catch(() => ({ ok: false })) : Promise.resolve({ ok: false }),
+        isMorningMode ? resolveQuotePayload('^DJI', 'INDEX', '').catch(() => ({ ok: false })) : Promise.resolve({ ok: false }),
         resolveQuotePayload('BZ=F', 'COMMODITY', '').catch(() => ({ ok: false })),
         resolveQuotePayload('GC=F', 'COMMODITY', '').catch(() => ({ ok: false })),
         resolveQuotePayload('SI=F', 'COMMODITY', '').catch(() => ({ ok: false })),
@@ -2172,8 +2172,41 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const stockRows = (nseN50StocksRes && Array.isArray(nseN50StocksRes.data) ? nseN50StocksRes.data : [])
         .filter((s) => s && s.symbol && String(s.symbol).toUpperCase() !== 'NIFTY 50' && typeof s.pChange === 'number')
         .sort((a, b) => b.pChange - a.pChange);
-      const topStockGainers = stockRows.slice(0, 3).map((s) => `${s.symbol} (${s.pChange >= 0 ? '+' : ''}${s.pChange.toFixed(2)}%)`);
-      const topStockLosers = stockRows.slice(-3).reverse().map((s) => `${s.symbol} (${s.pChange >= 0 ? '+' : ''}${s.pChange.toFixed(2)}%)`);
+      const topStockGainers = stockRows.slice(0, 5).map((s) => `${s.symbol} (${s.pChange >= 0 ? '+' : ''}${s.pChange.toFixed(2)}%)`);
+      const topStockLosers = stockRows.slice(-5).reverse().map((s) => `${s.symbol} (${s.pChange >= 0 ? '+' : ''}${s.pChange.toFixed(2)}%)`);
+
+      const trackedIndexNames = ['NIFTY 50', 'NIFTY BANK', 'NIFTY NEXT 50', 'NIFTY 100', 'NIFTY 500', 'NIFTY MIDCAP 100', 'NIFTY SMLCAP 100', 'INDIA VIX'];
+      const indexRows = [];
+      if (typeof sensexVal === 'number') {
+        indexRows.push({ name: 'SENSEX', last: sensexVal, changePct: sensexPct });
+      }
+      trackedIndexNames.forEach((ixName) => {
+        const row = findNseIdx(ixName);
+        if (row && typeof row.last === 'number') {
+          indexRows.push({ name: row.index, last: row.last, changePct: row.percentChange });
+        } else if (ixName === 'NIFTY 50' && typeof niftyVal === 'number') {
+          indexRows.push({ name: 'NIFTY 50', last: niftyVal, changePct: niftyPct });
+        } else if (ixName === 'NIFTY BANK' && typeof bnfVal === 'number') {
+          indexRows.push({ name: 'NIFTY BANK', last: bnfVal, changePct: bnfPct });
+        } else if (ixName === 'INDIA VIX' && typeof vixVal === 'number') {
+          indexRows.push({ name: 'INDIA VIX', last: vixVal, changePct: vixPct });
+        }
+      });
+      const sectorRows = sectors.map((s) => ({
+        name: s.index,
+        last: typeof s.last === 'number' ? s.last : null,
+        changePct: s.percentChange
+      }));
+      const stockGainerObjs = stockRows.slice(0, 5).map((s) => ({
+        symbol: String(s.symbol).trim(),
+        last: typeof s.lastPrice === 'number' ? s.lastPrice : null,
+        changePct: s.pChange
+      }));
+      const stockLoserObjs = stockRows.slice(-5).reverse().map((s) => ({
+        symbol: String(s.symbol).trim(),
+        last: typeof s.lastPrice === 'number' ? s.lastPrice : null,
+        changePct: s.pChange
+      }));
 
       const importantFilingRx = /(bagging|order|contract|award|loa|result|dividend|bonus|split|buyback|allotment|qip|fund|capital|acquisition|merger|amalgamation|joint venture|mou|agreement|commissioning|approval|usfda|patent|launch|outcome of board|credit rating|rating|resignation|appointment|insider trading|regulation 7|press release|demise|dispute|litigation|penalty)/i;
       const genericDescRx = /^(updates|general updates|press release|clarification)$/i;
@@ -2293,9 +2326,11 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         annList.length ? `Recent NSE Filings:\n- ${annList.join('\n- ')}` : ''
       ].filter(Boolean).join('\n');
 
-      const aiSys = (mode === 'morning' || mode === 'eod')
-        ? `You are the senior markets editor at Stocks 360 AI writing a crisp, authoritative financial news dispatch (${mode === 'morning' ? '6:00 AM IST Morning Market Outlook' : '4:00 PM IST End of the Day Market Snapshot'}). Cover ALL market segments seamlessly—Indian benchmarks, broader Midcap/Smallcap & breadth, India VIX, sectoral & heavyweight movers, GIFT Nifty/US markets, commodities (Brent Crude, Gold, Silver), USD/INR, and notable corporate filings—using ONLY the provided data. Write like a real financial news article with a sharp headline and 3 cohesive, varied paragraphs (Paragraph 1: lead market story; Paragraph 2: broader market, breadth & sectoral drivers; Paragraph 3: global equities, commodities, currency & macro setup). NEVER start with boilerplate like "The Indian equity market is witnessing". Do NOT use bullet points, markdown, arrow symbols, or buy/sell advice. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp factual headline under 115 chars>\n\n<Your 3 news-article paragraphs>`
-        : 'You are Stocks 360 AI, an Indian equity market analyst. Write a sharp factual headline and 2 to 3 natural, dynamic paragraphs gauging current market mood across benchmarks, broader market, sectors, commodities, and USD/INR using ONLY the provided data and following the Editorial Angle. Vary your wording and structure naturally; NEVER use repetitive boilerplate openings like "The Indian equity market is witnessing" or "The breadth of the market". Do NOT use bullet points, markdown, arrow symbols, or buy/sell advice. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 short factual headline under 115 chars>\n\n<Your 2-3 paragraphs>';
+      const aiSys = mode === 'morning'
+        ? 'You are the senior markets editor at Stocks 360 AI writing the daily 6:00 AM IST Morning Market Outlook news dispatch. Cover ALL morning cues—GIFT Nifty indication, overnight US market close, global commodities (Brent Crude, Gold, Silver), USD/INR, the previous Indian session close and volatility, and recent NSE corporate filings—using ONLY the provided data. Write like a real financial news article with a sharp headline and 3 cohesive, varied paragraphs. NEVER start with boilerplate like "The Indian equity market is witnessing". Do NOT use bullet points, markdown, arrow symbols, or buy/sell advice. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp factual headline under 115 chars>\n\n<Your 3 news-article paragraphs>'
+        : (mode === 'eod'
+          ? 'You are the senior markets editor at Stocks 360 AI writing the 4:00 PM IST End of the Day Market Snapshot news dispatch. Do NOT mention US markets. Focus deeply on Indian benchmarks (Nifty 50, Sensex, Bank Nifty), broader indices (Midcap, Smallcap), advance/decline breadth, India VIX, sectoral gainers and laggards, top Nifty 50 stock gainers and laggards, commodities/USD-INR, and notable NSE filings using ONLY the provided data. Write like a real financial news article with a sharp headline and 3 cohesive, varied paragraphs. NEVER start with boilerplate like "The Indian equity market is witnessing". Do NOT use bullet points, markdown, arrow symbols, or buy/sell advice. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp factual headline under 115 chars>\n\n<Your 3 news-article paragraphs>'
+          : 'You are Stocks 360 AI, an Indian equity market analyst. Do NOT mention US markets. Write a sharp factual headline and 2 to 3 natural, dynamic paragraphs gauging current Indian market mood across indices, broader market, sectors, top Nifty 50 movers, commodities/USD-INR, and filings using ONLY the provided data and Editorial Angle. Vary your wording naturally; NEVER use repetitive boilerplate openings like "The Indian equity market is witnessing". Do NOT use bullet points, markdown, arrow symbols, or buy/sell advice. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 short factual headline under 115 chars>\n\n<Your 2-3 paragraphs>');
 
       const parsePlainAiResponse = (rawTxt) => {
         const txt = String(rawTxt || '').trim();
@@ -2362,6 +2397,19 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         } catch (_) {}
       }
 
+      const morningCues = isMorningMode ? [
+        giftRes && giftRes.ok && giftRes.payload ? { name: 'GIFT Nifty', last: giftRes.payload.cmp, changePct: giftRes.payload.dayChangePct, unit: '' } : null,
+        sp500Res && sp500Res.ok && sp500Res.payload ? { name: 'S&P 500', last: sp500Res.payload.cmp, changePct: sp500Res.payload.dayChangePct, unit: '' } : null,
+        nasdaqRes && nasdaqRes.ok && nasdaqRes.payload ? { name: 'Nasdaq', last: nasdaqRes.payload.cmp, changePct: nasdaqRes.payload.dayChangePct, unit: '' } : null,
+        dowRes && dowRes.ok && dowRes.payload ? { name: 'Dow Jones', last: dowRes.payload.cmp, changePct: dowRes.payload.dayChangePct, unit: '' } : null
+      ].filter(Boolean) : [];
+      const commoditiesFx = [
+        brentRes && brentRes.ok && brentRes.payload ? { name: 'Brent Crude', last: brentRes.payload.cmp, changePct: brentRes.payload.dayChangePct, unit: '$' } : null,
+        goldRes && goldRes.ok && goldRes.payload ? { name: 'Gold', last: goldRes.payload.cmp, changePct: goldRes.payload.dayChangePct, unit: '$' } : null,
+        silverRes && silverRes.ok && silverRes.payload ? { name: 'Silver', last: silverRes.payload.cmp, changePct: silverRes.payload.dayChangePct, unit: '$' } : null,
+        usdinrRes && usdinrRes.ok && usdinrRes.payload ? { name: 'USD/INR', last: usdinrRes.payload.cmp, changePct: usdinrRes.payload.dayChangePct, unit: 'INR ' } : null
+      ].filter(Boolean);
+
       const finalOut = {
         slotStart,
         mode,
@@ -2372,6 +2420,15 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         mood: String((parsedAi && parsedAi.mood) || fallbackMood),
         headline: String((parsedAi && parsedAi.headline) || ''),
         analysis: String((parsedAi && parsedAi.analysis) || fallbackAnalysis),
+        marketData: {
+          indices: indexRows,
+          sectors: sectorRows,
+          stockGainers: stockGainerObjs,
+          stockLosers: stockLoserObjs,
+          breadth: { adv, dec },
+          globalCues: morningCues,
+          commoditiesFx
+        },
         filings: annItems,
         generatedAt: new Date().toISOString()
       };

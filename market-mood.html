@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Market Mood &amp; Snapshot - Stocks 360</title>
+  <meta name="description" content="Stocks 360 AI Market Outlook, 15-minute Market Mood, End of the Day Market Snapshot, sectoral movers, and live NSE corporate filings.">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <link rel="icon" type="image/svg+xml" href="assets/stocks360-mark.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="stylesheet" href="css/styles.css?v=103">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="top-bar">
+    <div class="container top-bar-flex">
+      <div class="top-controls">
+        <button id="accessibility-toggle" aria-pressed="false" class="a11y-toggle-btn">
+          Turn On Special Accessibility
+        </button>
+      </div>
+      <div id="nav-auth-container" class="top-auth-box"></div>
+    </div>
+  </header>
+
+  <nav id="main-navigation" aria-label="Main navigation">
+    <div class="container">
+      <ul>
+        <li><a href="index.html">Home</a></li>
+        <li><a href="market-mood.html" class="active" aria-current="page">Market Mood</a></li>
+        <li><a href="market-snapshot.html">Market Snapshot</a></li>
+        <li><a href="us-stocks.html#us-stock-search">US Stocks</a></li>
+        <li><a href="ipo.html">IPO Tracker</a></li>
+        <li><a href="deals.html">Bulk &amp; Block Deals</a></li>
+        <li><a href="super-investors.html">Super Investors</a></li>
+        <li><a href="mutual-funds.html">Mutual Funds</a></li>
+        <li><a href="screener.html">Screener</a></li>
+        <li><a href="learn.html">Learn Modules</a></li>
+        <li><a href="news.html">News</a></li>
+        <li><a href="about.html">About Us</a></li>
+        <li><a href="contact.html">Contact Us</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main id="main-content" tabindex="-1" style="padding: 20px 0 40px 0;">
+    <div class="container">
+      <div style="margin-bottom: 12px;">
+        <a href="index.html" style="font-size: 0.88rem; font-weight: 700; color: #1d4ed8; text-decoration: none;">Back to Home</a>
+      </div>
+
+      <section aria-label="AI Market Dispatch" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; padding:20px 22px; margin-bottom:18px; box-shadow:0 1px 4px rgba(15,23,42,0.04);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px; padding-bottom:10px; border-bottom:1px solid #e2e8f0;">
+          <div>
+            <h1 id="mm-page-title" style="margin:0; font-size:1.35rem; color:#0f172a; line-height:1.3;">Market Mood</h1>
+            <p id="mm-timestamp" style="margin:4px 0 0 0; font-size:0.84rem; font-weight:600; color:#475569;">Loading latest market briefing...</p>
+          </div>
+          <span id="mm-mood-badge" style="font-size:0.82rem; font-weight:700; padding:4px 12px; border-radius:999px; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1;">Loading</span>
+        </div>
+
+        <article aria-live="polite">
+          <h2 id="mm-headline" style="margin:0 0 12px 0; font-size:1.08rem; font-weight:800; color:#1e3a8a; line-height:1.4;"></h2>
+          <div id="mm-article-body" style="display:flex; flex-direction:column; gap:12px; font-size:0.95rem; color:#1e293b; line-height:1.65;">
+            <p style="margin:0;">Fetching the latest AI market briefing...</p>
+          </div>
+          <p style="margin:14px 0 0 0; font-size:0.78rem; color:#64748b;">Educational market summary only; not investment advice.</p>
+        </article>
+      </section>
+
+      <section id="mm-global-section" hidden aria-label="Morning Global Cues" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; padding:18px 20px; margin-bottom:18px;">
+        <h2 style="margin:0 0 12px 0; font-size:1.05rem; color:#0f172a;">Morning Global Cues</h2>
+        <div id="mm-global-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px;"></div>
+      </section>
+
+      <section aria-label="Indian Indices and Sectors" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px; margin-bottom:18px;">
+        <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; padding:18px 20px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+            <h2 style="margin:0; font-size:1.05rem; color:#0f172a;">Indian Indices</h2>
+            <span id="mm-breadth-label" style="font-size:0.8rem; font-weight:700; color:#475569;"></span>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.88rem;">
+              <thead>
+                <tr style="border-bottom:1px solid #e2e8f0; text-align:left; color:#475569;">
+                  <th style="padding:6px 4px;">Index</th>
+                  <th style="padding:6px 4px; text-align:right;">Level</th>
+                  <th style="padding:6px 4px; text-align:right;">Change %</th>
+                </tr>
+              </thead>
+              <tbody id="mm-indices-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; padding:18px 20px;">
+          <h2 style="margin:0 0 10px 0; font-size:1.05rem; color:#0f172a;">Sectoral Gainers &amp; Laggards</h2>
+          <div style="overflow-x:auto;">
+            <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.88rem;">
+              <thead>
+                <tr style="border-bottom:1px solid #e2e8f0; text-align:left; color:#475569;">
+                  <th style="padding:6px 4px;">Sector</th>
+                  <th style="padding:6px 4px; text-align:right;">Change %</th>
+                </tr>
+              </thead>
+              <tbody id="mm-sectors-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section aria-label="Top Nifty 50 Gainers and Laggards" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:16px; margin-bottom:18px;">
+        <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; padding:18px 20px;">
+          <h2 style="margin:0 0 10px 0; font-size:1.05rem; color:#15803d;">Top Nifty 50 Gainers</h2>
+          <ul id="mm-gainers-list" style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:6px; font-size:0.9rem;"></ul>
+        </div>
+        <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; padding:18px 20px;">
+          <h2 style="margin:0 0 10px 0; font-size:1.05rem; color:#b91c1c;">Top Nifty 50 Laggards</h2>
+          <ul id="mm-losers-list" style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:6px; font-size:0.9rem;"></ul>
+        </div>
+      </section>
+
+      <section id="mm-commodities-section" aria-label="Commodities and Currency" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; padding:18px 20px; margin-bottom:18px;">
+        <h2 style="margin:0 0 10px 0; font-size:1.05rem; color:#0f172a;">Commodities &amp; USD/INR</h2>
+        <div id="mm-commodities-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px;"></div>
+      </section>
+
+      <section aria-label="Recent Market Filings" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; padding:18px 20px;">
+        <h2 style="margin:0 0 10px 0; font-size:1.05rem; color:#0f172a;">Recent Market Filings (NSE)</h2>
+        <ul id="mm-filings-list" style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:8px; font-size:0.9rem; color:#1e293b; line-height:1.5;"></ul>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p class="footer-disclaimer" role="note"><strong>Disclaimer:</strong> Any article or learning material published on this website is purely meant for educational purposes only and does not constitute investment advice in any manner.</p>
+    </div>
+  </footer>
+
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="js/firebase-config.js?v=101"></script>
+  <script src="js/auth.js?v=107"></script>
+  <script src="js/accessibility.js?v=102"></script>
+  <script src="js/smart-assist.js?v=102"></script>
+  <script src="js/market-mood.js?v=1"></script>
+</body>
+</html>

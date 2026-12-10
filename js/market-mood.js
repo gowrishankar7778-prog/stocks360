@@ -1,0 +1,229 @@
+// market-mood.js
+// Renders the dedicated Market Mood / Outlook / EOD Snapshot page from /api/market-ai-pulse
+
+document.addEventListener("DOMContentLoaded", function () {
+  const API_URL = "https://stocks360-quotes.stocks360-app.workers.dev/api/market-ai-pulse";
+  const CACHE_KEY = "stocks360_home_ai_mood_v9";
+  const SLOT_MS = 15 * 60 * 1000;
+
+  const titleEl = document.getElementById("mm-page-title");
+  const tsEl = document.getElementById("mm-timestamp");
+  const badgeEl = document.getElementById("mm-mood-badge");
+  const headlineEl = document.getElementById("mm-headline");
+  const bodyEl = document.getElementById("mm-article-body");
+  const globalSecEl = document.getElementById("mm-global-section");
+  const globalGridEl = document.getElementById("mm-global-grid");
+  const breadthEl = document.getElementById("mm-breadth-label");
+  const indicesBodyEl = document.getElementById("mm-indices-body");
+  const sectorsBodyEl = document.getElementById("mm-sectors-body");
+  const gainersListEl = document.getElementById("mm-gainers-list");
+  const losersListEl = document.getElementById("mm-losers-list");
+  const commSecEl = document.getElementById("mm-commodities-section");
+  const commGridEl = document.getElementById("mm-commodities-grid");
+  const filingsListEl = document.getElementById("mm-filings-list");
+
+  function esc(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function fmtPct(v) {
+    if (typeof v !== "number" || !Number.isFinite(v)) return "N/A";
+    return `${v >= 0 ? "+" : ""}${v.toFixed(2)}%`;
+  }
+
+  function pctColor(v) {
+    if (typeof v !== "number" || !Number.isFinite(v)) return "#475569";
+    return v >= 0 ? "#15803d" : "#b91c1c";
+  }
+
+  function fmtVal(v, decimals) {
+    if (typeof v !== "number" || !Number.isFinite(v)) return "N/A";
+    if (decimals === 2) return v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return Math.round(v).toLocaleString("en-IN");
+  }
+
+  function getMoodBadgeColors(mood) {
+    const m = String(mood || "").toLowerCase();
+    if (/bullish|constructive/.test(m)) return { bg: "#f0fdf4", color: "#15803d", border: "#bbf7d0" };
+    if (/bearish|cautious/.test(m)) return { bg: "#fef2f2", color: "#b91c1c", border: "#fecaca" };
+    return { bg: "#fffbeb", color: "#b45309", border: "#fde68a" };
+  }
+
+  function getIstQuery() {
+    const now = Date.now();
+    try {
+      const dt = new Date(now);
+      const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone: "Asia/Kolkata",
+        weekday: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+        hourCycle: "h23"
+      }).formatToParts(dt);
+      const gv = function (t) {
+        const p = parts.find(function (x) { return x.type === t; });
+        return p ? p.value : "";
+      };
+      const wd = gv("weekday");
+      const hrRaw = parseInt(gv("hour"), 10);
+      const hr = hrRaw === 24 ? 0 : hrRaw;
+      const min = parseInt(gv("minute"), 10) || 0;
+      const totalMins = hr * 60 + min;
+      const isWeekend = wd === "Sat" || wd === "Sun";
+      if (!isWeekend && totalMins >= 360 && totalMins < 555) {
+        const d = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(dt);
+        return { token: `morning:${d}`, query: `?morning=${encodeURIComponent(d)}` };
+      }
+      if (!isWeekend && totalMins >= 555 && totalMins < 960) {
+        const slot = Math.floor(now / SLOT_MS) * SLOT_MS;
+        return { token: `intraday:${slot}`, query: `?slot=${slot}` };
+      }
+      let back = 0;
+      if (wd === "Sat") back = 1;
+      else if (wd === "Sun") back = 2;
+      else if (totalMins < 360) back = wd === "Mon" ? 3 : 1;
+      const eodDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(now - back * 86400000));
+      return { token: `eod:${eodDate}`, query: `?eod=${encodeURIComponent(eodDate)}` };
+    } catch (_) {
+      const slot = Math.floor(now / SLOT_MS) * SLOT_MS;
+      return { token: `intraday:${slot}`, query: `?slot=${slot}` };
+    }
+  }
+
+  function renderData(data) {
+    if (!data) return;
+    if (titleEl) titleEl.textContent = data.buttonLabel || "Market Mood";
+    if (tsEl) tsEl.textContent = data.timestampLabel || data.updatedIst || "";
+    if (badgeEl) {
+      const palette = getMoodBadgeColors(data.mood);
+      badgeEl.textContent = data.mood || "Range-Bound";
+      badgeEl.style.background = palette.bg;
+      badgeEl.style.color = palette.color;
+      badgeEl.style.borderColor = palette.border;
+    }
+    if (headlineEl) {
+      headlineEl.textContent = data.headline || "";
+      headlineEl.hidden = !data.headline;
+    }
+    if (bodyEl) {
+      const paragraphs = String(data.analysis || "")
+        .split(/\n{2,}/)
+        .map(function (p) { return p.trim(); })
+        .filter(Boolean);
+      bodyEl.innerHTML = paragraphs.map(function (p) {
+        return `<p style="margin:0;">${esc(p)}</p>`;
+      }).join("");
+    }
+
+    const md = data.marketData || {};
+    if (globalSecEl && globalGridEl) {
+      const cues = data.mode === "morning" && Array.isArray(md.globalCues) ? md.globalCues : [];
+      if (cues.length > 0) {
+        globalSecEl.hidden = false;
+        globalGridEl.innerHTML = cues.map(function (c) {
+          return `<div style="padding:10px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px;">
+            <div style="font-size:0.8rem; font-weight:700; color:#475569;">${esc(c.name)}</div>
+            <div style="font-size:1rem; font-weight:800; color:#0f172a; margin-top:2px;">${fmtVal(c.last, 0)} <span style="font-size:0.86rem; color:${pctColor(c.changePct)};">${fmtPct(c.changePct)}</span></div>
+          </div>`;
+        }).join("");
+      } else {
+        globalSecEl.hidden = true;
+      }
+    }
+
+    if (breadthEl && md.breadth && md.breadth.adv != null && md.breadth.dec != null) {
+      breadthEl.textContent = `Nifty 50 Breadth: ${md.breadth.adv} Advances / ${md.breadth.dec} Declines`;
+    }
+
+    if (indicesBodyEl) {
+      const indices = Array.isArray(md.indices) ? md.indices : [];
+      const sortedIndices = indices.slice().sort(function (a, b) {
+        return (Number(b.changePct) || 0) - (Number(a.changePct) || 0);
+      });
+      indicesBodyEl.innerHTML = sortedIndices.map(function (ix) {
+        const isVix = String(ix.name || "").toUpperCase() === "INDIA VIX";
+        return `<tr style="border-bottom:1px solid #f1f5f9;">
+          <td style="padding:7px 4px; font-weight:700; color:#0f172a;">${esc(ix.name)}</td>
+          <td style="padding:7px 4px; text-align:right; color:#334155;">${fmtVal(ix.last, isVix ? 2 : 0)}</td>
+          <td style="padding:7px 4px; text-align:right; font-weight:700; color:${pctColor(ix.changePct)};">${fmtPct(ix.changePct)}</td>
+        </tr>`;
+      }).join("") || `<tr><td colspan="3" style="padding:8px 4px; color:#64748b;">Index data unavailable.</td></tr>`;
+    }
+
+    if (sectorsBodyEl) {
+      const sectors = Array.isArray(md.sectors) ? md.sectors : [];
+      sectorsBodyEl.innerHTML = sectors.map(function (sec) {
+        return `<tr style="border-bottom:1px solid #f1f5f9;">
+          <td style="padding:7px 4px; font-weight:700; color:#0f172a;">${esc(sec.name)}</td>
+          <td style="padding:7px 4px; text-align:right; font-weight:700; color:${pctColor(sec.changePct)};">${fmtPct(sec.changePct)}</td>
+        </tr>`;
+      }).join("") || `<tr><td colspan="2" style="padding:8px 4px; color:#64748b;">Sector data unavailable.</td></tr>`;
+    }
+
+    function renderMovers(listEl, rows) {
+      if (!listEl) return;
+      const items = Array.isArray(rows) ? rows : [];
+      listEl.innerHTML = items.map(function (s) {
+        const sym = esc(s.symbol);
+        const price = s.last != null ? `Rs ${fmtVal(s.last, 2)}` : "";
+        return `<li>
+          <a href="index.html?symbol=${encodeURIComponent(s.symbol)}" style="font-weight:800; color:#1d4ed8; text-decoration:none;">${sym}</a>
+          ${price ? `<span style="color:#475569; margin-left:6px;">${price}</span>` : ""}
+          <strong style="color:${pctColor(s.changePct)}; margin-left:6px;">${fmtPct(s.changePct)}</strong>
+        </li>`;
+      }).join("") || `<li style="color:#64748b;">No mover data available.</li>`;
+    }
+    renderMovers(gainersListEl, md.stockGainers);
+    renderMovers(losersListEl, md.stockLosers);
+
+    if (commSecEl && commGridEl) {
+      const commList = Array.isArray(md.commoditiesFx) ? md.commoditiesFx : [];
+      if (commList.length > 0) {
+        commSecEl.hidden = false;
+        commGridEl.innerHTML = commList.map(function (c) {
+          const valStr = typeof c.last === "number" ? `${esc(c.unit)}${c.last.toFixed(2)}` : "N/A";
+          return `<div style="padding:10px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px;">
+            <div style="font-size:0.8rem; font-weight:700; color:#475569;">${esc(c.name)}</div>
+            <div style="font-size:1rem; font-weight:800; color:#0f172a; margin-top:2px;">${valStr} <span style="font-size:0.86rem; color:${pctColor(c.changePct)};">${fmtPct(c.changePct)}</span></div>
+          </div>`;
+        }).join("");
+      } else {
+        commSecEl.hidden = true;
+      }
+    }
+
+    if (filingsListEl) {
+      const filings = Array.isArray(data.filings) ? data.filings : [];
+      filingsListEl.innerHTML = filings.map(function (f) {
+        return `<li>
+          <a href="index.html?symbol=${encodeURIComponent(f.symbol)}" style="font-weight:800; color:#1d4ed8; text-decoration:none;">${esc(f.symbol)}</a>: ${esc(f.summary)}
+        </li>`;
+      }).join("") || `<li style="color:#64748b;">No recent NSE filings found.</li>`;
+    }
+  }
+
+  try {
+    const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+    if (cached && cached.data && cached.data.analysis) {
+      renderData(cached.data);
+    }
+  } catch (_) {}
+
+  const st = getIstQuery();
+  fetch(`${API_URL}${st.query}`, { cache: "no-store" })
+    .then(function (res) { return res.ok ? res.json() : null; })
+    .then(function (data) {
+      if (data && data.analysis) {
+        try {
+          localStorage.setItem(CACHE_KEY, JSON.stringify({ cacheToken: st.token, data: data }));
+        } catch (_) {}
+        renderData(data);
+      }
+    })
+    .catch(function () {});
+});
