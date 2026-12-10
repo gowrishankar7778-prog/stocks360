@@ -2053,10 +2053,10 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const cache = caches && caches.default ? caches.default : null;
       const cacheKeyUrl = new URL(url.origin + '/api/market-ai-pulse');
       if (mode === 'intraday') {
-        cacheKeyUrl.searchParams.set('v', '3');
+        cacheKeyUrl.searchParams.set('v', '4');
         cacheKeyUrl.searchParams.set('slot', String(slotStart));
       } else {
-        cacheKeyUrl.searchParams.set('v', '3');
+        cacheKeyUrl.searchParams.set('v', '4');
         cacheKeyUrl.searchParams.set('eod', istInfo.eodDateKey);
       }
       const cacheKey = new Request(cacheKeyUrl.toString(), { method: 'GET' });
@@ -2072,9 +2072,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
 
       const kvKey = mode === 'intraday'
-        ? `market:ai-mood:v3:${slotStart}`
-        : `market:ai-mood:v3:eod:${istInfo.eodDateKey}`;
-      const latestKvKey = 'market:ai-mood:v3:latest';
+        ? `market:ai-mood:v4:${slotStart}`
+        : `market:ai-mood:v4:eod:${istInfo.eodDateKey}`;
+      const latestKvKey = 'market:ai-mood:v4:latest';
       const cacheMaxAge = mode === 'intraday' ? 900 : 3600;
       const kvTtl = mode === 'intraday' ? 3600 : 345600;
 
@@ -2151,14 +2151,21 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const topStockGainers = stockRows.slice(0, 3).map((s) => `${s.symbol} (${s.pChange >= 0 ? '+' : ''}${s.pChange.toFixed(2)}%)`);
       const topStockLosers = stockRows.slice(-3).reverse().map((s) => `${s.symbol} (${s.pChange >= 0 ? '+' : ''}${s.pChange.toFixed(2)}%)`);
 
+      const seenFilings = new Set();
       const annItems = (Array.isArray(nseAnnRes) ? nseAnnRes : [])
         .filter((a) => a && (a.sm_name || a.symbol) && (a.desc || a.attchmntText))
-        .slice(0, 6)
         .map((a) => {
           const symbol = String(a.symbol || a.sm_name || '').trim();
           const summary = String(a.desc || a.attchmntText || '').replace(/\s+/g, ' ').trim().slice(0, 140);
           return { symbol, summary };
-        });
+        })
+        .filter((a) => {
+          const k = `${a.symbol}:${a.summary}`;
+          if (seenFilings.has(k)) return false;
+          seenFilings.add(k);
+          return true;
+        })
+        .slice(0, 6);
       const annList = annItems.map((a) => `${a.symbol}: ${a.summary}`);
 
       const fmtPct = (v) => (typeof v === 'number' && Number.isFinite(v) ? `${v >= 0 ? '+' : ''}${v.toFixed(2)}%` : 'N/A');
@@ -2210,8 +2217,13 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         const txt = String(rawTxt || '').trim();
         if (!txt) return null;
         const moodMatch = txt.match(/^MOOD:\s*([A-Za-z- ]+)/i);
-        const moodVal = moodMatch ? moodMatch[1].trim() : '';
-        const body = txt.replace(/^MOOD:[^\n]*\n*/i, '').trim();
+        let moodVal = moodMatch ? moodMatch[1].trim() : '';
+        let body = txt.replace(/^MOOD:[^\n]*\n*/i, '').trim();
+        const leadingMoodLine = body.match(/^(Bullish|Constructive|Range-Bound|Cautious|Bearish)\s*\n+/i);
+        if (leadingMoodLine) {
+          if (!moodVal) moodVal = leadingMoodLine[1].trim();
+          body = body.slice(leadingMoodLine[0].length).trim();
+        }
         if (!body || body.length < 40) return null;
         return { mood: moodVal || fallbackMood, analysis: body };
       };
