@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-09T12:44:42.576Z",
+  "updatedAt": "2026-12-10T04:26:10.863Z",
   "source": "Official NSE SEBI PIT V2.0 Insider Trading Disclosures (XBRL)",
   "latestTradeDate": "09-DEC-2026",
   "availableDates": [
@@ -939,7 +939,7 @@
     "22-FEB-2016",
     "22-DEC-2015"
   ],
-  "totalDeals": 3895,
+  "totalDeals": 3899,
   "deals": [
     {
       "date": "09-DEC-2026",
@@ -1279,6 +1279,20 @@
     },
     {
       "date": "09-DEC-2026",
+      "symbol": "NCLIND",
+      "companyName": "NCL INDUSTRIES LIMITED",
+      "clientName": "NCL HOLDINGS (A&S) LTD",
+      "category": "Promoter Group",
+      "mode": "Market Purchase",
+      "dealType": "Promoter Group • Market Purchase",
+      "side": "BUY",
+      "quantity": 2686,
+      "price": 170,
+      "valueCr": 0.05,
+      "postPct": 1.71
+    },
+    {
+      "date": "09-DEC-2026",
       "symbol": "SRD",
       "companyName": "SHANKAR LAL RAMPAL DYE-CHEM LIMITED",
       "clientName": "OASIS CAPITAL PRIVATE LIMITED",
@@ -1458,6 +1472,20 @@
       "price": 635,
       "valueCr": 0.02,
       "postPct": 0.1
+    },
+    {
+      "date": "09-DEC-2026",
+      "symbol": "NCLIND",
+      "companyName": "NCL INDUSTRIES LIMITED",
+      "clientName": "Kakatiya Industries Pvt.Ltd",
+      "category": "Promoter Group",
+      "mode": "Market Purchase",
+      "dealType": "Promoter Group • Market Purchase",
+      "side": "BUY",
+      "quantity": 1260,
+      "price": 170,
+      "valueCr": 0.02,
+      "postPct": 1.61
     },
     {
       "date": "09-DEC-2026",
@@ -1666,6 +1694,34 @@
       "side": "BUY",
       "quantity": 17,
       "price": 959,
+      "valueCr": 0,
+      "postPct": 0
+    },
+    {
+      "date": "09-DEC-2026",
+      "symbol": "SIYSIL",
+      "companyName": "SIYARAM SILK MILLS LIMITED",
+      "clientName": "Ashok Kumar Jalan",
+      "category": "Director",
+      "mode": "Inter-se-Transfer",
+      "dealType": "Director • Inter-se-Transfer",
+      "side": "BUY",
+      "quantity": 10467,
+      "price": 0,
+      "valueCr": 0,
+      "postPct": 0.07
+    },
+    {
+      "date": "09-DEC-2026",
+      "symbol": "SIYSIL",
+      "companyName": "SIYARAM SILK MILLS LIMITED",
+      "clientName": "Ashok Jalan HUF",
+      "category": "Other",
+      "mode": "Inter-se-Transfer",
+      "dealType": "Other • Inter-se-Transfer",
+      "side": "SELL",
+      "quantity": 10467,
+      "price": 0,
       "valueCr": 0,
       "postPct": 0
     },
