@@ -9,7 +9,19 @@ document.addEventListener("DOMContentLoaded", function () {
   const titleEl = document.getElementById("mm-page-title");
   const tsEl = document.getElementById("mm-timestamp");
   const badgeEl = document.getElementById("mm-mood-badge");
+  const copyBtnEl = document.getElementById("mm-copy-btn");
+  const copyStatusEl = document.getElementById("mm-copy-status");
   const headlineEl = document.getElementById("mm-headline");
+  let latestData = null;
+
+  if (titleEl && (window.location.hash === "#mm-dispatch" || document.referrer.indexOf("index.html") !== -1)) {
+    setTimeout(function () {
+      try {
+        titleEl.focus();
+        titleEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch (_) {}
+    }, 60);
+  }
   const bodyEl = document.getElementById("mm-article-body");
   const globalSecEl = document.getElementById("mm-global-section");
   const globalGridEl = document.getElementById("mm-global-grid");
@@ -98,10 +110,83 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
+  function getCopyLabel(mode) {
+    if (mode === "morning") return "Copy Market Outlook";
+    if (mode === "eod") return "Copy Market Snapshot";
+    return "Copy Market Mood";
+  }
+
+  function buildCopyText(data) {
+    if (!data) return "";
+    const lines = [];
+    lines.push(`${data.buttonLabel || "Market Mood"} | ${data.timestampLabel || data.updatedIst || ""}`);
+    lines.push(`Mood: ${data.mood || "Range-Bound"}`);
+    if (data.headline) lines.push("", data.headline);
+    if (data.analysis) lines.push("", String(data.analysis).trim());
+
+    const md = data.marketData || {};
+    if (data.mode === "morning" && Array.isArray(md.globalCues) && md.globalCues.length > 0) {
+      lines.push("", "Overnight Global & GIFT Nifty Cues:");
+      md.globalCues.forEach(function (c) {
+        lines.push(`- ${c.name}: ${fmtVal(c.last, 0)} (${fmtPct(c.changePct)})`);
+      });
+    }
+    if (Array.isArray(data.stocksToWatch) && data.stocksToWatch.length > 0) {
+      lines.push("", "Stocks to Watch:");
+      data.stocksToWatch.forEach(function (w) {
+        lines.push(`- ${w.symbol}: ${w.note}`);
+      });
+    }
+    if (Array.isArray(md.indices) && md.indices.length > 0) {
+      const b = md.breadth && md.breadth.adv != null && md.breadth.dec != null
+        ? ` (Nifty 50 Breadth: ${md.breadth.adv} Advances / ${md.breadth.dec} Declines)`
+        : "";
+      lines.push("", `Indian Indices${b}:`);
+      md.indices.slice().sort(function (a, b2) { return (Number(b2.changePct) || 0) - (Number(a.changePct) || 0); }).forEach(function (ix) {
+        const isVix = String(ix.name || "").toUpperCase() === "INDIA VIX";
+        lines.push(`- ${ix.name}: ${fmtVal(ix.last, isVix ? 2 : 0)} (${fmtPct(ix.changePct)})`);
+      });
+    }
+    if (Array.isArray(md.sectors) && md.sectors.length > 0) {
+      lines.push("", "Sectoral Gainers & Laggards:");
+      md.sectors.forEach(function (s) {
+        lines.push(`- ${s.name}: ${fmtPct(s.changePct)}`);
+      });
+    }
+    if (Array.isArray(md.stockGainers) && md.stockGainers.length > 0) {
+      lines.push("", "Top 5 Gainers:");
+      md.stockGainers.forEach(function (s) {
+        lines.push(`- ${s.symbol}: Rs ${fmtVal(s.last, 2)} (${fmtPct(s.changePct)})`);
+      });
+    }
+    if (Array.isArray(md.stockLosers) && md.stockLosers.length > 0) {
+      lines.push("", "Top 5 Losers:");
+      md.stockLosers.forEach(function (s) {
+        lines.push(`- ${s.symbol}: Rs ${fmtVal(s.last, 2)} (${fmtPct(s.changePct)})`);
+      });
+    }
+    if (Array.isArray(md.commoditiesFx) && md.commoditiesFx.length > 0) {
+      lines.push("", "Commodities & USD/INR:");
+      md.commoditiesFx.forEach(function (c) {
+        const valStr = typeof c.last === "number" ? `${c.unit}${c.last.toFixed(2)}` : "N/A";
+        lines.push(`- ${c.name}: ${valStr} (${fmtPct(c.changePct)})`);
+      });
+    }
+    if (Array.isArray(data.filings) && data.filings.length > 0) {
+      lines.push("", "Recent Market Filings (NSE):");
+      data.filings.forEach(function (f) {
+        lines.push(`- ${f.symbol}: ${f.summary}`);
+      });
+    }
+    return lines.join("\n");
+  }
+
   function renderData(data) {
     if (!data) return;
+    latestData = data;
     if (titleEl) titleEl.textContent = data.buttonLabel || "Market Mood";
     if (tsEl) tsEl.textContent = data.timestampLabel || data.updatedIst || "";
+    if (copyBtnEl) copyBtnEl.textContent = getCopyLabel(data.mode);
     if (badgeEl) {
       const palette = getMoodBadgeColors(data.mood);
       badgeEl.textContent = data.mood || "Range-Bound";
@@ -228,6 +313,39 @@ document.addEventListener("DOMContentLoaded", function () {
         </li>`;
       }).join("") || `<li style="color:#64748b;">No recent NSE filings found.</li>`;
     }
+  }
+
+  if (copyBtnEl) {
+    copyBtnEl.addEventListener("click", async function () {
+      const txt = buildCopyText(latestData);
+      if (!txt) return;
+      let copied = false;
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          await navigator.clipboard.writeText(txt);
+          copied = true;
+        }
+      } catch (_) {}
+      if (!copied) {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = txt;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          copied = document.execCommand("copy");
+          document.body.removeChild(ta);
+        } catch (_) {}
+      }
+      if (copyStatusEl) {
+        copyStatusEl.textContent = copied ? "Copied to clipboard" : "Copy failed";
+        setTimeout(function () {
+          if (copyStatusEl) copyStatusEl.textContent = "";
+        }, 3000);
+      }
+    });
   }
 
   try {
