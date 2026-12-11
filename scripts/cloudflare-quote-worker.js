@@ -2028,12 +2028,12 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         const min = parseInt(gv('minute'), 10) || 0;
         const totalMins = hr * 60 + min;
         const isWeekend = wd === 'Sat' || wd === 'Sun';
-        const isMorningHours = !isWeekend && totalMins >= 360 && totalMins < 555; // 06:00 AM - 09:14 AM IST
+        const isMorningHours = !isWeekend && totalMins >= 390 && totalMins < 555; // 06:30 AM - 09:14 AM IST
         const isMarketHours = !isWeekend && totalMins >= 555 && totalMins < 960; // 09:15 AM - 03:59 PM IST
         let backDays = 0;
         if (wd === 'Sat') backDays = 1;
         else if (wd === 'Sun') backDays = 2;
-        else if (totalMins < 360) backDays = wd === 'Mon' ? 3 : 1;
+        else if (totalMins < 390) backDays = wd === 'Mon' ? 3 : 1;
         const morningDateKey = new Intl.DateTimeFormat('en-CA', {
           timeZone: 'Asia/Kolkata',
           year: 'numeric',
@@ -2362,7 +2362,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         ? `Market Outlook for ${istInfo.morningDisplayDate}`
         : (mode === 'intraday' ? 'Market Mood by Stocks 360 AI' : `Market Snapshot as on ${istInfo.eodDisplayDate}`);
       const timestampLabel = mode === 'morning'
-        ? '06:00 am IST by Stocks 360 AI'
+        ? '06:30 am IST by Stocks 360 AI'
         : (mode === 'intraday' ? `Last updated at ${updatedIst}` : '04:00 pm IST by Stocks 360 AI');
 
       const fallbackMood = typeof niftyPct === 'number'
@@ -2415,7 +2415,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const fxLine = usdinrRes && usdinrRes.ok && usdinrRes.payload ? `USD/INR: ${Number(usdinrRes.payload.cmp).toFixed(2)} (${fmtPct(usdinrRes.payload.dayChangePct)})` : '';
 
       const dataPrompt = [
-        `Mode: ${mode === 'morning' ? '6:00 AM IST Morning Market Outlook (News-Article Style)' : (mode === 'eod' ? '4:00 PM IST End of the Day Market Snapshot (News-Article Style)' : '15-Minute Intraday Market Mood')}`,
+        `Mode: ${mode === 'morning' ? '6:30 AM IST Morning Market Outlook (News-Article Style)' : (mode === 'eod' ? '4:00 PM IST End of the Day Market Snapshot (News-Article Style)' : '15-Minute Intraday Market Mood')}`,
         `Date & Time: ${buttonLabel} | ${timestampLabel}`,
         mode !== 'morning' ? `Editorial Angle: ${leadAngle}` : '',
         giftLine,
@@ -2438,7 +2438,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       ].filter(Boolean).join('\n');
 
       const aiSys = mode === 'morning'
-        ? 'You are the Markets Desk Chief at Stocks 360 AI, writing an authoritative, publication-grade 6:00 AM IST Morning Market Outlook in the crisp journalistic style of a top financial news wire. Write a sharp active-voice headline and 3 cohesive, tightly edited paragraphs: Paragraph 1 (Overnight & Global Developments: GIFT Nifty indication, overnight US market close, early Asian cues, Brent Crude, Gold, Silver, USD/INR, and previous-session FII/DII institutional flows); Paragraph 2 (Domestic Market Setup: previous Indian session close across Nifty 50, Sensex, Bank Nifty, Midcap 100, BSE 100/500, India VIX, and sectoral tone); Paragraph 3 (Macro & Catalyst Watch ahead of the opening bell). Follow with a STOCKS TO WATCH section listing 3 to 5 stocks from the provided NSE filings and pre-market corporate catalysts, each with a sharp 1-2 sentence newsroom brief. Use ONLY verified facts from the provided data and Google Search; NEVER include external website names, URLs, citation brackets, markdown formatting, arrow symbols, or buy/sell recommendations. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp newsroom headline under 115 chars>\n\n<Paragraph 1>\n\n<Paragraph 2>\n\n<Paragraph 3>\n\nSTOCKS TO WATCH:\n- SYMBOL: <1-2 sentence newsroom brief>'
+        ? 'You are the Markets Desk Chief at Stocks 360 AI, writing an authoritative, publication-grade 6:30 AM IST Morning Market Outlook in the crisp journalistic style of a top financial news wire. Write a sharp active-voice headline and 3 cohesive, tightly edited paragraphs: Paragraph 1 (Overnight & Global Developments: GIFT Nifty indication, overnight US market close, early Asian cues, Brent Crude, Gold, Silver, USD/INR, and previous-session FII/DII institutional flows); Paragraph 2 (Domestic Market Setup: previous Indian session close across Nifty 50, Sensex, Bank Nifty, Midcap 100, BSE 100/500, India VIX, and sectoral tone); Paragraph 3 (Macro & Catalyst Watch ahead of the opening bell). Follow with a STOCKS TO WATCH section listing 3 to 5 stocks from the provided NSE filings and pre-market corporate catalysts, each with a sharp 1-2 sentence newsroom brief. Use ONLY verified facts from the provided data and Google Search; NEVER include external website names, URLs, citation brackets, markdown formatting, arrow symbols, or buy/sell recommendations. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp newsroom headline under 115 chars>\n\n<Paragraph 1>\n\n<Paragraph 2>\n\n<Paragraph 3>\n\nSTOCKS TO WATCH:\n- SYMBOL: <1-2 sentence newsroom brief>'
         : (mode === 'eod'
           ? 'You are the Markets Desk Chief at Stocks 360 AI, writing an authoritative, publication-grade 4:00 PM IST End of the Day Market Snapshot in the crisp journalistic style of a top financial news wire. Do NOT mention US markets. Write a sharp active-voice headline and 3 cohesive, tightly edited paragraphs: Paragraph 1 (Session Lede: full day arc from open to close, intraday high/low swings, late-hour recovery or closing pressure, Nifty 50, Sensex, Bank Nifty, and the primary domestic/macro catalyst); Paragraph 2 (Sectoral Rotation, Breadth & Movers: BSE 100/500, Midcap 100, India VIX, Advance/Decline breadth, leading/lagging sectors, and the catalysts behind the Top 5 Gainers and Top 5 Losers); Paragraph 3 (Cross-Asset & Corporate Wrap: Brent Crude, Gold, Silver, USD/INR, RBI/SEBI/policy cues, and notable NSE filings). Use ONLY verified facts from the provided data and Google Search; NEVER include external website names, URLs, citation brackets, markdown formatting, arrow symbols, or buy/sell recommendations. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp newsroom headline under 115 chars>\n\n<Paragraph 1>\n\n<Paragraph 2>\n\n<Paragraph 3>'
           : 'You are a senior Markets Desk Editor at Stocks 360 AI. Do NOT mention US markets, external website names, URLs, citation brackets, or third-party publish times. Write a sharp newsroom headline and 2 to 3 crisp, analytical paragraphs gauging current Indian market mood across NSE/BSE indices, broader market, sectors, Top 5 Gainers/Losers, commodities/USD-INR, and filings using ONLY the provided data, Editorial Angle, and live Google Search catalysts. Vary your openings naturally; NEVER use repetitive boilerplate, markdown formatting, arrow symbols, or buy/sell advice. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 short factual headline under 115 chars>\n\n<Your 2-3 paragraphs>');
@@ -3026,8 +3026,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       );
     }
 
-    // Warm Market Mood by Stocks 360 AI: 06:00-06:15 IST Morning Outlook, 09:15-15:45 IST Intraday, 16:00-16:15 IST EOD Wrap
-    if (!isWeekend && ((totalMins >= 360 && totalMins <= 375) || (totalMins >= 555 && totalMins <= 945) || (totalMins >= 960 && totalMins <= 975))) {
+    // Warm Market Mood by Stocks 360 AI: 06:30-06:45 IST Morning Outlook, 09:15-15:45 IST Intraday, 16:00-16:15 IST EOD Wrap
+    if (!isWeekend && ((totalMins >= 390 && totalMins <= 405) || (totalMins >= 555 && totalMins <= 945) || (totalMins >= 960 && totalMins <= 975))) {
       warmFetches.push(
         fetch(`https://stocks360-quotes.stocks360-app.workers.dev/api/market-ai-pulse?slot=${slot}`).catch(() => {})
       );

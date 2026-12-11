@@ -1701,12 +1701,12 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!Number.isFinite(hr) || !Number.isFinite(min)) return null;
         const totalMins = hr * 60 + min;
         const isWeekend = wd === "Sat" || wd === "Sun";
-        const isMorningHours = !isWeekend && totalMins >= 360 && totalMins < 555; // 06:00 AM - 09:14 AM IST
+        const isMorningHours = !isWeekend && totalMins >= 390 && totalMins < 555; // 06:30 AM - 09:14 AM IST
         const isMarketHours = !isWeekend && totalMins >= 555 && totalMins < 960; // 09:15 AM - 03:59 PM IST
         let backDays = 0;
         if (wd === "Sat") backDays = 1;
         else if (wd === "Sun") backDays = 2;
-        else if (totalMins < 360) backDays = wd === "Mon" ? 3 : 1;
+        else if (totalMins < 390) backDays = wd === "Mon" ? 3 : 1;
         const morningDateKey = new Intl.DateTimeFormat("en-CA", {
           timeZone: "Asia/Kolkata",
           year: "numeric",
@@ -1766,8 +1766,8 @@ document.addEventListener("DOMContentLoaded", function () {
       const now = Date.now();
       const st = getIstState(now);
       if (!st || st.isWeekend) return;
-      if (st.totalMins < 360) {
-        const secsToMorning = (361 - st.totalMins) * 60 - st.sec;
+      if (st.totalMins < 390) {
+        const secsToMorning = (391 - st.totalMins) * 60 - st.sec;
         timerId = setTimeout(fetchAiMood, Math.max(2000, secsToMorning * 1000 + 3000));
         return;
       }

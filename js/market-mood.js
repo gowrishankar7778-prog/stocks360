@@ -92,7 +92,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const min = parseInt(gv("minute"), 10) || 0;
       const totalMins = hr * 60 + min;
       const isWeekend = wd === "Sat" || wd === "Sun";
-      if (!isWeekend && totalMins >= 360 && totalMins < 555) {
+      if (!isWeekend && totalMins >= 390 && totalMins < 555) {
         const d = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(dt);
         return { token: `morning:${d}`, query: `?morning=${encodeURIComponent(d)}` };
       }
@@ -103,7 +103,7 @@ document.addEventListener("DOMContentLoaded", function () {
       let back = 0;
       if (wd === "Sat") back = 1;
       else if (wd === "Sun") back = 2;
-      else if (totalMins < 360) back = wd === "Mon" ? 3 : 1;
+      else if (totalMins < 390) back = wd === "Mon" ? 3 : 1;
       const eodDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(now - back * 86400000));
       return { token: `eod:${eodDate}`, query: `?eod=${encodeURIComponent(eodDate)}` };
     } catch (_) {
