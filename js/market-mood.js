@@ -104,8 +104,9 @@ document.addEventListener("DOMContentLoaded", function () {
       if (wd === "Sat") back = 1;
       else if (wd === "Sun") back = 2;
       else if (totalMins < 390) back = wd === "Mon" ? 3 : 1;
+      const eodPhase = (!isWeekend && totalMins >= 960 && totalMins < 1140) ? "close" : "final";
       const eodDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(now - back * 86400000));
-      return { token: `eod:${eodDate}`, query: `?eod=${encodeURIComponent(eodDate)}` };
+      return { token: `eod:${eodDate}:${eodPhase}`, query: `?eod=${encodeURIComponent(`${eodDate}:${eodPhase}`)}` };
     } catch (_) {
       const slot = Math.floor(now / SLOT_MS) * SLOT_MS;
       return { token: `intraday:${slot}`, query: `?slot=${slot}` };

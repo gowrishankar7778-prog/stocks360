@@ -1719,10 +1719,11 @@ document.addEventListener("DOMContentLoaded", function () {
           month: "2-digit",
           day: "2-digit"
         }).format(new Date(ts - backDays * 86400000));
+        const eodPhase = (!isWeekend && totalMins >= 960 && totalMins < 1140) ? "close" : "final";
         const slotStart = Math.floor(ts / SLOT_MS) * SLOT_MS;
         const cacheToken = isMorningHours
           ? `morning:${morningDateKey}`
-          : (isMarketHours ? `intraday:${slotStart}` : `eod:${eodDateKey}`);
+          : (isMarketHours ? `intraday:${slotStart}` : `eod:${eodDateKey}:${eodPhase}`);
         return {
           isWeekend: isWeekend,
           totalMins: totalMins,
@@ -1784,6 +1785,11 @@ document.addEventListener("DOMContentLoaded", function () {
           if (eodAtMs < nextMs) nextMs = eodAtMs;
         }
         timerId = setTimeout(fetchAiMood, Math.max(2000, nextMs - now + 3000));
+        return;
+      }
+      if (st.totalMins < 1140) {
+        const secsToFinalEod = (1141 - st.totalMins) * 60 - st.sec;
+        timerId = setTimeout(fetchAiMood, Math.max(2000, secsToFinalEod * 1000 + 3000));
       }
     }
 
