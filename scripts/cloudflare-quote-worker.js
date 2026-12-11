@@ -2066,7 +2066,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const mode = istInfo.isMorningHours ? 'morning' : (istInfo.isMarketHours ? 'intraday' : 'eod');
       const cache = caches && caches.default ? caches.default : null;
       const cacheKeyUrl = new URL(url.origin + '/api/market-ai-pulse');
-      cacheKeyUrl.searchParams.set('v', '17');
+      cacheKeyUrl.searchParams.set('v', '18');
       if (mode === 'morning') {
         cacheKeyUrl.searchParams.set('morning', istInfo.morningDateKey);
       } else if (mode === 'intraday') {
@@ -2087,9 +2087,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
 
       const kvKey = mode === 'morning'
-        ? `market:ai-mood:v17:morning:${istInfo.morningDateKey}`
-        : (mode === 'intraday' ? `market:ai-mood:v17:${slotStart}` : `market:ai-mood:v17:eod:${istInfo.eodDateKey}`);
-      const latestKvKey = 'market:ai-mood:v17:latest';
+        ? `market:ai-mood:v18:morning:${istInfo.morningDateKey}`
+        : (mode === 'intraday' ? `market:ai-mood:v18:${slotStart}` : `market:ai-mood:v18:eod:${istInfo.eodDateKey}`);
+      const latestKvKey = 'market:ai-mood:v18:latest';
       const cacheMaxAge = mode === 'intraday' ? 900 : 3600;
       const kvTtl = mode === 'intraday' ? 3600 : (mode === 'morning' ? 86400 : 345600);
 
@@ -2487,15 +2487,17 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const use70B = mode === 'eod' || mode === 'morning';
       const aiModels = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast'];
       const aiTemp = use70B ? 0.5 : 0.55;
-      const aiMaxTokens = use70B ? 1050 : 900;
+      const aiMaxTokens = use70B ? 1100 : 950;
 
       // Primary: Gemini with Google Search Grounding (with Cloudflare 70B/8B automatic fallback)
       if (env && env.GEMINI_API_KEY) {
         try {
           const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
           const searchHint = mode === 'morning'
-            ? '\n\nUse Google Search to incorporate key overnight global/Indian market developments and major corporate news catalysts for Stocks to Watch, without printing external website names, URLs, or citation brackets.'
-            : '\n\nUse Google Search to check any live Indian market, RBI/SEBI, sectoral, or top-mover catalysts explaining today\'s move, without printing external website names, URLs, citation brackets, or US market performance.';
+            ? '\n\nUse Google Search to enrich the Morning Market Outlook with: (1) previous session FII/DII net institutional flows, (2) key overnight global macro/Asian cues and commodity drivers, and (3) high-signal pre-market corporate news (orders, regulatory approvals, block deals, earnings) for Stocks to Watch. Never include external website names, URLs, or citation brackets.'
+            : (mode === 'eod'
+              ? '\n\nUse Google Search to explain the key domestic catalysts behind today\'s NSE/BSE session, sectoral rotation, and Top 5 Gainers/Losers, plus any RBI/SEBI/macro developments and late-hour closing dynamics. Never mention US market performance, external website names, URLs, or citation brackets.'
+              : '\n\nUse Google Search to identify the real-time catalysts explaining why today\'s leading/lagging sectors and Top 5 Gainers/Losers are moving right now (such as RBI/SEBI news, contract wins, earnings, or brokerage actions). Never mention US market performance, external website names, URLs, or citation brackets.');
           const gRes = await fetch(gUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
