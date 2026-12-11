@@ -2066,7 +2066,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const mode = istInfo.isMorningHours ? 'morning' : (istInfo.isMarketHours ? 'intraday' : 'eod');
       const cache = caches && caches.default ? caches.default : null;
       const cacheKeyUrl = new URL(url.origin + '/api/market-ai-pulse');
-      cacheKeyUrl.searchParams.set('v', '16');
+      cacheKeyUrl.searchParams.set('v', '17');
       if (mode === 'morning') {
         cacheKeyUrl.searchParams.set('morning', istInfo.morningDateKey);
       } else if (mode === 'intraday') {
@@ -2087,9 +2087,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
 
       const kvKey = mode === 'morning'
-        ? `market:ai-mood:v16:morning:${istInfo.morningDateKey}`
-        : (mode === 'intraday' ? `market:ai-mood:v16:${slotStart}` : `market:ai-mood:v16:eod:${istInfo.eodDateKey}`);
-      const latestKvKey = 'market:ai-mood:v16:latest';
+        ? `market:ai-mood:v17:morning:${istInfo.morningDateKey}`
+        : (mode === 'intraday' ? `market:ai-mood:v17:${slotStart}` : `market:ai-mood:v17:eod:${istInfo.eodDateKey}`);
+      const latestKvKey = 'market:ai-mood:v17:latest';
       const cacheMaxAge = mode === 'intraday' ? 900 : 3600;
       const kvTtl = mode === 'intraday' ? 3600 : (mode === 'morning' ? 86400 : 345600);
 
@@ -2444,7 +2444,13 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           : 'You are Stocks 360 AI, an Indian equity market analyst. Do NOT mention US markets, external website names, URLs, or third-party publish times. Write a sharp factual headline and 2 to 3 natural, dynamic paragraphs gauging current Indian market mood across indices, broader market, sectors, top Nifty 50 movers, commodities/USD-INR, and filings using ONLY the provided data and Editorial Angle. Mention a Market News Context item ONLY if it genuinely explains current intraday index, sectoral, or stock movement; ignore routine or unrelated items. Vary your wording naturally; NEVER use repetitive boilerplate openings like "The Indian equity market is witnessing". Do NOT use bullet points, markdown, arrow symbols, or buy/sell advice. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 short factual headline under 115 chars>\n\n<Your 2-3 paragraphs>');
 
       const parsePlainAiResponse = (rawTxt) => {
-        const txt = String(rawTxt || '').trim();
+        const cleanProse = (s) => String(s || '')
+          .replace(/\[(?:\d+(?:\s*,\s*\d+)*)\]/g, '')
+          .replace(/https?:\/\/\S+/gi, '')
+          .replace(/\*\*/g, '')
+          .replace(/[ \t]+\n/g, '\n')
+          .trim();
+        const txt = cleanProse(rawTxt);
         if (!txt) return null;
         const moodMatch = txt.match(/^MOOD:\s*([A-Za-z- ]+)/im);
         let moodVal = moodMatch ? moodMatch[1].trim() : '';
@@ -2483,7 +2489,33 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const aiTemp = use70B ? 0.5 : 0.55;
       const aiMaxTokens = use70B ? 1050 : 900;
 
-      if (env && env.AI && typeof env.AI.run === 'function') {
+      // Primary: Gemini with Google Search Grounding (with Cloudflare 70B/8B automatic fallback)
+      if (env && env.GEMINI_API_KEY) {
+        try {
+          const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
+          const searchHint = mode === 'morning'
+            ? '\n\nUse Google Search to incorporate key overnight global/Indian market developments and major corporate news catalysts for Stocks to Watch, without printing external website names, URLs, or citation brackets.'
+            : '\n\nUse Google Search to check any live Indian market, RBI/SEBI, sectoral, or top-mover catalysts explaining today\'s move, without printing external website names, URLs, citation brackets, or US market performance.';
+          const gRes = await fetch(gUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: aiSys + searchHint }] },
+              contents: [{ role: 'user', parts: [{ text: dataPrompt }] }],
+              tools: [{ google_search: {} }],
+              generationConfig: { temperature: aiTemp, maxOutputTokens: aiMaxTokens }
+            })
+          });
+          if (gRes.ok) {
+            const gData = await gRes.json();
+            const gParts = gData && gData.candidates?.[0]?.content?.parts;
+            const gTxt = Array.isArray(gParts) ? gParts.map((p) => p && p.text ? p.text : '').join('\n') : '';
+            parsedAi = parsePlainAiResponse(gTxt);
+          }
+        } catch (_) {}
+      }
+
+      if (!parsedAi && env && env.AI && typeof env.AI.run === 'function') {
         for (const modelId of aiModels) {
           try {
             const aiRes = await env.AI.run(modelId, {
@@ -2498,26 +2530,6 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
             if (parsedAi) break;
           } catch (_) {}
         }
-      }
-
-      if (!parsedAi && env && env.GEMINI_API_KEY) {
-        try {
-          const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
-          const gRes = await fetch(gUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: aiSys }] },
-              contents: [{ role: 'user', parts: [{ text: dataPrompt }] }],
-              generationConfig: { temperature: 0.35, maxOutputTokens: 650 }
-            })
-          });
-          if (gRes.ok) {
-            const gData = await gRes.json();
-            const gTxt = gData && gData.candidates?.[0]?.content?.parts?.[0]?.text;
-            parsedAi = parsePlainAiResponse(gTxt);
-          }
-        } catch (_) {}
       }
 
       const morningCues = isMorningMode ? [
