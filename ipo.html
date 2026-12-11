@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0f172a">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
-  <link rel="stylesheet" href="css/styles.css?v=99">
+  <link rel="stylesheet" href="css/styles.css?v=103">
 </head>
 <body>
 
@@ -45,9 +45,14 @@
           <h1 id="page-heading" tabindex="-1" style="font-size: clamp(1.6rem, 2.4vw, 2.1rem); color: #0f172a; margin-bottom: 4px; font-weight: 800; letter-spacing: -0.02em;">
             IPO Tracker
           </h1>
+          <p id="ipo-updated-hint" style="margin: 4px 0 0 0; font-size: 0.86rem; font-weight: 600; color: #475569;">
+            Official NSE IPO Disclosures
+          </p>
         </header>
 
-        <section id="ipo-tracker-root" aria-live="polite">
+        <div id="ipo-a11y-status" class="visually-hidden" aria-live="polite"></div>
+
+        <section id="ipo-tracker-root" aria-label="IPO Tracker">
           <div style="padding:24px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; color:#64748b;">
             Loading IPO Tracker...
           </div>
@@ -71,9 +76,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="js/firebase-config.js?v=101"></script>
-  <script src="js/auth.js?v=106"></script>
+  <script src="js/auth.js?v=107"></script>
   <script src="js/ipo-data.js?v=202612111213"></script>
-  <script src="js/ipo-tracker.js?v=103"></script>
+  <script src="js/ipo-tracker.js?v=104"></script>
   <script src="js/accessibility.js?v=99"></script>
   <script src="js/smart-assist.js?v=99"></script>
 </body>

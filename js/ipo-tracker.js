@@ -100,6 +100,11 @@
 
   function announceA11y(text) {
     try {
+      const statusEl = typeof document !== "undefined" ? document.getElementById("ipo-a11y-status") : null;
+      if (statusEl) {
+        statusEl.textContent = "";
+        setTimeout(() => { statusEl.textContent = text; }, 20);
+      }
       if (
         typeof window !== "undefined" &&
         typeof window.speakText === "function" &&
@@ -155,7 +160,7 @@
       : (item.issueSizeText || "--");
 
     const kvItems = [
-      ["Issue Type", r.issueType || "Book Building"],
+      ["Issue Type", r.issueType || "--"],
       ["Board / Series", formatBoardLabel(item.series)],
       ["Bidding Period", `${item.issueStartDate || "--"} to ${item.issueEndDate || "--"}`],
       ["Price Band", item.issuePrice || "--"],
@@ -165,10 +170,10 @@
       ["Est. Min Retail Investment", minInvText],
       ["Est. Issue Size", sizeText],
       r.discount ? ["Employee / Retail Discount", r.discount] : null,
-      ["Max Retail Investment", r.maxRetailAmount || "Rs. 2,00,000"],
+      ["Max Retail Investment", r.maxRetailAmount || "--"],
       r.maxEmployeeAmount ? ["Max Employee Limit", r.maxEmployeeAmount] : null,
       r.maxShareholderAmount ? ["Max Shareholder Limit", r.maxShareholderAmount] : null,
-      ["IPO Market Timings", r.marketTimings || "10.00 a.m. to 5.00 p.m."],
+      ["IPO Market Timings", r.marketTimings || "--"],
       ["UPI Mandate Cut-Off", r.upiCutoff || "--"]
     ].filter(Boolean);
 
@@ -182,6 +187,7 @@
           <h4 style="margin:0 0 10px 0; font-size:0.98rem; color:#0f172a; font-weight:800;">Category-Wise Subscription Status</h4>
           <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
             <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:540px;">
+              <caption class="visually-hidden">Category-Wise Subscription Status for ${esc(item.companyName)}</caption>
               <thead>
                 <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
                   <th scope="col" style="padding:9px 12px; text-align:left;">Investor Category</th>
@@ -336,6 +342,7 @@
     return `
       <div class="table-responsive-wrapper" style="overflow-x:auto;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.87rem; min-width:860px;">
+          <caption class="visually-hidden">${esc(regionLabel)}</caption>
           <thead>
             <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
               <th scope="col" style="padding:10px 12px; text-align:left;">Company</th>
@@ -490,6 +497,7 @@
       </div>
       <div class="table-responsive-wrapper" style="overflow-x:auto;">
         <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.87rem; min-width:860px;">
+          <caption class="visually-hidden">Recently Listed IPOs Performance</caption>
           <thead>
             <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
               <th scope="col" style="padding:10px 12px; text-align:left;">Company</th>
@@ -608,6 +616,7 @@
               <a
                 href="#ipo-${t.id}"
                 id="ipo-tab-${t.id}"
+                aria-controls="ipo-panel-box"
                 ${isSel ? 'aria-current="true"' : ""}
                 data-tab="${t.id}"
                 style="display:inline-block; padding:9px 16px; border-radius:8px; border:1px solid ${isSel ? "#0f172a" : "#cbd5e1"}; background:${isSel ? "#0f172a" : "#ffffff"}; color:${isSel ? "#ffffff" : "#334155"}; font-weight:700; font-size:0.9rem; text-decoration:none; cursor:pointer;"
@@ -633,6 +642,8 @@
           if (e && typeof e.preventDefault === "function") e.preventDefault();
           const next = this.getAttribute("data-tab");
           renderIpoView(next);
+          const nextTabEl = typeof document !== "undefined" ? document.getElementById(`ipo-tab-${next}`) : null;
+          if (nextTabEl && typeof nextTabEl.focus === "function") nextTabEl.focus();
           const spoken = next === "past" ? "recently listed IPOs" : `${next} IPOs`;
           announceA11y(`Showing ${spoken}.`);
         });
