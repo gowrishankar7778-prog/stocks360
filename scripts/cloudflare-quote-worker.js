@@ -2066,7 +2066,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const mode = istInfo.isMorningHours ? 'morning' : (istInfo.isMarketHours ? 'intraday' : 'eod');
       const cache = caches && caches.default ? caches.default : null;
       const cacheKeyUrl = new URL(url.origin + '/api/market-ai-pulse');
-      cacheKeyUrl.searchParams.set('v', '18');
+      cacheKeyUrl.searchParams.set('v', '19');
       if (mode === 'morning') {
         cacheKeyUrl.searchParams.set('morning', istInfo.morningDateKey);
       } else if (mode === 'intraday') {
@@ -2087,9 +2087,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
 
       const kvKey = mode === 'morning'
-        ? `market:ai-mood:v18:morning:${istInfo.morningDateKey}`
-        : (mode === 'intraday' ? `market:ai-mood:v18:${slotStart}` : `market:ai-mood:v18:eod:${istInfo.eodDateKey}`);
-      const latestKvKey = 'market:ai-mood:v18:latest';
+        ? `market:ai-mood:v19:morning:${istInfo.morningDateKey}`
+        : (mode === 'intraday' ? `market:ai-mood:v19:${slotStart}` : `market:ai-mood:v19:eod:${istInfo.eodDateKey}`);
+      const latestKvKey = 'market:ai-mood:v19:latest';
       const cacheMaxAge = mode === 'intraday' ? 900 : 3600;
       const kvTtl = mode === 'intraday' ? 3600 : (mode === 'morning' ? 86400 : 345600);
 
@@ -2438,10 +2438,10 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       ].filter(Boolean).join('\n');
 
       const aiSys = mode === 'morning'
-        ? 'You are the senior markets editor at Stocks 360 AI writing the daily 6:00 AM IST Morning Market Outlook news dispatch. Synthesize ONLY the provided data, NSE filings, and Market News Context in your own original words—NEVER include external website names, URLs, or third-party publish times. Write a sharp headline, 2 cohesive paragraphs (Paragraph 1: Overnight Developments influencing Indian markets—GIFT Nifty, overnight US market close, Brent Crude, Gold, Silver, USD/INR, and key overnight news; Paragraph 2: Previous Indian Session Close, Midcap/Smallcap, India VIX, and Sectoral Posture), followed by a STOCKS TO WATCH section listing 3 to 5 stocks from the NSE filings or buzzing stock news with a 1-2 sentence factual news description for each. NEVER use boilerplate openings, markdown bolding, arrow symbols, or buy/sell advice. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp factual headline under 115 chars>\n\n<Paragraph 1: Overnight Developments>\n\n<Paragraph 2: Indian Market Setup>\n\nSTOCKS TO WATCH:\n- SYMBOL: <1-2 sentence news description>'
+        ? 'You are the Markets Desk Chief at Stocks 360 AI, writing an authoritative, publication-grade 6:00 AM IST Morning Market Outlook in the crisp journalistic style of a top financial news wire. Write a sharp active-voice headline and 3 cohesive, tightly edited paragraphs: Paragraph 1 (Overnight & Global Developments: GIFT Nifty indication, overnight US market close, early Asian cues, Brent Crude, Gold, Silver, USD/INR, and previous-session FII/DII institutional flows); Paragraph 2 (Domestic Market Setup: previous Indian session close across Nifty 50, Sensex, Bank Nifty, Midcap 100, BSE 100/500, India VIX, and sectoral tone); Paragraph 3 (Macro & Catalyst Watch ahead of the opening bell). Follow with a STOCKS TO WATCH section listing 3 to 5 stocks from the provided NSE filings and pre-market corporate catalysts, each with a sharp 1-2 sentence newsroom brief. Use ONLY verified facts from the provided data and Google Search; NEVER include external website names, URLs, citation brackets, markdown formatting, arrow symbols, or buy/sell recommendations. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp newsroom headline under 115 chars>\n\n<Paragraph 1>\n\n<Paragraph 2>\n\n<Paragraph 3>\n\nSTOCKS TO WATCH:\n- SYMBOL: <1-2 sentence newsroom brief>'
         : (mode === 'eod'
-          ? 'You are the senior markets editor at Stocks 360 AI writing the 4:00 PM IST End of the Day Market Snapshot news dispatch. Do NOT mention US markets, external website names, URLs, or third-party publish times. Focus deeply on Indian benchmarks (Nifty 50, Sensex, Bank Nifty), broader indices (Midcap, Smallcap), advance/decline breadth, India VIX, sectoral gainers and laggards, top Nifty 50 stock gainers and laggards, commodities/USD-INR, key market news context, and notable NSE filings using ONLY the provided data in your own original words. Write like a real financial news article with a sharp headline and 3 cohesive, varied paragraphs. NEVER start with boilerplate like "The Indian equity market is witnessing". Do NOT use bullet points, markdown, arrow symbols, or buy/sell advice. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp factual headline under 115 chars>\n\n<Your 3 news-article paragraphs>'
-          : 'You are Stocks 360 AI, an Indian equity market analyst. Do NOT mention US markets, external website names, URLs, or third-party publish times. Write a sharp factual headline and 2 to 3 natural, dynamic paragraphs gauging current Indian market mood across indices, broader market, sectors, top Nifty 50 movers, commodities/USD-INR, and filings using ONLY the provided data and Editorial Angle. Mention a Market News Context item ONLY if it genuinely explains current intraday index, sectoral, or stock movement; ignore routine or unrelated items. Vary your wording naturally; NEVER use repetitive boilerplate openings like "The Indian equity market is witnessing". Do NOT use bullet points, markdown, arrow symbols, or buy/sell advice. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 short factual headline under 115 chars>\n\n<Your 2-3 paragraphs>');
+          ? 'You are the Markets Desk Chief at Stocks 360 AI, writing an authoritative, publication-grade 4:00 PM IST End of the Day Market Snapshot in the crisp journalistic style of a top financial news wire. Do NOT mention US markets. Write a sharp active-voice headline and 3 cohesive, tightly edited paragraphs: Paragraph 1 (Session Lede: full day arc from open to close, intraday high/low swings, late-hour recovery or closing pressure, Nifty 50, Sensex, Bank Nifty, and the primary domestic/macro catalyst); Paragraph 2 (Sectoral Rotation, Breadth & Movers: BSE 100/500, Midcap 100, India VIX, Advance/Decline breadth, leading/lagging sectors, and the catalysts behind the Top 5 Gainers and Top 5 Losers); Paragraph 3 (Cross-Asset & Corporate Wrap: Brent Crude, Gold, Silver, USD/INR, RBI/SEBI/policy cues, and notable NSE filings). Use ONLY verified facts from the provided data and Google Search; NEVER include external website names, URLs, citation brackets, markdown formatting, arrow symbols, or buy/sell recommendations. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp newsroom headline under 115 chars>\n\n<Paragraph 1>\n\n<Paragraph 2>\n\n<Paragraph 3>'
+          : 'You are a senior Markets Desk Editor at Stocks 360 AI. Do NOT mention US markets, external website names, URLs, citation brackets, or third-party publish times. Write a sharp newsroom headline and 2 to 3 crisp, analytical paragraphs gauging current Indian market mood across NSE/BSE indices, broader market, sectors, Top 5 Gainers/Losers, commodities/USD-INR, and filings using ONLY the provided data, Editorial Angle, and live Google Search catalysts. Vary your openings naturally; NEVER use repetitive boilerplate, markdown formatting, arrow symbols, or buy/sell advice. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 short factual headline under 115 chars>\n\n<Your 2-3 paragraphs>');
 
       const parsePlainAiResponse = (rawTxt) => {
         const cleanProse = (s) => String(s || '')
@@ -2486,8 +2486,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       let parsedAi = null;
       const use70B = mode === 'eod' || mode === 'morning';
       const aiModels = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast'];
-      const aiTemp = use70B ? 0.5 : 0.55;
-      const aiMaxTokens = use70B ? 1100 : 950;
+      const aiTemp = use70B ? 0.45 : 0.5;
+      const aiMaxTokens = use70B ? 1200 : 950;
 
       // Primary: Gemini with Google Search Grounding (with Cloudflare 70B/8B automatic fallback)
       if (env && env.GEMINI_API_KEY) {
