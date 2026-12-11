@@ -11,6 +11,7 @@ document.addEventListener("DOMContentLoaded", function () {
   const badgeEl = document.getElementById("mm-mood-badge");
   const copyBtnEl = document.getElementById("mm-copy-btn");
   const copyStatusEl = document.getElementById("mm-copy-status");
+  const bylineEl = document.getElementById("mm-byline");
   const headlineEl = document.getElementById("mm-headline");
   let latestData = null;
 
@@ -27,6 +28,7 @@ document.addEventListener("DOMContentLoaded", function () {
   const globalGridEl = document.getElementById("mm-global-grid");
   const watchSecEl = document.getElementById("mm-stocks-watch-section");
   const watchListEl = document.getElementById("mm-stocks-watch-list");
+  const indicesSectorsSecEl = document.getElementById("mm-indices-sectors-section");
   const moversSecEl = document.getElementById("mm-movers-section");
   const breadthEl = document.getElementById("mm-breadth-label");
   const indicesBodyEl = document.getElementById("mm-indices-body");
@@ -120,6 +122,9 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!data) return "";
     const lines = [];
     lines.push(`${data.buttonLabel || "Market Mood"} | ${data.timestampLabel || data.updatedIst || ""}`);
+    if (data.mode === "morning" || data.mode === "eod") {
+      lines.push("Reviewed by Meenugula Gowrishankar");
+    }
     lines.push(`Mood: ${data.mood || "Range-Bound"}`);
     if (data.headline) lines.push("", data.headline);
     if (data.analysis) lines.push("", String(data.analysis).trim());
@@ -137,7 +142,7 @@ document.addEventListener("DOMContentLoaded", function () {
         lines.push(`- ${w.symbol}: ${w.note}`);
       });
     }
-    if (Array.isArray(md.indices) && md.indices.length > 0) {
+    if (data.mode !== "morning" && Array.isArray(md.indices) && md.indices.length > 0) {
       const b = md.breadth && md.breadth.adv != null && md.breadth.dec != null
         ? ` (Nifty 50 Breadth: ${md.breadth.adv} Advances / ${md.breadth.dec} Declines)`
         : "";
@@ -147,19 +152,19 @@ document.addEventListener("DOMContentLoaded", function () {
         lines.push(`- ${ix.name}: ${fmtVal(ix.last, isVix ? 2 : 0)} (${fmtPct(ix.changePct)})`);
       });
     }
-    if (Array.isArray(md.sectors) && md.sectors.length > 0) {
+    if (data.mode !== "morning" && Array.isArray(md.sectors) && md.sectors.length > 0) {
       lines.push("", "Sectoral Gainers & Laggards:");
       md.sectors.forEach(function (s) {
         lines.push(`- ${s.name}: ${fmtPct(s.changePct)}`);
       });
     }
-    if (Array.isArray(md.stockGainers) && md.stockGainers.length > 0) {
+    if (data.mode !== "morning" && Array.isArray(md.stockGainers) && md.stockGainers.length > 0) {
       lines.push("", "Top 5 Gainers:");
       md.stockGainers.forEach(function (s) {
         lines.push(`- ${s.symbol}: Rs ${fmtVal(s.last, 2)} (${fmtPct(s.changePct)})`);
       });
     }
-    if (Array.isArray(md.stockLosers) && md.stockLosers.length > 0) {
+    if (data.mode !== "morning" && Array.isArray(md.stockLosers) && md.stockLosers.length > 0) {
       lines.push("", "Top 5 Losers:");
       md.stockLosers.forEach(function (s) {
         lines.push(`- ${s.symbol}: Rs ${fmtVal(s.last, 2)} (${fmtPct(s.changePct)})`);
@@ -193,6 +198,9 @@ document.addEventListener("DOMContentLoaded", function () {
       badgeEl.style.background = palette.bg;
       badgeEl.style.color = palette.color;
       badgeEl.style.borderColor = palette.border;
+    }
+    if (bylineEl) {
+      bylineEl.hidden = !(data.mode === "morning" || data.mode === "eod");
     }
     if (headlineEl) {
       headlineEl.textContent = data.headline || "";
@@ -239,6 +247,11 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     }
 
+    const isMorning = data.mode === "morning";
+    if (indicesSectorsSecEl) {
+      indicesSectorsSecEl.hidden = isMorning;
+      indicesSectorsSecEl.style.display = isMorning ? "none" : "grid";
+    }
     if (breadthEl && md.breadth && md.breadth.adv != null && md.breadth.dec != null) {
       breadthEl.textContent = `Nifty 50 Breadth: ${md.breadth.adv} Advances / ${md.breadth.dec} Declines`;
     }
@@ -284,7 +297,9 @@ document.addEventListener("DOMContentLoaded", function () {
     const hasGainers = Array.isArray(md.stockGainers) && md.stockGainers.length > 0;
     const hasLosers = Array.isArray(md.stockLosers) && md.stockLosers.length > 0;
     if (moversSecEl) {
-      moversSecEl.hidden = !(hasGainers || hasLosers);
+      const showMovers = !isMorning && (hasGainers || hasLosers);
+      moversSecEl.hidden = !showMovers;
+      moversSecEl.style.display = showMovers ? "grid" : "none";
     }
     renderMovers(gainersListEl, md.stockGainers);
     renderMovers(losersListEl, md.stockLosers);
