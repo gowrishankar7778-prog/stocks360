@@ -48,29 +48,29 @@
     </div>
   </nav>
 
-  <main id="main-content" tabindex="-1" style="padding: 20px 0 40px 0;">
-    <div class="container">
+  <main id="main-content" tabindex="-1" style="padding: 20px 0 44px 0;">
+    <div class="container" style="max-width: 920px;">
       <div style="margin-bottom: 12px;">
         <a href="index.html" style="font-size: 0.88rem; font-weight: 700; color: #1d4ed8; text-decoration: none;">Back to Home</a>
       </div>
 
-      <section id="mm-dispatch" aria-labelledby="mm-page-title" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; padding:20px 22px; margin-bottom:18px; box-shadow:0 1px 4px rgba(15,23,42,0.04);">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px; padding-bottom:10px; border-bottom:1px solid #e2e8f0;">
+      <section id="mm-dispatch" aria-labelledby="mm-page-title" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; padding:26px 28px; margin-bottom:20px; box-shadow:0 2px 8px rgba(15,23,42,0.04);">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:14px; padding-bottom:14px; border-bottom:2px solid #e2e8f0;">
           <div>
-            <h1 id="mm-page-title" tabindex="-1" style="margin:0; font-size:1.35rem; color:#0f172a; line-height:1.3; outline:none;">Market Mood</h1>
-            <p id="mm-timestamp" style="margin:4px 0 0 0; font-size:0.84rem; font-weight:600; color:#475569;">Loading latest market briefing...</p>
+            <h1 id="mm-page-title" tabindex="-1" style="margin:0; font-size:1.45rem; font-weight:800; color:#0f172a; line-height:1.25; letter-spacing:-0.01em; outline:none;">Market Mood</h1>
+            <p id="mm-timestamp" style="margin:6px 0 0 0; font-size:0.84rem; font-weight:600; color:#475569;">Loading latest market briefing...</p>
           </div>
           <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
-            <span id="mm-mood-badge" style="font-size:0.82rem; font-weight:700; padding:4px 12px; border-radius:999px; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1;">Loading</span>
+            <span id="mm-mood-badge" style="font-size:0.8rem; font-weight:700; padding:4px 12px; border-radius:999px; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1;">Loading</span>
             <button type="button" id="mm-copy-btn" style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:5px 12px; font-size:0.82rem; font-weight:700; color:#1d4ed8; cursor:pointer; font-family:inherit;">Copy Market Mood</button>
             <span id="mm-copy-status" aria-live="polite" style="font-size:0.8rem; font-weight:600; color:#15803d;"></span>
           </div>
         </div>
 
         <article aria-live="polite">
-          <p id="mm-byline" hidden style="margin:0 0 8px 0; font-size:0.84rem; font-weight:700; color:#475569;">Reviewed by Meenugula Gowrishankar</p>
-          <h2 id="mm-headline" style="margin:0 0 12px 0; font-size:1.08rem; font-weight:800; color:#1e3a8a; line-height:1.4;"></h2>
-          <div id="mm-article-body" style="display:flex; flex-direction:column; gap:12px; font-size:0.95rem; color:#1e293b; line-height:1.65;">
+          <p id="mm-byline" hidden style="margin:0 0 10px 0; font-size:0.84rem; font-weight:700; color:#475569; letter-spacing:0.01em;">Reviewed by Meenugula Gowrishankar</p>
+          <h2 id="mm-headline" style="margin:0 0 16px 0; font-size:1.22rem; font-weight:800; color:#0f172a; line-height:1.35;"></h2>
+          <div id="mm-article-body" style="display:flex; flex-direction:column; gap:15px; font-size:1rem; color:#1e293b; line-height:1.75;">
             <p style="margin:0;">Fetching the latest AI market briefing...</p>
           </div>
         </article>
@@ -158,6 +158,6 @@
   <script src="js/auth.js?v=107"></script>
   <script src="js/accessibility.js?v=102"></script>
   <script src="js/smart-assist.js?v=102"></script>
-  <script src="js/market-mood.js?v=13"></script>
+  <script src="js/market-mood.js?v=14"></script>
 </body>
 </html>

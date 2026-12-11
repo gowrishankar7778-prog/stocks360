@@ -170,7 +170,7 @@ document.addEventListener("DOMContentLoaded", function () {
         lines.push(`- ${s.symbol}: Rs ${fmtVal(s.last, 2)} (${fmtPct(s.changePct)})`);
       });
     }
-    if (Array.isArray(md.commoditiesFx) && md.commoditiesFx.length > 0) {
+    if (data.mode !== "morning" && Array.isArray(md.commoditiesFx) && md.commoditiesFx.length > 0) {
       lines.push("", "Commodities & USD/INR:");
       md.commoditiesFx.forEach(function (c) {
         const valStr = typeof c.last === "number" ? `${c.unit}${c.last.toFixed(2)}` : "N/A";
@@ -217,19 +217,10 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     const md = data.marketData || {};
-    if (globalSecEl && globalGridEl) {
-      const cues = data.mode === "morning" && Array.isArray(md.globalCues) ? md.globalCues : [];
-      if (cues.length > 0) {
-        globalSecEl.hidden = false;
-        globalGridEl.innerHTML = cues.map(function (c) {
-          return `<div style="padding:10px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px;">
-            <div style="font-size:0.8rem; font-weight:700; color:#475569;">${esc(c.name)}</div>
-            <div style="font-size:1rem; font-weight:800; color:#0f172a; margin-top:2px;">${fmtVal(c.last, 0)} <span style="font-size:0.86rem; color:${pctColor(c.changePct)};">${fmtPct(c.changePct)}</span></div>
-          </div>`;
-        }).join("");
-      } else {
-        globalSecEl.hidden = true;
-      }
+    const isMorning = data.mode === "morning";
+    if (globalSecEl) {
+      globalSecEl.hidden = true;
+      globalSecEl.style.display = "none";
     }
 
     if (watchSecEl && watchListEl) {
@@ -247,7 +238,6 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     }
 
-    const isMorning = data.mode === "morning";
     if (indicesSectorsSecEl) {
       indicesSectorsSecEl.hidden = isMorning;
       indicesSectorsSecEl.style.display = isMorning ? "none" : "grid";
@@ -305,9 +295,10 @@ document.addEventListener("DOMContentLoaded", function () {
     renderMovers(losersListEl, md.stockLosers);
 
     if (commSecEl && commGridEl) {
-      const commList = Array.isArray(md.commoditiesFx) ? md.commoditiesFx : [];
+      const commList = !isMorning && Array.isArray(md.commoditiesFx) ? md.commoditiesFx : [];
       if (commList.length > 0) {
         commSecEl.hidden = false;
+        commSecEl.style.display = "block";
         commGridEl.innerHTML = commList.map(function (c) {
           const valStr = typeof c.last === "number" ? `${esc(c.unit)}${c.last.toFixed(2)}` : "N/A";
           return `<div style="padding:10px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px;">
@@ -317,6 +308,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }).join("");
       } else {
         commSecEl.hidden = true;
+        commSecEl.style.display = "none";
       }
     }
 
