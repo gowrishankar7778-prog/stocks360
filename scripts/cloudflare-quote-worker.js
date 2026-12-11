@@ -2183,36 +2183,42 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const needFiiDii = mode === 'morning' || mode === 'eod';
       const fetchFiiDiiContext = async () => {
         if (!needFiiDii) return null;
+        const parseNseFiiDateIso = (ds) => {
+          const m = String(ds || '').trim().match(/^(\d{2})-([A-Za-z]{3})-(\d{4})$/);
+          if (!m) return '';
+          const mm = { JAN: '01', FEB: '02', MAR: '03', APR: '04', MAY: '05', JUN: '06', JUL: '07', AUG: '08', SEP: '09', OCT: '10', NOV: '11', DEC: '12' }[m[2].toUpperCase()];
+          return mm ? `${m[3]}-${mm}-${m[1]}` : '';
+        };
         try {
-          const pulseRes = await fetch('https://www.stocks360.in/data/market-pulse.json', { signal: AbortSignal.timeout(4000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-          const latest = pulseRes && pulseRes.fiiDiiLatest ? pulseRes.fiiDiiLatest : null;
-          if (latest && latest.date === istInfo.eodDateKey) return latest;
-          if (mode === 'eod' && istInfo.eodPhase === 'final') {
-            const nseFii = await fetch('https://www.nseindia.com/api/fiidiiTradeReact', { headers: nseHeaders, signal: AbortSignal.timeout(4000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-            if (Array.isArray(nseFii) && nseFii.length > 0) {
-              let fiiNet = null;
-              let diiNet = null;
-              let dtStr = '';
-              for (const row of nseFii) {
-                const cat = String(row.category || '').toUpperCase();
-                if (!dtStr && row.date) dtStr = String(row.date).trim();
-                const nv = parseFloat(String(row.netValue || '').replace(/,/g, ''));
-                if (Number.isFinite(nv)) {
-                  if (cat.includes('FII') || cat.includes('FPI')) fiiNet = nv;
-                  else if (cat.includes('DII')) diiNet = nv;
-                }
-              }
-              if (fiiNet !== null || diiNet !== null) {
-                return {
-                  dateDisplay: dtStr || istInfo.eodDisplayDate,
-                  fii: fiiNet !== null ? { netCr: fiiNet } : null,
-                  dii: diiNet !== null ? { netCr: diiNet } : null,
-                  combinedNetCr: Number(((fiiNet || 0) + (diiNet || 0)).toFixed(2))
-                };
+          const nseFii = await fetch('https://www.nseindia.com/api/fiidiiTradeReact', { headers: { ...nseHeaders, Referer: 'https://www.nseindia.com/reports/fii-dii' }, signal: AbortSignal.timeout(4500) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+          if (Array.isArray(nseFii) && nseFii.length > 0) {
+            let fiiNet = null;
+            let diiNet = null;
+            let dtStr = '';
+            for (const row of nseFii) {
+              const cat = String(row.category || '').toUpperCase();
+              if (!dtStr && row.date) dtStr = String(row.date).trim();
+              const nv = parseFloat(String(row.netValue || '').replace(/,/g, ''));
+              if (Number.isFinite(nv)) {
+                if (cat.includes('FII') || cat.includes('FPI')) fiiNet = nv;
+                else if (cat.includes('DII')) diiNet = nv;
               }
             }
+            const isoDt = parseNseFiiDateIso(dtStr);
+            if ((fiiNet !== null || diiNet !== null) && (mode === 'morning' || isoDt === istInfo.eodDateKey)) {
+              return {
+                date: isoDt || istInfo.eodDateKey,
+                dateDisplay: dtStr || istInfo.eodDisplayDate,
+                fii: fiiNet !== null ? { netCr: fiiNet } : null,
+                dii: diiNet !== null ? { netCr: diiNet } : null,
+                combinedNetCr: Number(((fiiNet || 0) + (diiNet || 0)).toFixed(2))
+              };
+            }
           }
-          return latest;
+          const pulseRes = await fetch('https://www.stocks360.in/data/market-pulse.json', { signal: AbortSignal.timeout(4000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+          const latest = pulseRes && pulseRes.fiiDiiLatest ? pulseRes.fiiDiiLatest : null;
+          if (latest && (mode === 'morning' || latest.date === istInfo.eodDateKey)) return latest;
+          return null;
         } catch (_) {
           return null;
         }
