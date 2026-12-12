@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-11T13:30:39.158Z",
+  "updatedAt": "2026-12-12T13:51:36.449Z",
   "source": "Official NSE SEBI PIT V2.0 Insider Trading Disclosures (XBRL)",
   "latestTradeDate": "11-DEC-2026",
   "availableDates": [
@@ -941,7 +941,7 @@
     "22-FEB-2016",
     "22-DEC-2015"
   ],
-  "totalDeals": 4027,
+  "totalDeals": 4034,
   "deals": [
     {
       "date": "11-DEC-2026",
@@ -956,6 +956,20 @@
       "price": 1091.59,
       "valueCr": 77.2,
       "postPct": 0.03
+    },
+    {
+      "date": "11-DEC-2026",
+      "symbol": "GOKEX",
+      "companyName": "Gokaldas Exports Limited",
+      "clientName": "Sivaramakrishnan Ganapathi",
+      "category": "Director",
+      "mode": "Market Purchase",
+      "dealType": "Director • Market Purchase",
+      "side": "BUY",
+      "quantity": 457000,
+      "price": 863.58,
+      "valueCr": 39.47,
+      "postPct": 2.53
     },
     {
       "date": "11-DEC-2026",
@@ -1026,6 +1040,20 @@
       "price": 611.48,
       "valueCr": 7.03,
       "postPct": 0.18
+    },
+    {
+      "date": "11-DEC-2026",
+      "symbol": "KAPSTON",
+      "companyName": "KAPSTON SERVICES LIMITED",
+      "clientName": "SRIKANTH KODALI",
+      "category": "Promoter",
+      "mode": "Market Sale",
+      "dealType": "Promoter • Market Sale",
+      "side": "SELL",
+      "quantity": 343638,
+      "price": 151.02,
+      "valueCr": 5.19,
+      "postPct": 62.68
     },
     {
       "date": "11-DEC-2026",
@@ -1113,6 +1141,20 @@
     },
     {
       "date": "11-DEC-2026",
+      "symbol": "RUBICON",
+      "companyName": "RUBICON RESEARCH LIMITED",
+      "clientName": "Sagar Pradeep Oak",
+      "category": "Employee",
+      "mode": "Market Sale",
+      "dealType": "Employee • Market Sale",
+      "side": "SELL",
+      "quantity": 7357,
+      "price": 1993.41,
+      "valueCr": 1.47,
+      "postPct": 0.11
+    },
+    {
+      "date": "11-DEC-2026",
       "symbol": "ECLERX",
       "companyName": "eClerx Services Ltd",
       "clientName": "Eclerx Employee Welfare",
@@ -1124,6 +1166,20 @@
       "price": 1583.98,
       "valueCr": 1.46,
       "postPct": 2.75
+    },
+    {
+      "date": "11-DEC-2026",
+      "symbol": "RUBICON",
+      "companyName": "RUBICON RESEARCH LIMITED",
+      "clientName": "Girish Subramaniam Iyer",
+      "category": "Employee",
+      "mode": "Market Sale",
+      "dealType": "Employee • Market Sale",
+      "side": "SELL",
+      "quantity": 6000,
+      "price": 1965.09,
+      "valueCr": 1.18,
+      "postPct": 0.02
     },
     {
       "date": "11-DEC-2026",
@@ -1208,6 +1264,20 @@
       "price": 1267.7,
       "valueCr": 0.63,
       "postPct": 0
+    },
+    {
+      "date": "11-DEC-2026",
+      "symbol": "AURUM",
+      "companyName": "Aurum PropTech Limited",
+      "clientName": "Aurum RealEstate Developers Limited",
+      "category": "Promoter",
+      "mode": "Market Purchase",
+      "dealType": "Promoter • Market Purchase",
+      "side": "BUY",
+      "quantity": 21143,
+      "price": 221.19,
+      "valueCr": 0.47,
+      "postPct": 38.31
     },
     {
       "date": "11-DEC-2026",
@@ -1407,6 +1477,20 @@
     },
     {
       "date": "11-DEC-2026",
+      "symbol": "FUSIONCX",
+      "companyName": "Fusion CX Limited",
+      "clientName": "Sabir Ali",
+      "category": "Designated Person",
+      "mode": "Market Sale",
+      "dealType": "Designated Person • Market Sale",
+      "side": "SELL",
+      "quantity": 3300,
+      "price": 295,
+      "valueCr": 0.1,
+      "postPct": 0
+    },
+    {
+      "date": "11-DEC-2026",
       "symbol": "WHIRLPOOL",
       "companyName": "WHIRLPOOL OF INDIA LIMITED",
       "clientName": "Employees Welfare Trust of Whirlpool of India Limited",
@@ -1488,6 +1572,20 @@
       "price": 45.25,
       "valueCr": 0.03,
       "postPct": 11.11
+    },
+    {
+      "date": "11-DEC-2026",
+      "symbol": "FUSIONCX",
+      "companyName": "Fusion CX Limited",
+      "clientName": "Sabir Ali",
+      "category": "Designated Person",
+      "mode": "Market Sale",
+      "dealType": "Designated Person • Market Sale",
+      "side": "SELL",
+      "quantity": 1300,
+      "price": 257,
+      "valueCr": 0.03,
+      "postPct": 0
     },
     {
       "date": "11-DEC-2026",
