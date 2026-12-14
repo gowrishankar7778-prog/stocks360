@@ -3890,6 +3890,9 @@ document.addEventListener("DOMContentLoaded", function () {
     const qaItems = Array.isArray(summary.qaHighlights)
       ? summary.qaHighlights.map((q) => `<li style="margin-bottom:4px;">${escapeHtml(q)}</li>`).join("")
       : "";
+    const riskItems = Array.isArray(summary.risks)
+      ? summary.risks.map((r) => `<li style="margin-bottom:4px;">${escapeHtml(r)}</li>`).join("")
+      : "";
     return `
       <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
         <strong style="color:#0f172a; font-size:0.95rem;">${escapeHtml(summary.headline || "Concall Summary")}</strong>
@@ -3897,6 +3900,7 @@ document.addEventListener("DOMContentLoaded", function () {
       </div>
       ${takeaways ? `<div style="margin-bottom:8px;"><div style="font-weight:700; color:#1e293b; margin-bottom:4px;">Key Takeaways</div><ul style="margin:0; padding-left:18px;">${takeaways}</ul></div>` : ""}
       ${summary.guidance ? `<div style="margin-bottom:8px;"><span style="font-weight:700; color:#1e293b;">Management Outlook:</span> ${escapeHtml(summary.guidance)}</div>` : ""}
+      ${riskItems ? `<div style="margin-bottom:8px;"><div style="font-weight:700; color:#1e293b; margin-bottom:4px;">Key Risks &amp; Headwinds</div><ul style="margin:0; padding-left:18px;">${riskItems}</ul></div>` : ""}
       ${qaItems ? `<div><div style="font-weight:700; color:#1e293b; margin-bottom:4px;">Q&amp;A / Presentation Highlights</div><ul style="margin:0; padding-left:18px;">${qaItems}</ul></div>` : ""}
     `;
   }

@@ -479,7 +479,7 @@ export default {
           .map((b) => b.toString(16).padStart(2, '0'))
           .join('')
           .slice(0, 12);
-        const kvKey = `concall:v3:${symbol}:${quarter.replace(/\s+/g, '')}:${urlHash}`;
+        const kvKey = `concall:v4:${symbol}:${quarter.replace(/\s+/g, '')}:${urlHash}`;
 
         if (env && env.TTS_AUDIO_KV) {
           const cached = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
@@ -515,15 +515,31 @@ export default {
         }
 
         const summaryPrompt =
-          `Analyze this official ${quarter} earnings call / investor presentation PDF for ${companyName} (${symbol}). ` +
+          `Analyze this official ${quarter} earnings call / investor presentation PDF for ${companyName} (${symbol}) so an investor gets the complete institutional gist without needing to read the full PDF. ` +
+          `Be proportional to actual substance: if a topic (such as capex or risks) is not discussed, keep it brief or omit padding—never invent numbers or guidance. ` +
           `Return ONLY compact valid JSON (no markdown fences, no extra text) with these exact keys:\n` +
           `{\n` +
-          `  "headline": "1-sentence core takeaway",\n` +
+          `  "headline": "1 sharp executive sentence capturing the quarter's core takeaway",\n` +
           `  "sentiment": "Positive" | "Neutral" | "Cautious",\n` +
-          `  "keyTakeaways": ["3 to 4 concise factual bullet points with numbers from the filing"],\n` +
-          `  "guidance": "1 concise sentence on management outlook/guidance or Not explicitly stated",\n` +
-          `  "qaHighlights": ["2 concise key analyst Q&A points or presentation highlights"]\n` +
+          `  "keyTakeaways": ["4 to 6 comprehensive factual bullet points with exact revenue/margin/PAT/volume/segment numbers from the filing"],\n` +
+          `  "guidance": "2 to 3 concise sentences on management outlook, margin/growth guidance, capex, order book, or Not explicitly stated",\n` +
+          `  "risks": ["2 to 3 concise factual bullets on headwinds, pricing pressure, or risks flagged on the call (empty array if none stated)"],\n` +
+          `  "qaHighlights": ["4 to 5 sharp analyst Q&A points and management's exact responses or presentation highlights"]\n` +
           `}`;
+
+        const buildConcallSpokenScript = (parsed) => {
+          const parts = [
+            `${companyName} ${quarter} concall summary.`,
+            parsed.headline || '',
+            Array.isArray(parsed.keyTakeaways) && parsed.keyTakeaways.length ? parsed.keyTakeaways.join('. ') : '',
+            parsed.guidance ? `Management outlook: ${parsed.guidance}` : '',
+            Array.isArray(parsed.risks) && parsed.risks.length ? `Key risks: ${parsed.risks.join('. ')}` : '',
+            Array.isArray(parsed.qaHighlights) && parsed.qaHighlights.length
+              ? `Key highlights: ${parsed.qaHighlights.join('. ')}`
+              : ''
+          ];
+          return parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+        };
 
         let summaryObj = null;
         let provider = '';
@@ -537,51 +553,46 @@ export default {
             extractedLen = extractedText ? extractedText.length : 0;
             if (extractedLen >= 1800) {
               const clipped =
-                extractedLen > 18000
-                  ? `${extractedText.slice(1500, 13000)}\n...\n${extractedText.slice(-3000)}`
-                  : extractedText.slice(0, 14000);
+                extractedLen > 24000
+                  ? `${extractedText.slice(0, 11000)}\n...\n${extractedText.slice(-13000)}`
+                  : extractedText.slice(0, 24000);
+              const baseCfTokens = extractedLen < 8000 ? 1400 : (extractedLen <= 20000 ? 2000 : 2500);
               const aiModels = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast'];
               for (const modelId of aiModels) {
-                try {
-                  const aiRes = await env.AI.run(modelId, {
-                    messages: [
-                      {
-                        role: 'system',
-                        content:
-                          'You are a strict institutional equity analyst. ONLY report numbers, percentages, and guidance that appear verbatim in SOURCE DOCUMENT TEXT. Never guess or invent financial figures from memory. Output only valid JSON.'
-                      },
-                      { role: 'user', content: `${summaryPrompt}\n\nSOURCE DOCUMENT TEXT:\n${clipped}` }
-                    ],
-                    temperature: 0.05,
-                    max_tokens: 1200
-                  });
-                  const rawVal = aiRes && (aiRes.response !== undefined ? aiRes.response : aiRes.text);
-                  let parsed = rawVal && typeof rawVal === 'object' ? rawVal : null;
-                  const rawText = typeof rawVal === 'string' ? rawVal.trim() : '';
-                  if (!parsed && rawText) {
-                    const match = rawText.match(/\{[\s\S]*\}/);
-                    if (match) parsed = JSON.parse(match[0]);
-                  }
-                  if (parsed && Array.isArray(parsed.keyTakeaways) && parsed.keyTakeaways.length > 0) {
-                    if (!parsed.spokenScript) {
-                      const parts = [
-                        `${companyName} ${quarter} concall summary.`,
-                        parsed.headline || '',
-                        parsed.keyTakeaways.join('. '),
-                        parsed.guidance ? `Management outlook: ${parsed.guidance}` : '',
-                        Array.isArray(parsed.qaHighlights) && parsed.qaHighlights.length
-                          ? `Key highlights: ${parsed.qaHighlights.join('. ')}`
-                          : ''
-                      ];
-                      parsed.spokenScript = parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+                for (const tokenBudget of [baseCfTokens, Math.min(3400, baseCfTokens + 800)]) {
+                  try {
+                    const aiRes = await env.AI.run(modelId, {
+                      messages: [
+                        {
+                          role: 'system',
+                          content:
+                            'You are a strict institutional equity analyst. ONLY report numbers, percentages, and guidance that appear verbatim in SOURCE DOCUMENT TEXT. Never guess or invent financial figures from memory. Output only valid JSON.'
+                        },
+                        { role: 'user', content: `${summaryPrompt}\n\nSOURCE DOCUMENT TEXT:\n${clipped}` }
+                      ],
+                      temperature: 0.05,
+                      max_tokens: tokenBudget
+                    });
+                    const rawVal = aiRes && (aiRes.response !== undefined ? aiRes.response : aiRes.text);
+                    let parsed = rawVal && typeof rawVal === 'object' ? rawVal : null;
+                    const rawText = typeof rawVal === 'string' ? rawVal.trim() : '';
+                    if (!parsed && rawText) {
+                      const match = rawText.match(/\{[\s\S]*\}/);
+                      if (match) parsed = JSON.parse(match[0]);
                     }
-                    summaryObj = parsed;
-                    provider = `cloudflare-workers-ai (${modelId.split('/').pop()})`;
-                    break;
+                    if (parsed && Array.isArray(parsed.keyTakeaways) && parsed.keyTakeaways.length > 0) {
+                      if (!parsed.spokenScript) {
+                        parsed.spokenScript = buildConcallSpokenScript(parsed);
+                      }
+                      summaryObj = parsed;
+                      provider = `cloudflare-workers-ai (${modelId.split('/').pop()})`;
+                      break;
+                    }
+                  } catch (mErr) {
+                    debugCf = `${modelId}: ${String((mErr && mErr.message) || mErr)}`;
                   }
-                } catch (mErr) {
-                  debugCf = `${modelId}: ${String((mErr && mErr.message) || mErr)}`;
                 }
+                if (summaryObj) break;
               }
             } else {
               debugCf = `Extracted text too short (${extractedLen})`;
@@ -600,43 +611,55 @@ export default {
             bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
           }
           const base64Pdf = btoa(bin);
-          const gemRes = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
-            {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                Referer: 'https://stocks360.in/'
-              },
-              body: JSON.stringify({
-                contents: [
-                  {
-                    role: 'user',
-                    parts: [
-                      { text: summaryPrompt },
-                      { inline_data: { mime_type: 'application/pdf', data: base64Pdf } }
-                    ]
-                  }
-                ],
-                generationConfig: { temperature: 0.15, maxOutputTokens: 1200 }
-              })
-            }
-          );
-          if (gemRes.ok) {
-            const gemJson = await gemRes.json().catch(() => null);
-            const rawText = gemJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-            const match = rawText.match(/\{[\s\S]*\}/);
-            if (match) {
-              const parsed = JSON.parse(match[0]);
-              if (parsed && parsed.spokenScript && Array.isArray(parsed.keyTakeaways)) {
-                summaryObj = parsed;
-                provider = 'gemini-pdf';
+          const baseGemTokens = pdfBuf.byteLength < 500000 ? 1600 : (pdfBuf.byteLength <= 1500000 ? 2200 : 2800);
+          for (const gemBudget of [baseGemTokens, Math.min(3600, baseGemTokens + 800)]) {
+            const gemRes = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
+              {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Referer: 'https://stocks360.in/'
+                },
+                body: JSON.stringify({
+                  contents: [
+                    {
+                      role: 'user',
+                      parts: [
+                        { text: summaryPrompt },
+                        { inline_data: { mime_type: 'application/pdf', data: base64Pdf } }
+                      ]
+                    }
+                  ],
+                  generationConfig: { temperature: 0.15, maxOutputTokens: gemBudget }
+                })
               }
+            );
+            if (gemRes.ok) {
+              const gemJson = await gemRes.json().catch(() => null);
+              const finishReason = gemJson?.candidates?.[0]?.finishReason || '';
+              const rawText = gemJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+              const match = rawText.match(/\{[\s\S]*\}/);
+              if (match) {
+                try {
+                  const parsed = JSON.parse(match[0]);
+                  if (parsed && Array.isArray(parsed.keyTakeaways) && parsed.keyTakeaways.length > 0) {
+                    if (!parsed.spokenScript) parsed.spokenScript = buildConcallSpokenScript(parsed);
+                    summaryObj = parsed;
+                    provider = 'gemini-pdf';
+                    break;
+                  }
+                } catch (_) {
+                  debugGemini = `Gemini JSON parse failed (${finishReason})`;
+                }
+              } else {
+                debugGemini = `Gemini returned no JSON (${finishReason})`;
+              }
+              if (finishReason !== 'MAX_TOKENS') break;
             } else {
-              debugGemini = 'Gemini returned no JSON';
+              debugGemini = `Gemini HTTP ${gemRes.status}`;
+              break;
             }
-          } else {
-            debugGemini = `Gemini HTTP ${gemRes.status}`;
           }
         }
 
@@ -2594,7 +2617,16 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const use70B = mode === 'eod' || mode === 'morning';
       const aiModels = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast'];
       const aiTemp = use70B ? 0.5 : 0.55;
-      const aiMaxTokens = use70B ? 1200 : 950;
+      const eventDensityScore =
+        (typeof niftyPct === 'number' && Math.abs(niftyPct) >= 0.75 ? 1 : 0) +
+        (typeof vixPct === 'number' && Math.abs(vixPct) >= 2.5 ? 1 : 0) +
+        (annList.length >= 3 ? 1 : 0) +
+        (Array.isArray(rssSnippets) && rssSnippets.length >= 4 ? 1 : 0) +
+        (mode === 'eod' && istInfo.eodPhase === 'final' ? 1 : 0);
+      const aiMaxTokens = use70B
+        ? (eventDensityScore >= 2 ? 1750 : 1350)
+        : (eventDensityScore >= 2 ? 1250 : 850);
+      const proportionalRule = '\nBe proportional to actual substance: keep quiet sessions tight and concise, and expand naturally only when multiple verified catalysts or filings warrant it.';
 
       // Primary: Gemini with Google Search Grounding (with Cloudflare 70B/8B automatic fallback)
       if (env && env.GEMINI_API_KEY) {
@@ -2605,21 +2637,32 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
             : (mode === 'eod'
               ? '\n\nUse Google Search to explain the key domestic catalysts behind today\'s NSE/BSE session, sectoral rotation, and Top 5 Gainers/Losers, plus any RBI/SEBI/macro developments and late-hour closing dynamics. Never mention US market performance, external website names, URLs, or citation brackets.'
               : '\n\nUse Google Search to identify the real-time catalysts explaining why today\'s leading/lagging sectors and Top 5 Gainers/Losers are moving right now (such as RBI/SEBI news, contract wins, earnings, or brokerage actions). Never mention US market performance, external website names, URLs, or citation brackets.');
-          const gRes = await fetch(gUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: aiSys + searchHint }] },
-              contents: [{ role: 'user', parts: [{ text: dataPrompt }] }],
-              tools: [{ google_search: {} }],
-              generationConfig: { temperature: aiTemp, maxOutputTokens: aiMaxTokens }
-            })
-          });
-          if (gRes.ok) {
-            const gData = await gRes.json();
-            const gParts = gData && gData.candidates?.[0]?.content?.parts;
-            const gTxt = Array.isArray(gParts) ? gParts.map((p) => p && p.text ? p.text : '').join('\n') : '';
-            parsedAi = parsePlainAiResponse(gTxt);
+          for (const gBudget of [aiMaxTokens, Math.min(2400, aiMaxTokens + 600)]) {
+            const gRes = await fetch(gUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: aiSys + proportionalRule + searchHint }] },
+                contents: [{ role: 'user', parts: [{ text: dataPrompt }] }],
+                tools: [{ google_search: {} }],
+                generationConfig: { temperature: aiTemp, maxOutputTokens: gBudget }
+              })
+            });
+            if (gRes.ok) {
+              const gData = await gRes.json();
+              const gFinish = gData?.candidates?.[0]?.finishReason || '';
+              const gParts = gData && gData.candidates?.[0]?.content?.parts;
+              const gTxt = Array.isArray(gParts) ? gParts.map((p) => p && p.text ? p.text : '').join('\n') : '';
+              const candidate = parsePlainAiResponse(gTxt);
+              if (candidate) {
+                parsedAi = candidate;
+                if (gFinish !== 'MAX_TOKENS') break;
+              } else if (gFinish !== 'MAX_TOKENS') {
+                break;
+              }
+            } else {
+              break;
+            }
           }
         } catch (_) {}
       }
@@ -2629,7 +2672,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           try {
             const aiRes = await env.AI.run(modelId, {
               messages: [
-                { role: 'system', content: aiSys },
+                { role: 'system', content: aiSys + proportionalRule },
                 { role: 'user', content: dataPrompt }
               ],
               temperature: aiTemp,
