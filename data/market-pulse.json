@@ -1,22 +1,37 @@
 {
-  "updatedAt": "2026-12-12T13:51:41.804Z",
+  "updatedAt": "2026-12-14T06:27:56.092Z",
   "source": "Official NSE & BSE Market Data, FII/DII, Indices, Price Bands, and Derivatives Records",
   "fiiDiiLatest": {
-    "date": "2026-12-10",
-    "dateDisplay": "10-Dec-2026",
+    "date": "2026-12-11",
+    "dateDisplay": "11-Dec-2026",
     "fii": {
-      "buyCr": 19896.43,
-      "sellCr": 14910.87,
-      "netCr": 4985.56
+      "buyCr": 13120.61,
+      "sellCr": 13565.06,
+      "netCr": -444.45
     },
     "dii": {
-      "buyCr": 18962.28,
-      "sellCr": 15017.89,
-      "netCr": 3944.39
+      "buyCr": 15314.1,
+      "sellCr": 14041.78,
+      "netCr": 1272.32
     },
-    "combinedNetCr": 8929.95
+    "combinedNetCr": 827.87
   },
   "fiiDiiHistory": [
+    {
+      "date": "2026-12-11",
+      "dateDisplay": "11-Dec-2026",
+      "fii": {
+        "buyCr": 13120.61,
+        "sellCr": 13565.06,
+        "netCr": -444.45
+      },
+      "dii": {
+        "buyCr": 15314.1,
+        "sellCr": 14041.78,
+        "netCr": 1272.32
+      },
+      "combinedNetCr": 827.87
+    },
     {
       "date": "2026-12-10",
       "dateDisplay": "10-Dec-2026",
@@ -419,7 +434,7 @@
       "low": 11559.85,
       "previousClose": 11744.85,
       "yearHigh": 13931.35,
-      "yearLow": 10331.5,
+      "yearLow": 10456.75,
       "pe": 13.77,
       "pb": 2.48,
       "dy": 1.56
@@ -545,7 +560,7 @@
     },
     {
       "index": "NIFTY 10 YR BENCHMARK G-SEC",
-      "key": "BROAD MARKET INDICES",
+      "key": "FIXED INCOME INDICES",
       "tradeDate": "2026-12-11",
       "last": 2664.53,
       "variation": 5.65,
@@ -562,7 +577,7 @@
     },
     {
       "index": "NIFTY 10 YR BENCHMARK G-SEC (CLEAN PRICE)",
-      "key": "BROAD MARKET INDICES",
+      "key": "FIXED INCOME INDICES",
       "tradeDate": "2026-12-11",
       "last": 852.01,
       "variation": 1.65,
@@ -613,7 +628,7 @@
     },
     {
       "index": "NIFTY 11-15 YR G-SEC INDEX",
-      "key": "BROAD MARKET INDICES",
+      "key": "FIXED INCOME INDICES",
       "tradeDate": "2026-12-11",
       "last": 3382.46,
       "variation": 8.49,
@@ -630,7 +645,7 @@
     },
     {
       "index": "NIFTY 15 YR AND ABOVE G-SEC INDEX",
-      "key": "BROAD MARKET INDICES",
+      "key": "FIXED INCOME INDICES",
       "tradeDate": "2026-12-11",
       "last": 3579.18,
       "variation": 15.6,
@@ -681,7 +696,7 @@
     },
     {
       "index": "NIFTY 4-8 YR G-SEC INDEX",
-      "key": "BROAD MARKET INDICES",
+      "key": "FIXED INCOME INDICES",
       "tradeDate": "2026-12-11",
       "last": 3338.89,
       "variation": 5.5,
@@ -749,7 +764,7 @@
     },
     {
       "index": "NIFTY 8-13 YR G-SEC",
-      "key": "BROAD MARKET INDICES",
+      "key": "FIXED INCOME INDICES",
       "tradeDate": "2026-12-11",
       "last": 3044.88,
       "variation": 6.51,
@@ -851,7 +866,7 @@
     },
     {
       "index": "NIFTY BHARAT BOND INDEX - APRIL 2030",
-      "key": "BROAD MARKET INDICES",
+      "key": "FIXED INCOME INDICES",
       "tradeDate": "2026-12-11",
       "last": 1610.07,
       "variation": 1.99,
@@ -868,7 +883,7 @@
     },
     {
       "index": "NIFTY BHARAT BOND INDEX - APRIL 2031",
-      "key": "BROAD MARKET INDICES",
+      "key": "FIXED INCOME INDICES",
       "tradeDate": "2026-12-11",
       "last": 1457.03,
       "variation": 0.64,
@@ -885,7 +900,7 @@
     },
     {
       "index": "NIFTY BHARAT BOND INDEX - APRIL 2032",
-      "key": "BROAD MARKET INDICES",
+      "key": "FIXED INCOME INDICES",
       "tradeDate": "2026-12-11",
       "last": 1319.17,
       "variation": 0.02,
@@ -902,7 +917,7 @@
     },
     {
       "index": "NIFTY BHARAT BOND INDEX - APRIL 2033",
-      "key": "BROAD MARKET INDICES",
+      "key": "FIXED INCOME INDICES",
       "tradeDate": "2026-12-11",
       "last": 1277.94,
       "variation": 0.01,
@@ -1021,7 +1036,7 @@
     },
     {
       "index": "NIFTY COMPOSITE G-SEC INDEX",
-      "key": "BROAD MARKET INDICES",
+      "key": "FIXED INCOME INDICES",
       "tradeDate": "2026-12-11",
       "last": 3146.13,
       "variation": 8.49,
@@ -2840,7 +2855,7 @@
     },
     {
       "index": "NIFTY50 USD",
-      "key": "BROAD MARKET INDICES",
+      "key": "STRATEGY INDICES",
       "tradeDate": "2026-12-11",
       "last": 9717.79,
       "variation": 110.69,

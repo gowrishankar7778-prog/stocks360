@@ -200,11 +200,21 @@ function checkWorkflowDatasetState(workflow, ist) {
       const head = fs.readFileSync(DEALS_FILE, 'utf8').slice(0, 600);
       const expected = isoToDdMonYyyy(targetIso, true); // e.g. "30-NOV-2026"
       if (head.includes(`"latestTradeDate": "${expected}"`)) {
-        return {
-          alreadySynced: true,
-          onlyDelivery: false,
-          detail: `NSE Bulk & Block Deals already synced for ${expected}`
-        };
+        const pulseFile = path.join(ROOT_DIR, 'data', 'market-pulse.json');
+        let fiiSynced = false;
+        try {
+          if (fs.existsSync(pulseFile)) {
+            const pulseHead = fs.readFileSync(pulseFile, 'utf8').slice(0, 600);
+            fiiSynced = pulseHead.includes(`"date": "${targetIso}"`);
+          }
+        } catch (_) {}
+        if (fiiSynced) {
+          return {
+            alreadySynced: true,
+            onlyDelivery: false,
+            detail: `NSE Bulk & Block Deals and FII/DII already synced for ${expected}`
+          };
+        }
       }
     } catch (_) {}
     return { alreadySynced: false, onlyDelivery: false };

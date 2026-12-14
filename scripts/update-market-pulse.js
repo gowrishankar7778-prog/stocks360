@@ -99,14 +99,19 @@ async function fetchNseFiiDii() {
       'Accept-Language': 'en-US,en;q=0.9',
       'Referer': 'https://www.nseindia.com/reports/fii-dii'
     };
-    const res = await fetch('https://www.nseindia.com/api/fiidiiTradeReact', { headers });
-    if (!res.ok) {
-      throw new Error(`NSE FII/DII HTTP ${res.status}`);
-    }
-    rows = await res.json();
+    try {
+      const res = await fetch('https://www.nseindia.com/api/fiidiiTradeReact', { headers });
+      if (res.ok) rows = await res.json().catch(() => null);
+    } catch (_) {}
   }
   if (!Array.isArray(rows) || rows.length === 0) {
-    throw new Error('NSE FII/DII returned empty dataset');
+    try {
+      const proxyRes = await fetch('https://stocks360-quotes.stocks360-app.workers.dev/api/fii-dii');
+      if (proxyRes.ok) rows = await proxyRes.json().catch(() => null);
+    } catch (_) {}
+  }
+  if (!Array.isArray(rows) || rows.length === 0) {
+    throw new Error('NSE FII/DII returned empty dataset (direct + Worker fallback)');
   }
 
   let dateDisplay = '';

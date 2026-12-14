@@ -2708,6 +2708,62 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       return outRes;
     }
 
+    if (url.pathname === '/api/fii-dii') {
+      const nseHeaders = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'Accept': 'application/json, text/plain, */*',
+        'Accept-Language': 'en-US,en;q=0.9',
+        'Referer': 'https://www.nseindia.com/reports/fii-dii'
+      };
+      try {
+        let rows = null;
+        const r1 = await fetch('https://www.nseindia.com/api/fiidiiTradeReact', {
+          headers: nseHeaders,
+          signal: AbortSignal.timeout(6000)
+        }).catch(() => null);
+        if (r1 && r1.ok) {
+          rows = await r1.json().catch(() => null);
+        }
+        if (!Array.isArray(rows) || rows.length === 0) {
+          const homeRes = await fetch('https://www.nseindia.com/reports/fii-dii', {
+            headers: {
+              'User-Agent': nseHeaders['User-Agent'],
+              'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+              'Accept-Language': 'en-US,en;q=0.9'
+            },
+            signal: AbortSignal.timeout(5000)
+          }).catch(() => null);
+          const setCookie = homeRes && typeof homeRes.headers.getSetCookie === 'function'
+            ? homeRes.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ')
+            : (homeRes ? String(homeRes.headers.get('set-cookie') || '').split(',').map((c) => c.split(';')[0].trim()).filter(Boolean).join('; ') : '');
+          if (setCookie) {
+            const r2 = await fetch('https://www.nseindia.com/api/fiidiiTradeReact', {
+              headers: { ...nseHeaders, Cookie: setCookie },
+              signal: AbortSignal.timeout(6000)
+            }).catch(() => null);
+            if (r2 && r2.ok) {
+              rows = await r2.json().catch(() => null);
+            }
+          }
+        }
+        if (Array.isArray(rows) && rows.length > 0) {
+          return new Response(JSON.stringify(rows), {
+            status: 200,
+            headers: { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300' }
+          });
+        }
+        return new Response(JSON.stringify({ error: 'NSE FII/DII unavailable' }), {
+          status: 502,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ error: err && err.message ? err.message : 'FII/DII error' }), {
+          status: 500,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+    }
+
     if (url.pathname === '/api/ipo-live') {
       const slotMs = 15 * 60 * 1000;
       const nowMs = Date.now();
