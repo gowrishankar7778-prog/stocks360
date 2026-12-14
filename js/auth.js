@@ -551,10 +551,13 @@ const StocksAuth = (function () {
           closeAuthModal();
         }
       } catch (err) {
+        if (err && (err.code === "auth/popup-closed-by-user" || err.code === "auth/cancelled-popup-request")) {
+          return;
+        }
         if (err && err.code === "auth/operation-not-allowed") {
           showModalAlert(providerLabel + " Sign-In is not enabled yet in Firebase Console. Please sign in with Google or Email for now.");
         } else {
-          showModalAlert((err && err.message) || providerLabel + " Sign-In was cancelled or failed.");
+          showModalAlert((err && err.message) || providerLabel + " Sign-In failed. Please try again.");
         }
       }
     } else {
