@@ -272,8 +272,9 @@ export default {
             headers: { ...headers, 'Content-Type': 'application/json' }
           });
         }
-        const cfgText = await fbRes.text();
-        return new Response(cfgText, {
+        const cfg = await fbRes.json();
+        cfg.authDomain = 'auth.stocks360.in';
+        return new Response(JSON.stringify(cfg), {
           status: 200,
           headers: {
             ...headers,

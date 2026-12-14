@@ -3,7 +3,7 @@
 
 const FIREBASE_CONFIG = {
   apiKey: "",
-  authDomain: "project-b005dc8f-09b3-4af6-b2b.firebaseapp.com",
+  authDomain: "auth.stocks360.in",
   projectId: "project-b005dc8f-09b3-4af6-b2b",
   storageBucket: "project-b005dc8f-09b3-4af6-b2b.firebasestorage.app",
   messagingSenderId: "908383426122",
@@ -38,6 +38,7 @@ const StocksFirebase = (function () {
           const runtimeConfig = JSON.parse(xhr.responseText);
           if (runtimeConfig && runtimeConfig.apiKey) {
             Object.assign(FIREBASE_CONFIG, runtimeConfig);
+            FIREBASE_CONFIG.authDomain = "auth.stocks360.in";
             break;
           }
         }
