@@ -56,18 +56,26 @@
   }
 
   function extractLastQuarterPat(profile) {
-    if (!profile || !profile.quarterlyResults || !Array.isArray(profile.quarterlyResults.rows)) return null;
-    const rows = profile.quarterlyResults.rows;
-    const patRow = rows.find((r) => {
-      const lbl = String((r && (r.label || r.metric || r[0])) || "").toLowerCase();
-      return lbl.includes("net profit") || lbl === "pat" || lbl.includes("profit after tax");
-    });
-    if (!patRow) return null;
-    if (Array.isArray(patRow.values) && patRow.values.length > 0) {
-      return patRow.values[patRow.values.length - 1];
+    if (!profile) return null;
+    if (Array.isArray(profile.quarterlyResults) && profile.quarterlyResults.length > 0) {
+      const latest = profile.quarterlyResults[profile.quarterlyResults.length - 1];
+      if (latest && latest.netProfit != null && latest.netProfit !== "") {
+        return { value: String(latest.netProfit).trim(), period: String(latest.period || "").trim() };
+      }
     }
-    if (Array.isArray(patRow) && patRow.length > 1) {
-      return patRow[patRow.length - 1];
+    if (profile.quarterlyResults && Array.isArray(profile.quarterlyResults.rows)) {
+      const rows = profile.quarterlyResults.rows;
+      const patRow = rows.find((r) => {
+        const lbl = String((r && (r.label || r.metric || r[0])) || "").toLowerCase();
+        return lbl.includes("net profit") || lbl === "pat" || lbl.includes("profit after tax");
+      });
+      if (!patRow) return null;
+      if (Array.isArray(patRow.values) && patRow.values.length > 0) {
+        return { value: String(patRow.values[patRow.values.length - 1]), period: "" };
+      }
+      if (Array.isArray(patRow) && patRow.length > 1) {
+        return { value: String(patRow[patRow.length - 1]), period: "" };
+      }
     }
     return null;
   }
@@ -219,7 +227,15 @@
       if (!cell) return;
       const prof = await fetchCompanyProfile(sym);
       const pat = extractLastQuarterPat(prof);
-      cell.textContent = pat != null && pat !== "" ? (Number.isFinite(Number(pat)) ? `₹ ${fmtNum(pat)}` : String(pat)) : "--";
+      if (pat && pat.value) {
+        const cleanNum = Number(String(pat.value).replace(/,/g, ""));
+        const valText = Number.isFinite(cleanNum) ? `₹ ${fmtNum(cleanNum, 0)}` : `₹ ${esc(pat.value)}`;
+        cell.innerHTML = pat.period
+          ? `<span>${valText}</span><div style="font-size:0.72rem; color:#64748b;">${esc(pat.period)}</div>`
+          : valText;
+      } else {
+        cell.textContent = "--";
+      }
     });
   }
 
@@ -302,7 +318,7 @@
     });
   }
 
-  function renderSavedScreeners(user) {
+  async function renderSavedScreeners(user) {
     const container = document.getElementById("profile-screeners-container");
     if (!container) return;
 
@@ -313,9 +329,21 @@
     } catch (_) {
       allSaved = [];
     }
-    const mine = Array.isArray(allSaved)
-      ? allSaved.filter((s) => s && (!s.authorUid || s.authorUid === user.uid || s.author === user.displayName))
+    let mine = Array.isArray(allSaved)
+      ? allSaved.filter((s) => s && (s.userId === user.uid || s.authorUid === user.uid || (!s.userId && s.author === user.displayName)))
       : [];
+
+    if (mine.length === 0 && typeof StocksFirebase !== "undefined" && StocksFirebase.isReady()) {
+      try {
+        const snap = await StocksFirebase.getDb().collection("screeners").where("userId", "==", user.uid).get();
+        const remote = [];
+        snap.forEach((doc) => {
+          const d = doc.data();
+          if (d) remote.push(d);
+        });
+        if (remote.length > 0) mine = remote;
+      } catch (_) {}
+    }
 
     if (mine.length === 0) {
       container.innerHTML = `<div style="padding:16px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; color:#475569; font-size:0.92rem;">No saved screeners yet. Build and save a screen in <a href="screener.html" style="color:#2563eb; font-weight:700;">Screener</a> to see it here.</div>`;
