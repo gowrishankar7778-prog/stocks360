@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-14T12:45:58.227Z",
+  "updatedAt": "2026-12-14T14:05:13.270Z",
   "source": "Official NSE SEBI PIT V2.0 Insider Trading Disclosures (XBRL)",
   "latestTradeDate": "14-DEC-2026",
   "availableDates": [
@@ -943,7 +943,7 @@
     "22-FEB-2016",
     "22-DEC-2015"
   ],
-  "totalDeals": 4100,
+  "totalDeals": 4107,
   "deals": [
     {
       "date": "14-DEC-2026",
@@ -1000,6 +1000,62 @@
       "price": 27.02,
       "valueCr": 2.7,
       "postPct": 7.64
+    },
+    {
+      "date": "14-DEC-2026",
+      "symbol": "AARTIPHARM",
+      "companyName": "Aarti Pharmalabs Ltd",
+      "clientName": "Ratanben Premji Gogri",
+      "category": "Promoter Group",
+      "mode": "Market Sale",
+      "dealType": "Promoter Group • Market Sale",
+      "side": "SELL",
+      "quantity": 20000,
+      "price": 1187.64,
+      "valueCr": 2.38,
+      "postPct": 0.31
+    },
+    {
+      "date": "14-DEC-2026",
+      "symbol": "CENTUM",
+      "companyName": "CENTUM ELECTRONICS LIMITED",
+      "clientName": "K S Desikan",
+      "category": "Other",
+      "mode": "Market Sale",
+      "dealType": "Other • Market Sale",
+      "side": "SELL",
+      "quantity": 3000,
+      "price": 4411.64,
+      "valueCr": 1.32,
+      "postPct": 0.26
+    },
+    {
+      "date": "14-DEC-2026",
+      "symbol": "PRANAV",
+      "companyName": "PRANAV CONSTRUCTIONS LIMITED",
+      "clientName": "Nine Realms Advisory LLP",
+      "category": "Promoter Group",
+      "mode": "Market Purchase",
+      "dealType": "Promoter Group • Market Purchase",
+      "side": "BUY",
+      "quantity": 150000,
+      "price": 84.74,
+      "valueCr": 1.27,
+      "postPct": 0.13
+    },
+    {
+      "date": "14-DEC-2026",
+      "symbol": "LINCOLN",
+      "companyName": "LINCOLN PHARMACEUTICALS LIMITED",
+      "clientName": "Munjal Mahendrabhai Patel",
+      "category": "Promoter and Director",
+      "mode": "Market Purchase",
+      "dealType": "Promoter and Director • Market Purchase",
+      "side": "BUY",
+      "quantity": 19700,
+      "price": 520.21,
+      "valueCr": 1.02,
+      "postPct": 13.54
     },
     {
       "date": "14-DEC-2026",
@@ -1098,6 +1154,20 @@
       "price": 3594.85,
       "valueCr": 0.72,
       "postPct": 0.02
+    },
+    {
+      "date": "14-DEC-2026",
+      "symbol": "LINCOLN",
+      "companyName": "LINCOLN PHARMACEUTICALS LIMITED",
+      "clientName": "Munjal Mahendrabhai Patel",
+      "category": "Promoter and Director",
+      "mode": "Market Purchase",
+      "dealType": "Promoter and Director • Market Purchase",
+      "side": "BUY",
+      "quantity": 10000,
+      "price": 523.71,
+      "valueCr": 0.52,
+      "postPct": 13.59
     },
     {
       "date": "14-DEC-2026",
@@ -1311,6 +1381,20 @@
     },
     {
       "date": "14-DEC-2026",
+      "symbol": "THYROCARE",
+      "companyName": "Thyrocare Technologies Limited",
+      "clientName": "Rohit Kumar Singh",
+      "category": "Designated Person",
+      "mode": "Market Sale",
+      "dealType": "Designated Person • Market Sale",
+      "side": "SELL",
+      "quantity": 400,
+      "price": 522.51,
+      "valueCr": 0.02,
+      "postPct": 0
+    },
+    {
+      "date": "14-DEC-2026",
       "symbol": "FSL",
       "companyName": "Firstsource Solutions Limited",
       "clientName": "Firstsource Employee Benefit Trust",
@@ -1364,6 +1448,20 @@
       "price": 2,
       "valueCr": 0,
       "postPct": 0.06
+    },
+    {
+      "date": "14-DEC-2026",
+      "symbol": "KDDL",
+      "companyName": "KDDL LIMITED",
+      "clientName": "ANURADHA  SABOO",
+      "category": "Promoter and Director",
+      "mode": "Off Market",
+      "dealType": "Promoter and Director • Off Market",
+      "side": "BUY",
+      "quantity": 984,
+      "price": 0,
+      "valueCr": 0,
+      "postPct": 7.1
     },
     {
       "date": "12-DEC-2026",
