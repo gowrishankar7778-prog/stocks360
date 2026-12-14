@@ -535,7 +535,7 @@ export default {
           `{\n` +
           `  "headline": "1 sharp executive sentence capturing the quarter's core takeaway",\n` +
           `  "sentiment": "Positive" | "Neutral" | "Cautious",\n` +
-          `  "keyTakeaways": ["4 to 6 comprehensive factual bullet points with exact revenue/margin/PAT/volume/segment numbers from the filing"],\n` +
+          `  "keyTakeaways": ["4 to 6 comprehensive factual bullet points with exact revenue/margin/PAT/volume/segment numbers, YoY/QoQ % changes, and any one-off or exceptional items mentioned in the filing"],\n` +
           `  "guidance": "2 to 3 concise sentences on management outlook, margin/growth guidance, capex, order book, or Not explicitly stated",\n` +
           `  "risks": ["2 to 3 concise factual bullets on headwinds, pricing pressure, or risks flagged on the call (empty array if none stated)"],\n` +
           `  "qaHighlights": ["4 to 5 sharp analyst Q&A points and management's exact responses or presentation highlights"]\n` +
@@ -566,10 +566,11 @@ export default {
             const extractedText = await extractPdfTextInWorker(new Uint8Array(pdfBuf));
             extractedLen = extractedText ? extractedText.length : 0;
             if (extractedLen >= 1800) {
+              const midStart = Math.max(10000, Math.floor(extractedLen / 2) - 4000);
               const clipped =
-                extractedLen > 24000
-                  ? `${extractedText.slice(0, 11000)}\n...\n${extractedText.slice(-13000)}`
-                  : extractedText.slice(0, 24000);
+                extractedLen > 30000
+                  ? `${extractedText.slice(0, 10000)}\n...\n${extractedText.slice(midStart, midStart + 8000)}\n...\n${extractedText.slice(-12000)}`
+                  : extractedText.slice(0, 30000);
               const baseCfTokens = extractedLen < 8000 ? 1400 : (extractedLen <= 20000 ? 2000 : 2500);
               const aiModels = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast'];
               for (const modelId of aiModels) {
@@ -2256,7 +2257,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           return null;
         }
       };
-      const [nseIdxRes, bseIdxSparkRes, nseAnnRes, sensexRes, niftyFallbackRes, bankNiftyFallbackRes, vixFallbackRes, giftRes, sp500Res, nasdaqRes, dowRes, brentRes, goldRes, silverRes, usdinrRes, rssSnippets, fiiDiiLatest] = await Promise.all([
+      const [nseIdxRes, bseIdxSparkRes, nseAnnRes, sensexRes, niftyFallbackRes, bankNiftyFallbackRes, vixFallbackRes, giftRes, sp500Res, nasdaqRes, dowRes, nikkeiRes, hangSengRes, brentRes, goldRes, silverRes, usdinrRes, rssSnippets, fiiDiiLatest] = await Promise.all([
         fetch('https://www.nseindia.com/api/allIndices', { headers: nseHeaders }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch('https://query1.finance.yahoo.com/v8/finance/spark?symbols=BSE-100.BO,BSE-500.BO,BSE-BANK.BO&range=5d&interval=1d', {
           headers: { 'User-Agent': nseHeaders['User-Agent'], 'Accept': 'application/json' }
@@ -2270,6 +2271,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         isMorningMode ? resolveQuotePayload('^GSPC', 'INDEX', '').catch(() => ({ ok: false })) : Promise.resolve({ ok: false }),
         isMorningMode ? resolveQuotePayload('^IXIC', 'INDEX', '').catch(() => ({ ok: false })) : Promise.resolve({ ok: false }),
         isMorningMode ? resolveQuotePayload('^DJI', 'INDEX', '').catch(() => ({ ok: false })) : Promise.resolve({ ok: false }),
+        isMorningMode ? resolveQuotePayload('^N225', 'INDEX', '').catch(() => ({ ok: false })) : Promise.resolve({ ok: false }),
+        isMorningMode ? resolveQuotePayload('^HSI', 'INDEX', '').catch(() => ({ ok: false })) : Promise.resolve({ ok: false }),
         resolveQuotePayload('BZ=F', 'COMMODITY', '').catch(() => ({ ok: false })),
         resolveQuotePayload('GC=F', 'COMMODITY', '').catch(() => ({ ok: false })),
         resolveQuotePayload('SI=F', 'COMMODITY', '').catch(() => ({ ok: false })),
@@ -2544,6 +2547,10 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         nasdaqRes && nasdaqRes.ok && nasdaqRes.payload ? `Nasdaq: ${fmtNum(nasdaqRes.payload.cmp)} (${fmtPct(nasdaqRes.payload.dayChangePct)})` : '',
         dowRes && dowRes.ok && dowRes.payload ? `Dow Jones: ${fmtNum(dowRes.payload.cmp)} (${fmtPct(dowRes.payload.dayChangePct)})` : ''
       ].filter(Boolean).join(', ');
+      const asiaLines = [
+        nikkeiRes && nikkeiRes.ok && nikkeiRes.payload ? `Nikkei 225: ${fmtNum(nikkeiRes.payload.cmp)} (${fmtPct(nikkeiRes.payload.dayChangePct)})` : '',
+        hangSengRes && hangSengRes.ok && hangSengRes.payload ? `Hang Seng: ${fmtNum(hangSengRes.payload.cmp)} (${fmtPct(hangSengRes.payload.dayChangePct)})` : ''
+      ].filter(Boolean).join(', ');
       const commLines = [
         brentRes && brentRes.ok && brentRes.payload ? `Brent Crude: $${Number(brentRes.payload.cmp).toFixed(2)} (${fmtPct(brentRes.payload.dayChangePct)})` : '',
         goldRes && goldRes.ok && goldRes.payload ? `Gold: $${Number(goldRes.payload.cmp).toFixed(0)} (${fmtPct(goldRes.payload.dayChangePct)})` : '',
@@ -2560,6 +2567,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         fiiDiiLine,
         giftLine,
         usLines ? `US Markets: ${usLines}` : '',
+        asiaLines ? `Asian Markets: ${asiaLines}` : '',
         commLines ? `Commodities: ${commLines}` : '',
         fxLine,
         `${mode === 'morning' ? 'Previous Close ' : ''}Nifty 50: ${fmtNum(niftyVal)} (${fmtPct(niftyPct)})${n50 && typeof n50.open === 'number' ? ` | Open: ${fmtNum(n50.open)}, High: ${fmtNum(n50.high)}, Low: ${fmtNum(n50.low)}` : ''}`,
@@ -2578,10 +2586,12 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       ].filter(Boolean).join('\n');
 
       const aiSys = mode === 'morning'
-        ? 'You are the Markets Desk Chief at Stocks 360 AI, writing an authoritative, publication-grade 6:30 AM IST Morning Market Outlook in the crisp journalistic style of a top financial news wire. Follow the Editorial Angle in the prompt so each day reads naturally and dynamically across 3 cohesive, tightly edited paragraphs covering overnight US/Asian cues, GIFT Nifty, commodities/USD-INR, previous-session FII/DII institutional flows, domestic index/sectoral setup, and opening-bell macro catalysts. Follow with a STOCKS TO WATCH section listing 3 to 5 stocks from the provided NSE filings and pre-market corporate catalysts, each with a sharp 1-2 sentence newsroom brief. Use ONLY verified facts from the provided data and Google Search; NEVER invent, extrapolate, or guess any price, percentage, FII/DII figure, or corporate event (omit if missing); NEVER include external website names, URLs, citation brackets, markdown formatting, arrow symbols, or buy/sell recommendations. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp newsroom headline under 115 chars>\n\n<Paragraph 1>\n\n<Paragraph 2>\n\n<Paragraph 3>\n\nSTOCKS TO WATCH:\n- SYMBOL: <1-2 sentence newsroom brief>'
+        ? 'You are the Markets Desk Chief at Stocks 360 AI, writing an authoritative, publication-grade 6:30 AM IST Morning Market Outlook in the crisp journalistic style of a top financial news wire. Follow the Editorial Angle in the prompt across 3 cohesive, tightly edited paragraphs covering overnight US/Asian cues, GIFT Nifty, commodities/USD-INR, previous-session FII/DII flows, previous-session Nifty High/Low reference levels, domestic index/sectoral setup, and opening-bell macro catalysts. Follow with a STOCKS TO WATCH section listing 3 to 5 stocks from the provided NSE filings and pre-market catalysts—prioritizing earnings, order wins, regulatory approvals, M&A, and bulk/block deals (skip routine compliance notices)—each with a sharp 1-2 sentence newsroom brief. Use ONLY verified facts from the provided data and Google Search; NEVER invent, extrapolate, or guess any price, percentage, FII/DII figure, or corporate event (omit if missing); NEVER include external website names, URLs, citation brackets, markdown formatting, arrow symbols, or buy/sell recommendations. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp newsroom headline under 115 chars>\n\n<Paragraph 1>\n\n<Paragraph 2>\n\n<Paragraph 3>\n\nSTOCKS TO WATCH:\n- SYMBOL: <1-2 sentence newsroom brief>'
         : (mode === 'eod'
-          ? `You are the Markets Desk Chief at Stocks 360 AI, writing an authoritative, publication-grade ${istInfo.eodPhase === 'final' ? '7:00 PM IST Comprehensive Evening' : '4:00 PM IST Closing'} Market Snapshot in the crisp journalistic style of a top financial news wire. Do NOT mention US markets. Follow the Editorial Angle in the prompt so each session reads naturally and dynamically across 3 cohesive, tightly edited paragraphs covering the full-day Nifty 50, Sensex, Bank Nifty, Midcap 100, BSE 100/500 arc, Advance/Decline breadth, India VIX, sectoral rotation, Top 5 Gainers/Losers catalysts, commodities/USD-INR, ${istInfo.eodPhase === 'final' ? 'provisional FII/DII institutional flows, post-market NSE filings, and evening news' : 'and notable NSE filings'}. Use ONLY verified facts from the provided data and Google Search; NEVER invent, extrapolate, or guess any price, percentage, FII/DII figure, or corporate event (omit if missing); NEVER include external website names, URLs, citation brackets, markdown formatting, arrow symbols, or buy/sell recommendations. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp newsroom headline under 115 chars>\n\n<Paragraph 1>\n\n<Paragraph 2>\n\n<Paragraph 3>`
-          : 'You are a senior Markets Desk Editor at Stocks 360 AI. Do NOT mention US markets, external website names, URLs, citation brackets, or third-party publish times. Write a sharp newsroom headline and 2 to 3 crisp, analytical paragraphs gauging current Indian market mood across NSE/BSE indices, broader market, sectors, Top 5 Gainers/Losers, commodities/USD-INR, and filings using ONLY the provided data, Session Phase, Editorial Angle, and live Google Search catalysts. Respect the Previous 15-Min Update note so every 15-minute update feels fresh and never repeats boilerplate openings. NEVER invent, extrapolate, or guess any price, percentage, or news; NEVER use markdown formatting, arrow symbols, or buy/sell advice. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 short factual headline under 115 chars>\n\n<Your 2-3 paragraphs>');
+          ? (istInfo.eodPhase === 'final'
+            ? 'You are the Markets Desk Chief at Stocks 360 AI, writing an authoritative, publication-grade 7:00 PM IST Comprehensive Evening Market Snapshot in the crisp journalistic style of a top financial news wire. Do NOT mention US markets. Follow the Editorial Angle across 3 cohesive, tightly edited paragraphs covering: (1) full-day Nifty 50, Sensex, Bank Nifty, Midcap 100, BSE 100/500 arc, Advance/Decline breadth, and India VIX; (2) sectoral rotation and Top 5 Gainers/Losers catalysts alongside commodities/USD-INR; and (3) provisional FII/DII institutional flows, post-market NSE filings, evening news, and key levels/cues to watch in tomorrow\'s session. Use ONLY verified facts from the provided data and Google Search; NEVER invent, extrapolate, or guess any price, percentage, FII/DII figure, or corporate event (omit if missing); NEVER include external website names, URLs, citation brackets, markdown formatting, arrow symbols, or buy/sell recommendations. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp newsroom headline under 115 chars>\n\n<Paragraph 1>\n\n<Paragraph 2>\n\n<Paragraph 3>'
+            : 'You are the Markets Desk Chief at Stocks 360 AI, writing a crisp 4:00 PM IST Closing Market Snapshot in the journalistic style of a top financial news wire. Do NOT mention US markets. Write 2 tight, high-signal paragraphs covering today\'s Nifty 50, Sensex, Bank Nifty, Midcap 100 closing levels, Advance/Decline breadth, India VIX, leading/lagging sectors, Top 5 Gainers/Losers catalysts, commodities/USD-INR, and notable NSE filings. Use ONLY verified facts from the provided data and Google Search; NEVER invent, extrapolate, or guess any price, percentage, or corporate event; NEVER include external website names, URLs, citation brackets, markdown formatting, arrow symbols, or buy/sell recommendations. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp newsroom headline under 115 chars>\n\n<Paragraph 1>\n\n<Paragraph 2>')
+          : 'You are a senior Markets Desk Editor at Stocks 360 AI. Do NOT mention US markets, external website names, URLs, citation brackets, or third-party publish times. Write a sharp newsroom headline, 1 crisp analytical paragraph gauging current Indian market mood (NSE/BSE indices, breadth, sectors, commodities/USD-INR), and 2 to 3 short bulleted intraday movers/catalysts from Top 5 Gainers/Losers, NSE filings, and live Google Search. Respect the Previous 15-Min Update note so every 15-minute refresh feels fresh and never repeats boilerplate openings. NEVER invent, extrapolate, or guess any price, percentage, or news; NEVER use markdown formatting, arrow symbols, or buy/sell advice. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 short factual headline under 115 chars>\n\n<1 crisp paragraph>\n\n- <Mover/Catalyst 1>\n- <Mover/Catalyst 2>');
 
       const parsePlainAiResponse = (rawTxt) => {
         const cleanProse = (s) => String(s || '')
@@ -2633,9 +2643,13 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         (annList.length >= 3 ? 1 : 0) +
         (Array.isArray(rssSnippets) && rssSnippets.length >= 4 ? 1 : 0) +
         (mode === 'eod' && istInfo.eodPhase === 'final' ? 1 : 0);
-      const aiMaxTokens = use70B
-        ? (eventDensityScore >= 2 ? 1750 : 1350)
-        : (eventDensityScore >= 2 ? 1250 : 850);
+      const aiMaxTokens = mode === 'morning'
+        ? (eventDensityScore >= 2 ? 1650 : 1300)
+        : (mode === 'eod'
+          ? (istInfo.eodPhase === 'final'
+            ? (eventDensityScore >= 2 ? 1550 : 1250)
+            : (eventDensityScore >= 2 ? 850 : 650))
+          : (eventDensityScore >= 2 ? 650 : 480));
       const proportionalRule = '\nBe proportional to actual substance: keep quiet sessions tight and concise, and expand naturally only when multiple verified catalysts or filings warrant it.';
 
       // Primary: Gemini with Google Search Grounding (with Cloudflare 70B/8B automatic fallback)
@@ -2643,10 +2657,10 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         try {
           const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
           const searchHint = mode === 'morning'
-            ? '\n\nUse Google Search to enrich the Morning Market Outlook with: (1) previous session FII/DII net institutional flows, (2) key overnight global macro/Asian cues and commodity drivers, and (3) high-signal pre-market corporate news (orders, regulatory approvals, block deals, earnings) for Stocks to Watch. Never include external website names, URLs, or citation brackets.'
+            ? '\n\nUse Google Search to enrich the Morning Market Outlook with: (1) previous session FII/DII net institutional flows, (2) key overnight global/Asian cues and commodity drivers, and (3) high-signal pre-market corporate news (orders, regulatory approvals, block deals, earnings) for Stocks to Watch.'
             : (mode === 'eod'
-              ? '\n\nUse Google Search to explain the key domestic catalysts behind today\'s NSE/BSE session, sectoral rotation, and Top 5 Gainers/Losers, plus any RBI/SEBI/macro developments and late-hour closing dynamics. Never mention US market performance, external website names, URLs, or citation brackets.'
-              : '\n\nUse Google Search to identify the real-time catalysts explaining why today\'s leading/lagging sectors and Top 5 Gainers/Losers are moving right now (such as RBI/SEBI news, contract wins, earnings, or brokerage actions). Never mention US market performance, external website names, URLs, or citation brackets.');
+              ? '\n\nUse Google Search to explain the key domestic catalysts behind today\'s NSE/BSE session, sectoral rotation, and Top 5 Gainers/Losers, plus any RBI/SEBI/macro developments and late-hour closing dynamics.'
+              : '\n\nUse Google Search to identify the real-time catalysts explaining why today\'s leading/lagging sectors and Top 5 Gainers/Losers are moving right now (such as RBI/SEBI news, contract wins, earnings, or brokerage actions).');
           for (const gBudget of [aiMaxTokens, Math.min(2400, aiMaxTokens + 600)]) {
             const gRes = await fetch(gUrl, {
               method: 'POST',
