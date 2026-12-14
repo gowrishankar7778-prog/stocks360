@@ -705,7 +705,6 @@ const StocksAuth = (function () {
             </div>
             <hr style="margin: 8px 0; border: none; border-top: 1px solid #e2e8f0;">
             <a href="profile.html" class="dropdown-link">My Profile</a>
-            <a href="screener.html#my-screens" class="dropdown-link">My Screens</a>
             <button type="button" id="user-signout-btn" class="dropdown-link-btn" style="color: #dc2626;">Sign Out</button>
           </div>
         </div>
