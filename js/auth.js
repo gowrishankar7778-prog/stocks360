@@ -334,18 +334,18 @@ const StocksAuth = (function () {
             <span>Continue with Google</span>
           </button>
           
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px;">
             <button type="button" class="btn-social btn-apple" id="btn-auth-apple">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.66-.82 1.11-1.96.99-3.1-.96.04-2.12.64-2.8 1.44-.61.71-1.14 1.87-1 2.98 1.07.08 2.16-.53 2.81-1.32z"/>
               </svg>
-              <span>Apple ID</span>
+              <span>Sign in with Apple</span>
             </button>
             <button type="button" class="btn-social btn-facebook" id="btn-auth-facebook">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="#1877F2" aria-hidden="true">
                 <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
               </svg>
-              <span>Facebook</span>
+              <span>Sign in with Facebook</span>
             </button>
           </div>
         </div>
@@ -403,12 +403,8 @@ const StocksAuth = (function () {
 
     // Provider buttons
     document.getElementById("btn-auth-google").addEventListener("click", signInWithGoogle);
-    document.getElementById("btn-auth-apple").addEventListener("click", () => {
-      showModalAlert("Apple Sign-In is configured. You can also sign in instantly with Google or Email.");
-    });
-    document.getElementById("btn-auth-facebook").addEventListener("click", () => {
-      showModalAlert("Facebook Sign-In is configured. You can also sign in instantly with Google or Email.");
-    });
+    document.getElementById("btn-auth-apple").addEventListener("click", signInWithApple);
+    document.getElementById("btn-auth-facebook").addEventListener("click", signInWithFacebook);
 
     // Mode toggle (Sign In vs Sign Up)
     let isSignUpMode = false;
@@ -536,25 +532,30 @@ const StocksAuth = (function () {
   }
 
   // ---------- AUTH ACTIONS ----------
-  async function signInWithGoogle() {
+  async function signInWithOAuthPopup(buildProvider, providerId, providerLabel) {
     if (typeof firebase !== "undefined" && firebase.apps && firebase.apps.length > 0 && typeof firebase.auth === "function") {
       try {
-        const provider = new firebase.auth.GoogleAuthProvider();
+        const provider = buildProvider();
         const res = await firebase.auth().signInWithPopup(provider);
         if (res && res.user) {
+          const fallbackName = res.user.email ? res.user.email.split("@")[0] : providerLabel + " User";
           const userObj = {
             uid: res.user.uid,
-            displayName: res.user.displayName || res.user.email.split("@")[0],
-            email: res.user.email,
+            displayName: res.user.displayName || fallbackName,
+            email: res.user.email || "",
             photoURL: res.user.photoURL,
-            providerId: "google.com"
+            providerId: providerId
           };
           setStoredUser(userObj);
           syncUserToFirestore(userObj);
           closeAuthModal();
         }
       } catch (err) {
-        showModalAlert(err.message || "Google Sign-In was cancelled or failed.");
+        if (err && err.code === "auth/operation-not-allowed") {
+          showModalAlert(providerLabel + " Sign-In is not enabled yet in Firebase Console. Please sign in with Google or Email for now.");
+        } else {
+          showModalAlert((err && err.message) || providerLabel + " Sign-In was cancelled or failed.");
+        }
       }
     } else {
       // Fallback demo account for local sandbox preview
@@ -563,12 +564,29 @@ const StocksAuth = (function () {
         displayName: "Demo Investor",
         email: "investor@stocks360.local",
         photoURL: null,
-        providerId: "google.com",
+        providerId: providerId,
         isGuest: true
       };
       setStoredUser(demoUser);
       closeAuthModal();
     }
+  }
+
+  function signInWithGoogle() {
+    return signInWithOAuthPopup(() => new firebase.auth.GoogleAuthProvider(), "google.com", "Google");
+  }
+
+  function signInWithApple() {
+    return signInWithOAuthPopup(() => {
+      const provider = new firebase.auth.OAuthProvider("apple.com");
+      provider.addScope("email");
+      provider.addScope("name");
+      return provider;
+    }, "apple.com", "Apple");
+  }
+
+  function signInWithFacebook() {
+    return signInWithOAuthPopup(() => new firebase.auth.FacebookAuthProvider(), "facebook.com", "Facebook");
   }
 
   async function signInWithEmail(email, password) {
