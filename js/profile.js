@@ -152,6 +152,7 @@
     const indexMap = new Map();
     indexList.forEach((item) => {
       if (item && item.symbol) indexMap.set(String(item.symbol).toUpperCase(), item);
+      if (item && item.bseCode) indexMap.set(String(item.bseCode).toUpperCase(), item);
     });
 
     const thL = "padding:11px 12px; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.04em; font-weight:700; color:#475569; text-align:left; white-space:nowrap;";
@@ -160,9 +161,10 @@
     const rowsHtml = stocks.map((w) => {
       const sym = String(w.symbol || "").toUpperCase();
       const idxItem = indexMap.get(sym) || {};
-      const cmp = idxItem.cmp != null ? `₹ ${fmtNum(idxItem.cmp)}` : "--";
-      const roe = idxItem.roe != null ? `${fmtNum(idxItem.roe)}%` : "--";
-      const roce = idxItem.roce != null ? `${fmtNum(idxItem.roce)}%` : "--";
+      const roeVal = idxItem.roePct != null ? idxItem.roePct : idxItem.roe;
+      const roceVal = idxItem.rocePct != null ? idxItem.rocePct : idxItem.roce;
+      const roe = roeVal != null ? `${fmtNum(roeVal)}%` : "--";
+      const roce = roceVal != null ? `${fmtNum(roceVal)}%` : "--";
       const rsi = idxItem.rsi14 != null ? fmtNum(idxItem.rsi14, 1) : "--";
       const ema50 = idxItem.ema50 != null ? `₹ ${fmtNum(idxItem.ema50)}` : "--";
       const ema200 = idxItem.ema200 != null ? `₹ ${fmtNum(idxItem.ema200)}` : "--";
@@ -175,7 +177,6 @@
             </a>
             <div style="font-size:0.76rem; color:#64748b;">${esc(sym)}</div>
           </td>
-          <td style="padding:11px 12px; text-align:right; font-weight:600; color:#0f172a; white-space:nowrap;">${cmp}</td>
           <td style="padding:11px 12px; text-align:right; color:#0f172a; white-space:nowrap;">${roe}</td>
           <td style="padding:11px 12px; text-align:right; color:#0f172a; white-space:nowrap;">${roce}</td>
           <td data-pat-sym="${esc(sym)}" style="padding:11px 12px; text-align:right; color:#0f172a; white-space:nowrap;">Loading...</td>
@@ -195,7 +196,6 @@
           <thead style="background:#f8fafc; border-bottom:1px solid #cbd5e1;">
             <tr>
               <th scope="col" style="${thL}">Company Name</th>
-              <th scope="col" style="${thR}">CMP</th>
               <th scope="col" style="${thR}">ROE</th>
               <th scope="col" style="${thR}">ROCE</th>
               <th scope="col" style="${thR}">Last Qtr PAT (Cr)</th>
