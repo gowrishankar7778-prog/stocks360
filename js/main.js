@@ -437,19 +437,27 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
       }
 
-      const isVix = activeDetailKey === "indiavix";
-      const vixItem = (lastRenderedItems || []).find(function (x) { return x && x.symbol === "^INDIAVIX"; });
-      const item = isVix ? vixItem : giftNiftyItem;
+      const keyMeta = {
+        nsei: { symbol: "^NSEI", title: "Nifty 50", has52W: true },
+        bsesn: { symbol: "^BSESN", title: "Sensex", has52W: true },
+        nsebank: { symbol: "^NSEBANK", title: "Bank Nifty", has52W: true },
+        indiavix: { symbol: "^INDIAVIX", title: "India VIX", has52W: true },
+        giftnifty: { symbol: "GIFTNIFTY", title: "GIFT Nifty", has52W: false }
+      };
+      const meta = keyMeta[activeDetailKey] || keyMeta.giftnifty;
+      const item = activeDetailKey === "giftnifty"
+        ? giftNiftyItem
+        : (lastRenderedItems || []).find(function (x) { return x && x.symbol === meta.symbol; });
       if (!item || typeof item.cmp !== "number") {
         detailEl.hidden = false;
-        detailEl.innerHTML = `<p style="margin:0; font-size:0.85rem; color:#64748b;">Loading ${isVix ? "India VIX" : "GIFT Nifty"} details...</p>`;
+        detailEl.innerHTML = `<p style="margin:0; font-size:0.85rem; color:#64748b;">Loading ${meta.title} details...</p>`;
         return;
       }
 
       const clkNow = getIstClockParts(Date.now());
-      const isLiveSession = isVix
-        ? Boolean(clkNow && !clkNow.isWeekend && clkNow.totalMins >= 555 && clkNow.totalMins < 945 && !isEodSyncedForToday())
-        : Boolean(getTargetGiftNiftySlotMs(Date.now()));
+      const isLiveSession = activeDetailKey === "giftnifty"
+        ? Boolean(getTargetGiftNiftySlotMs(Date.now()))
+        : Boolean(clkNow && !clkNow.isWeekend && clkNow.totalMins >= 555 && clkNow.totalMins < 945 && !isEodSyncedForToday());
       const openLabel = isLiveSession ? "Today's Open" : "Open";
       const highLabel = isLiveSession ? "Today's High" : "High";
       const lowLabel = isLiveSession ? "Today's Low" : "Low";
@@ -459,7 +467,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const pillColor = isUp ? "#15803d" : "#b91c1c";
       const pillBorder = isUp ? "#bbf7d0" : "#fecaca";
       const sign = isUp ? "+" : "-";
-      const cards = isVix
+      const cards = meta.has52W
         ? [
             { label: openLabel, val: typeof item.dayOpen === "number" ? fmtNum(item.dayOpen) : "--" },
             { label: highLabel, val: typeof item.dayHigh === "number" ? fmtNum(item.dayHigh) : "--", color: "#15803d" },
@@ -475,7 +483,7 @@ document.addEventListener("DOMContentLoaded", function () {
             { label: lowLabel, val: typeof item.dayLow === "number" ? fmtNum(item.dayLow) : "--", color: "#b91c1c" }
           ];
 
-      const titleText = isVix ? "India VIX" : "GIFT Nifty";
+      const titleText = meta.title;
 
       detailEl.hidden = false;
       detailEl.innerHTML = `
@@ -561,32 +569,18 @@ document.addEventListener("DOMContentLoaded", function () {
       lastRenderedTs = updatedTs;
 
       const cardsHtml = items.map(function (item) {
-        if (item.symbol === "^INDIAVIX") {
-          return buildCollapsibleIndexButtonHtml("indiavix", "index-btn-indiavix", "INDIA VIX", item, "#f8fafc", "#e2e8f0", "#0f172a");
-        }
-        const hasVal = typeof item.cmp === "number" && Number.isFinite(item.cmp);
-        const chg = typeof item.dayChange === "number" ? item.dayChange : 0;
-        const chgPct = typeof item.dayChangePct === "number" ? item.dayChangePct : 0;
-        const isUp = chg >= 0;
-        const color = !hasVal ? "#64748b" : isUp ? "#15803d" : "#b91c1c";
-        const bg = !hasVal ? "#f8fafc" : isUp ? "#f0fdf4" : "#fef2f2";
-        const border = !hasVal ? "#e2e8f0" : isUp ? "#bbf7d0" : "#fecaca";
-        const sign = isUp ? "+" : "";
-        const priceTxt = hasVal ? fmtNum(item.cmp) : "--";
-        const chgTxt = hasVal ? `${sign}${chg.toFixed(2)} (${sign}${chgPct.toFixed(2)}%)` : "--";
-        const a11yText = hasVal
-          ? `${item.label}: ${priceTxt}, ${chgTxt}`
-          : `${item.label}: loading`;
-
-        return `
-          <div role="text" aria-label="${a11yText}" style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 11px; background:${bg}; border:1px solid ${border}; border-radius:8px; font-size:0.86rem; white-space:nowrap; overflow:hidden;">
-            <strong style="color:#0f172a; font-weight:800; letter-spacing:0.2px;">${item.label}</strong>
-            <span style="display:inline-flex; align-items:center; gap:6px;">
-              <span style="font-weight:800; color:#0f172a;">${priceTxt}</span>
-              <span style="font-weight:700; color:${color}; font-size:0.8rem;">${chgTxt}</span>
-            </span>
-          </div>
-        `;
+        const symKeyMap = {
+          "^NSEI": { key: "nsei", btnId: "index-btn-nsei", label: "NIFTY 50" },
+          "^BSESN": { key: "bsesn", btnId: "index-btn-bsesn", label: "SENSEX" },
+          "^NSEBANK": { key: "nsebank", btnId: "index-btn-nsebank", label: "BANK NIFTY" },
+          "^INDIAVIX": { key: "indiavix", btnId: "index-btn-indiavix", label: "INDIA VIX" }
+        };
+        const cfg = symKeyMap[item.symbol] || {
+          key: String(item.symbol || "idx").replace(/[^a-z0-9]/gi, "").toLowerCase(),
+          btnId: `index-btn-${String(item.symbol || "idx").replace(/[^a-z0-9]/gi, "").toLowerCase()}`,
+          label: item.label || item.symbol
+        };
+        return buildCollapsibleIndexButtonHtml(cfg.key, cfg.btnId, cfg.label, item, "#f8fafc", "#e2e8f0", "#0f172a");
       }).join("");
 
       listEl.innerHTML = cardsHtml + buildCollapsibleIndexButtonHtml("giftnifty", "index-btn-giftnifty", "GIFT NIFTY", giftNiftyItem, "#f5f3ff", "#ddd6fe", "#5b21b6");

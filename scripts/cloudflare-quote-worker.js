@@ -75,21 +75,34 @@ function buildTickerCandidates(rawSym, exchange, bseCode) {
   return candidates;
 }
 
-function extractDayOpen(result, meta, cmp) {
-  if (typeof meta.regularMarketDayOpen === 'number' && Number.isFinite(meta.regularMarketDayOpen) && meta.regularMarketDayOpen > 0) {
-    return Number(meta.regularMarketDayOpen.toFixed(2));
+function extractDayBarValue(result, meta, metaKey, quoteKey, cmp) {
+  const metaVal = meta && meta[metaKey];
+  if (typeof metaVal === 'number' && Number.isFinite(metaVal) && metaVal > 0) {
+    return Number(metaVal.toFixed(2));
   }
-  const opens = result && result.indicators && Array.isArray(result.indicators.quote) && result.indicators.quote[0]
-    ? result.indicators.quote[0].open
+  const arr = result && result.indicators && Array.isArray(result.indicators.quote) && result.indicators.quote[0]
+    ? result.indicators.quote[0][quoteKey]
     : null;
-  if (Array.isArray(opens)) {
-    for (let i = opens.length - 1; i >= 0; i--) {
-      if (typeof opens[i] === 'number' && Number.isFinite(opens[i]) && opens[i] > 0) {
-        return Number(opens[i].toFixed(2));
+  if (Array.isArray(arr)) {
+    for (let i = arr.length - 1; i >= 0; i--) {
+      if (typeof arr[i] === 'number' && Number.isFinite(arr[i]) && arr[i] > 0) {
+        return Number(arr[i].toFixed(2));
       }
     }
   }
   return cmp;
+}
+
+function extractDayOpen(result, meta, cmp) {
+  return extractDayBarValue(result, meta, 'regularMarketDayOpen', 'open', cmp);
+}
+
+function extractDayHigh(result, meta, cmp) {
+  return extractDayBarValue(result, meta, 'regularMarketDayHigh', 'high', cmp);
+}
+
+function extractDayLow(result, meta, cmp) {
+  return extractDayBarValue(result, meta, 'regularMarketDayLow', 'low', cmp);
 }
 
 async function tryFetchYahooChart(ticker) {
@@ -1202,12 +1215,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
   const { result, meta } = matched;
   const cmp = Number(meta.regularMarketPrice.toFixed(2));
   const dayOpen = extractDayOpen(result, meta, cmp);
-  const dayHigh = typeof meta.regularMarketDayHigh === 'number' && Number.isFinite(meta.regularMarketDayHigh) && meta.regularMarketDayHigh > 0
-    ? Number(meta.regularMarketDayHigh.toFixed(2))
-    : cmp;
-  const dayLow = typeof meta.regularMarketDayLow === 'number' && Number.isFinite(meta.regularMarketDayLow) && meta.regularMarketDayLow > 0
-    ? Number(meta.regularMarketDayLow.toFixed(2))
-    : cmp;
+  const dayHigh = extractDayHigh(result, meta, cmp);
+  const dayLow = extractDayLow(result, meta, cmp);
   const rqCloses = ((result && result.indicators && result.indicators.quote && result.indicators.quote[0] && result.indicators.quote[0].close) || []).filter(v => typeof v === 'number' && Number.isFinite(v));
   const prevClose = Number((
     (typeof meta.regularMarketPreviousClose === 'number' && meta.regularMarketPreviousClose > 0 ? meta.regularMarketPreviousClose : null)
