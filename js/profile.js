@@ -1,0 +1,460 @@
+/**
+ * Stocks 360 - User Profile Controller (profile.js)
+ * 3 WAI-ARIA Tabs: Watchlist (Stocks + Mutual Funds) | Screeners | Subscription
+ */
+(function () {
+  const profileShardCache = new Map();
+  let mfDatasetCache = null;
+
+  function esc(str) {
+    if (str == null) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function fmtNum(v, digits = 2) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return "--";
+    return n.toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  }
+
+  function fmtDate(ts) {
+    if (!ts) return "--";
+    try {
+      return new Date(ts).toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric"
+      });
+    } catch (_) {
+      return "--";
+    }
+  }
+
+  function getShardKey(symbol) {
+    const first = String(symbol || "").trim().charAt(0).toUpperCase();
+    return /^[A-Z]$/.test(first) ? first : "0-9";
+  }
+
+  async function fetchCompanyProfile(symbol) {
+    const sym = String(symbol || "").trim().toUpperCase();
+    if (!sym) return null;
+    const key = getShardKey(sym);
+    if (!profileShardCache.has(key)) {
+      profileShardCache.set(
+        key,
+        fetch(`data/profiles/${key}.json`, { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null)
+      );
+    }
+    const shard = await profileShardCache.get(key);
+    return shard && shard[sym] ? shard[sym] : null;
+  }
+
+  function extractLastQuarterPat(profile) {
+    if (!profile || !profile.quarterlyResults || !Array.isArray(profile.quarterlyResults.rows)) return null;
+    const rows = profile.quarterlyResults.rows;
+    const patRow = rows.find((r) => {
+      const lbl = String((r && (r.label || r.metric || r[0])) || "").toLowerCase();
+      return lbl.includes("net profit") || lbl === "pat" || lbl.includes("profit after tax");
+    });
+    if (!patRow) return null;
+    if (Array.isArray(patRow.values) && patRow.values.length > 0) {
+      return patRow.values[patRow.values.length - 1];
+    }
+    if (Array.isArray(patRow) && patRow.length > 1) {
+      return patRow[patRow.length - 1];
+    }
+    return null;
+  }
+
+  async function loadMfDataset() {
+    if (mfDatasetCache) return mfDatasetCache;
+    try {
+      const res = await fetch(`data/mutual-funds/top-mutual-funds.json?t=${Date.now()}`, { cache: "no-store" });
+      if (!res.ok) return [];
+      const data = await res.json();
+      mfDatasetCache = Array.isArray(data.funds) ? data.funds : [];
+      return mfDatasetCache;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function setupTabs() {
+    const tabBtns = Array.from(document.querySelectorAll("#profile-tabs [role='tab']"));
+    const panels = {
+      watchlist: document.getElementById("profile-panel-watchlist"),
+      screeners: document.getElementById("profile-panel-screeners"),
+      subscription: document.getElementById("profile-panel-subscription")
+    };
+
+    function activateTab(tabName) {
+      tabBtns.forEach((btn) => {
+        const active = btn.getAttribute("data-tab") === tabName;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+        btn.setAttribute("tabindex", active ? "0" : "-1");
+      });
+      Object.entries(panels).forEach(([key, panel]) => {
+        if (!panel) return;
+        const show = key === tabName;
+        panel.hidden = !show;
+        if (show) panel.removeAttribute("hidden");
+        else panel.setAttribute("hidden", "");
+      });
+    }
+
+    tabBtns.forEach((btn, idx) => {
+      btn.addEventListener("click", () => activateTab(btn.getAttribute("data-tab")));
+      btn.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight") {
+          e.preventDefault();
+          const next = tabBtns[(idx + 1) % tabBtns.length];
+          next.focus();
+          activateTab(next.getAttribute("data-tab"));
+        } else if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          const prev = tabBtns[(idx - 1 + tabBtns.length) % tabBtns.length];
+          prev.focus();
+          activateTab(prev.getAttribute("data-tab"));
+        }
+      });
+    });
+
+    activateTab("watchlist");
+  }
+
+  async function renderWatchedStocks(stocks) {
+    const container = document.getElementById("profile-stocks-container");
+    if (!container) return;
+
+    if (!Array.isArray(stocks) || stocks.length === 0) {
+      container.innerHTML = `<div style="padding:16px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; color:#475569; font-size:0.92rem;">No stocks in your watchlist yet. Open any stock from <a href="index.html" style="color:#2563eb; font-weight:700;">Stock Search</a> and click <strong>+ Add to Watchlist</strong>.</div>`;
+      return;
+    }
+
+    const indexList = typeof STOCKS_SCREENER_DATASET !== "undefined" && Array.isArray(STOCKS_SCREENER_DATASET)
+      ? STOCKS_SCREENER_DATASET
+      : [];
+    const indexMap = new Map();
+    indexList.forEach((item) => {
+      if (item && item.symbol) indexMap.set(String(item.symbol).toUpperCase(), item);
+    });
+
+    const thL = "padding:11px 12px; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.04em; font-weight:700; color:#475569; text-align:left; white-space:nowrap;";
+    const thR = "padding:11px 12px; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.04em; font-weight:700; color:#475569; text-align:right; white-space:nowrap;";
+
+    const rowsHtml = stocks.map((w) => {
+      const sym = String(w.symbol || "").toUpperCase();
+      const idxItem = indexMap.get(sym) || {};
+      const cmp = idxItem.cmp != null ? `₹ ${fmtNum(idxItem.cmp)}` : "--";
+      const roe = idxItem.roe != null ? `${fmtNum(idxItem.roe)}%` : "--";
+      const roce = idxItem.roce != null ? `${fmtNum(idxItem.roce)}%` : "--";
+      const rsi = idxItem.rsi14 != null ? fmtNum(idxItem.rsi14, 1) : "--";
+      const ema50 = idxItem.ema50 != null ? `₹ ${fmtNum(idxItem.ema50)}` : "--";
+      const ema200 = idxItem.ema200 != null ? `₹ ${fmtNum(idxItem.ema200)}` : "--";
+
+      return `
+        <tr style="border-bottom:1px solid #e2e8f0;">
+          <td style="padding:11px 12px;">
+            <a href="index.html?symbol=${encodeURIComponent(sym)}" style="color:#1d4ed8; font-weight:700; text-decoration:none;">
+              ${esc(w.name || idxItem.name || sym)}
+            </a>
+            <div style="font-size:0.76rem; color:#64748b;">${esc(sym)}</div>
+          </td>
+          <td style="padding:11px 12px; text-align:right; font-weight:600; color:#0f172a; white-space:nowrap;">${cmp}</td>
+          <td style="padding:11px 12px; text-align:right; color:#0f172a; white-space:nowrap;">${roe}</td>
+          <td style="padding:11px 12px; text-align:right; color:#0f172a; white-space:nowrap;">${roce}</td>
+          <td data-pat-sym="${esc(sym)}" style="padding:11px 12px; text-align:right; color:#0f172a; white-space:nowrap;">Loading...</td>
+          <td style="padding:11px 12px; text-align:right; color:#0f172a; white-space:nowrap;">${rsi}</td>
+          <td style="padding:11px 12px; text-align:right; color:#0f172a; white-space:nowrap;">${ema50}</td>
+          <td style="padding:11px 12px; text-align:right; color:#0f172a; white-space:nowrap;">${ema200}</td>
+          <td style="padding:11px 12px; text-align:right;">
+            <button type="button" class="profile-remove-stock" data-symbol="${esc(sym)}" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; border-radius:6px; padding:4px 10px; font-size:0.78rem; font-weight:700; cursor:pointer;">Remove</button>
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+    container.innerHTML = `
+      <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px; background:#ffffff;">
+        <table style="width:100%; border-collapse:collapse; font-size:0.88rem;">
+          <thead style="background:#f8fafc; border-bottom:1px solid #cbd5e1;">
+            <tr>
+              <th scope="col" style="${thL}">Company Name</th>
+              <th scope="col" style="${thR}">CMP</th>
+              <th scope="col" style="${thR}">ROE</th>
+              <th scope="col" style="${thR}">ROCE</th>
+              <th scope="col" style="${thR}">Last Qtr PAT (Cr)</th>
+              <th scope="col" style="${thR}">RSI (14)</th>
+              <th scope="col" style="${thR}">50-Day EMA</th>
+              <th scope="col" style="${thR}">200-Day EMA</th>
+              <th scope="col" style="${thR}">Action</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+
+    container.querySelectorAll(".profile-remove-stock").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sym = btn.getAttribute("data-symbol");
+        if (typeof StocksAuth !== "undefined" && typeof StocksAuth.toggleStockWatchlist === "function") {
+          StocksAuth.toggleStockWatchlist({ symbol: sym });
+          renderAllSections();
+        }
+      });
+    });
+
+    // Hydrate Last Quarter PAT lazily from sharded profiles
+    stocks.forEach(async (w) => {
+      const sym = String(w.symbol || "").toUpperCase();
+      const cell = container.querySelector(`[data-pat-sym="${sym}"]`);
+      if (!cell) return;
+      const prof = await fetchCompanyProfile(sym);
+      const pat = extractLastQuarterPat(prof);
+      cell.textContent = pat != null && pat !== "" ? (Number.isFinite(Number(pat)) ? `₹ ${fmtNum(pat)}` : String(pat)) : "--";
+    });
+  }
+
+  async function renderWatchedMutualFunds(mfs) {
+    const container = document.getElementById("profile-mf-container");
+    if (!container) return;
+
+    if (!Array.isArray(mfs) || mfs.length === 0) {
+      container.innerHTML = `<div style="padding:16px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; color:#475569; font-size:0.92rem;">No mutual funds in your watchlist yet. Open any scheme in <a href="mutual-funds.html" style="color:#2563eb; font-weight:700;">Mutual Funds</a> and click <strong>+ Add to Watchlist</strong>.</div>`;
+      return;
+    }
+
+    const funds = await loadMfDataset();
+    const fundMap = new Map();
+    funds.forEach((f) => {
+      if (f && f.schemeCode) fundMap.set(String(f.schemeCode), f);
+    });
+
+    const thL = "padding:11px 12px; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.04em; font-weight:700; color:#475569; text-align:left; white-space:nowrap;";
+    const thR = "padding:11px 12px; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.04em; font-weight:700; color:#475569; text-align:right; white-space:nowrap;";
+
+    const rowsHtml = mfs.map((w) => {
+      const code = String(w.schemeCode || "");
+      const f = fundMap.get(code) || {};
+      const navVal = f.nav != null ? `₹ ${Number(f.nav).toFixed(4)}` : "--";
+      const navPct = typeof f.navChangePct === "number" ? ` (${f.navChangePct >= 0 ? "+" : ""}${f.navChangePct.toFixed(2)}%)` : "";
+      const risk = f.riskRatios || {};
+      const stdDev = risk.stdDev != null ? fmtNum(risk.stdDev) : "--";
+      const sortino = risk.sortino != null ? fmtNum(risk.sortino) : "--";
+      const sharpe = risk.sharpe != null ? fmtNum(risk.sharpe) : "--";
+      const cagr3y = f.returns && f.returns["3Y"] != null ? `${fmtNum(f.returns["3Y"])}%` : "--";
+
+      return `
+        <tr style="border-bottom:1px solid #e2e8f0;">
+          <td style="padding:11px 12px;">
+            <a href="mutual-funds.html?scheme=${encodeURIComponent(code)}" style="color:#1d4ed8; font-weight:700; text-decoration:none;">
+              ${esc(w.shortName || f.shortName || w.name || f.name || code)}
+            </a>
+            <div style="font-size:0.76rem; color:#64748b;">${esc(f.category || w.category || "")}</div>
+          </td>
+          <td style="padding:11px 12px; text-align:right; font-weight:600; color:#0f172a; white-space:nowrap;">${navVal}${navPct}</td>
+          <td style="padding:11px 12px; text-align:right; color:#0f172a; white-space:nowrap;">${stdDev}</td>
+          <td style="padding:11px 12px; text-align:right; color:#0f172a; white-space:nowrap;">${sortino}</td>
+          <td style="padding:11px 12px; text-align:right; color:#0f172a; white-space:nowrap;">${sharpe}</td>
+          <td style="padding:11px 12px; text-align:right; color:#0f172a; white-space:nowrap;">${cagr3y}</td>
+          <td style="padding:11px 12px; text-align:right;">
+            <button type="button" class="profile-remove-mf" data-code="${esc(code)}" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; border-radius:6px; padding:4px 10px; font-size:0.78rem; font-weight:700; cursor:pointer;">Remove</button>
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+    container.innerHTML = `
+      <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px; background:#ffffff;">
+        <table style="width:100%; border-collapse:collapse; font-size:0.88rem;">
+          <thead style="background:#f8fafc; border-bottom:1px solid #cbd5e1;">
+            <tr>
+              <th scope="col" style="${thL}">Mutual Fund Name</th>
+              <th scope="col" style="${thR}">Last NAV (% Var)</th>
+              <th scope="col" style="${thR}">Std Dev</th>
+              <th scope="col" style="${thR}">Sortino</th>
+              <th scope="col" style="${thR}">Sharpe</th>
+              <th scope="col" style="${thR}">3Y CAGR</th>
+              <th scope="col" style="${thR}">Action</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+
+    container.querySelectorAll(".profile-remove-mf").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const code = btn.getAttribute("data-code");
+        if (typeof StocksAuth !== "undefined" && typeof StocksAuth.toggleMfWatchlist === "function") {
+          StocksAuth.toggleMfWatchlist({ schemeCode: code });
+          renderAllSections();
+        }
+      });
+    });
+  }
+
+  function renderSavedScreeners(user) {
+    const container = document.getElementById("profile-screeners-container");
+    if (!container) return;
+
+    let allSaved = [];
+    try {
+      const raw = localStorage.getItem("stocks360_saved_screeners");
+      allSaved = raw ? JSON.parse(raw) : [];
+    } catch (_) {
+      allSaved = [];
+    }
+    const mine = Array.isArray(allSaved)
+      ? allSaved.filter((s) => s && (!s.authorUid || s.authorUid === user.uid || s.author === user.displayName))
+      : [];
+
+    if (mine.length === 0) {
+      container.innerHTML = `<div style="padding:16px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; color:#475569; font-size:0.92rem;">No saved screeners yet. Build and save a screen in <a href="screener.html" style="color:#2563eb; font-weight:700;">Screener</a> to see it here.</div>`;
+      return;
+    }
+
+    const thL = "padding:11px 12px; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.04em; font-weight:700; color:#475569; text-align:left; white-space:nowrap;";
+    const thR = "padding:11px 12px; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.04em; font-weight:700; color:#475569; text-align:right; white-space:nowrap;";
+
+    const rowsHtml = mine.map((s) => `
+      <tr style="border-bottom:1px solid #e2e8f0;">
+        <td style="padding:11px 12px;">
+          <a href="screener.html?screenId=${encodeURIComponent(s.id)}" style="color:#1d4ed8; font-weight:700; text-decoration:none;">
+            ${esc(s.name || "Untitled Screener")}
+          </a>
+        </td>
+        <td style="padding:11px 12px; color:#334155;">${esc(s.description || "Custom screening strategy.")}</td>
+        <td style="padding:11px 12px; white-space:nowrap;">
+          <span style="padding:3px 9px; border-radius:999px; font-size:0.76rem; font-weight:700; background:${s.isPublic ? "#dcfce7" : "#f1f5f9"}; color:${s.isPublic ? "#166534" : "#334155"};">
+            ${s.isPublic ? "Public" : "Private"}
+          </span>
+        </td>
+        <td style="padding:11px 12px; text-align:right; white-space:nowrap;">
+          <a href="screener.html?screenId=${encodeURIComponent(s.id)}" style="color:#1d4ed8; font-weight:700; font-size:0.82rem; text-decoration:none;">Run</a>
+        </td>
+      </tr>
+    `).join("");
+
+    container.innerHTML = `
+      <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px; background:#ffffff;">
+        <table style="width:100%; border-collapse:collapse; font-size:0.88rem;">
+          <thead style="background:#f8fafc; border-bottom:1px solid #cbd5e1;">
+            <tr>
+              <th scope="col" style="${thL}">Screener Name</th>
+              <th scope="col" style="${thL}">Description</th>
+              <th scope="col" style="${thL}">Visibility</th>
+              <th scope="col" style="${thR}">Action</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderSubscription() {
+    const container = document.getElementById("profile-subscription-container");
+    if (!container) return;
+
+    const sub = typeof StocksAuth !== "undefined" && typeof StocksAuth.getSubscription === "function"
+      ? StocksAuth.getSubscription()
+      : { planName: "Stocks 360 Free", costLabel: "₹0 / year", status: "Free Tier", activatedAt: null, endsAt: null };
+
+    const thL = "padding:11px 12px; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.04em; font-weight:700; color:#475569; text-align:left; white-space:nowrap;";
+
+    container.innerHTML = `
+      <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px; background:#ffffff;">
+        <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
+          <thead style="background:#f8fafc; border-bottom:1px solid #cbd5e1;">
+            <tr>
+              <th scope="col" style="${thL}">Subscription &amp; Cost</th>
+              <th scope="col" style="${thL}">Activated On</th>
+              <th scope="col" style="${thL}">Ends On</th>
+              <th scope="col" style="${thL}">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="padding:12px; font-weight:700; color:#0f172a;">
+                ${esc(sub.planName)} <span style="font-weight:600; color:#475569;">(${esc(sub.costLabel)})</span>
+              </td>
+              <td style="padding:12px; color:#334155;">${sub.activatedAt ? fmtDate(sub.activatedAt) : "Active"}</td>
+              <td style="padding:12px; color:#334155;">${sub.endsAt ? fmtDate(sub.endsAt) : "No Expiry"}</td>
+              <td style="padding:12px;">
+                <span style="padding:3px 10px; border-radius:999px; font-size:0.78rem; font-weight:700; background:#eff6ff; color:#1d4ed8;">
+                  ${esc(sub.status || "Free Tier")}
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderAllSections() {
+    const user = typeof StocksAuth !== "undefined" ? StocksAuth.getCurrentUser() : null;
+    const heading = document.getElementById("page-heading");
+    const gate = document.getElementById("profile-signin-gate");
+    const root = document.getElementById("profile-content-root");
+
+    if (!user || !user.uid) {
+      if (heading) heading.textContent = "My Profile";
+      if (gate) {
+        gate.hidden = false;
+        gate.removeAttribute("hidden");
+      }
+      if (root) {
+        root.hidden = true;
+        root.setAttribute("hidden", "");
+      }
+      return;
+    }
+
+    if (heading) heading.textContent = user.displayName || user.email || "Investor";
+    if (gate) {
+      gate.hidden = true;
+      gate.setAttribute("hidden", "");
+    }
+    if (root) {
+      root.hidden = false;
+      root.removeAttribute("hidden");
+    }
+
+    const wl = StocksAuth.getWatchlist();
+    renderWatchedStocks(wl.stocks);
+    renderWatchedMutualFunds(wl.mutualFunds);
+    renderSavedScreeners(user);
+    renderSubscription();
+  }
+
+  function init() {
+    setupTabs();
+    const signInBtn = document.getElementById("btn-profile-signin");
+    if (signInBtn) {
+      signInBtn.addEventListener("click", () => {
+        if (typeof StocksAuth !== "undefined") StocksAuth.showAuthModal("signin");
+      });
+    }
+    renderAllSections();
+    if (typeof StocksAuth !== "undefined" && typeof StocksAuth.onAuthStateChanged === "function") {
+      StocksAuth.onAuthStateChanged(() => renderAllSections());
+    }
+    window.addEventListener("stocks360:watchlist", renderAllSections);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();

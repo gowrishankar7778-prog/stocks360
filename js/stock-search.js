@@ -4126,6 +4126,9 @@ document.addEventListener("DOMContentLoaded", function () {
                 <span id="company-sector-label" style="font-size:0.85rem; color:#64748b; font-weight:600;">${escapeHtml(sectorHeadingLabel)}</span>
               </div>
               <h2 id="company-view-title" tabindex="-1" style="margin:8px 0 4px 0; font-size:1.75rem; color:#0f172a; font-weight:800;">${escapeHtml(stock.name)}</h2>
+              <div style="margin:6px 0 8px 0; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <button type="button" id="btn-company-watchlist" aria-pressed="false" style="background:#f8fafc; color:#0f172a; border:1px solid #cbd5e1; border-radius:8px; padding:6px 14px; font-size:0.86rem; font-weight:700; cursor:pointer;">+ Add to Watchlist</button>
+              </div>
               ${!isBseOnly ? `<div style="margin:6px 0 8px 0;">
                 <a href="#institutional-holdings" id="link-see-institutional-holdings" class="institutional-holdings-link" role="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="company-institutional-holdings-modal">
                   See this in Institutional Holdings
@@ -5062,6 +5065,25 @@ document.addEventListener("DOMContentLoaded", function () {
       });
 
       const heroConcallBtn = document.getElementById("btn-read-latest-concall");
+      const heroWatchBtn = document.getElementById("btn-company-watchlist");
+      if (heroWatchBtn) {
+        const syncWatchBtn = () => {
+          const watched = typeof StocksAuth !== "undefined" && typeof StocksAuth.isStockWatched === "function" && StocksAuth.isStockWatched(stock.symbol);
+          heroWatchBtn.setAttribute("aria-pressed", watched ? "true" : "false");
+          heroWatchBtn.textContent = watched ? "Watching (In Watchlist)" : "+ Add to Watchlist";
+          heroWatchBtn.style.background = watched ? "#eff6ff" : "#f8fafc";
+          heroWatchBtn.style.color = watched ? "#1d4ed8" : "#0f172a";
+          heroWatchBtn.style.borderColor = watched ? "#93c5fd" : "#cbd5e1";
+        };
+        syncWatchBtn();
+        heroWatchBtn.addEventListener("click", () => {
+          if (typeof StocksAuth !== "undefined" && typeof StocksAuth.toggleStockWatchlist === "function") {
+            StocksAuth.toggleStockWatchlist(stock);
+            syncWatchBtn();
+          }
+        });
+        window.addEventListener("stocks360:watchlist", syncWatchBtn);
+      }
       const concallModal = document.getElementById("company-concall-summary-modal");
 
       function closeConcallSummaryModal(restoreFocus) {

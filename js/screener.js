@@ -143,6 +143,24 @@ const StocksScreener = (function () {
     loadSavedScreeners();
     syncFromFirestoreSingleDoc();
 
+    const params = new URLSearchParams(window.location.search);
+    const screenIdParam = params.get("screenId");
+    if (screenIdParam) {
+      const tryRunParamScreen = () => {
+        const found =
+          FEATURED_SCREENS.find((s) => s.id === screenIdParam) ||
+          savedScreenersCache.find((s) => s.id === screenIdParam);
+        if (found) {
+          renderScreenerResults(found);
+          return true;
+        }
+        return false;
+      };
+      if (!tryRunParamScreen()) {
+        setTimeout(tryRunParamScreen, 900);
+      }
+    }
+
     // Check hash for direct tab navigation
     const handleHashNavigation = () => {
       const hash = window.location.hash;

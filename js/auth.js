@@ -59,6 +59,8 @@ const StocksAuth = (function () {
             };
             setStoredUser(userObj);
             syncUserToFirestore(userObj);
+            loadUserProfileFromFirestore(userObj.uid);
+            flushPendingWatchlistAction();
           } else {
             // Keep local guest if user previously signed in locally, or clear
             if (currentUser && currentUser.isGuest) {
@@ -98,6 +100,186 @@ const StocksAuth = (function () {
       } catch (e) {
         console.warn("Failed to sync user profile to Firestore:", e);
       }
+    }
+  }
+
+  // ---------- WATCHLIST & SUBSCRIPTION STORE (PER-USER FIRESTORE + LOCALSTORAGE) ----------
+  let pendingWatchlistAction = null;
+
+  function getWatchlistStorageKey(uid) {
+    return `stocks360_user_watchlist_${uid || "guest"}`;
+  }
+
+  function getSubscriptionStorageKey(uid) {
+    return `stocks360_user_subscription_${uid || "guest"}`;
+  }
+
+  function readLocalWatchlist(uid) {
+    try {
+      const raw = localStorage.getItem(getWatchlistStorageKey(uid));
+      const parsed = raw ? JSON.parse(raw) : null;
+      return {
+        stocks: Array.isArray(parsed && parsed.stocks) ? parsed.stocks : [],
+        mutualFunds: Array.isArray(parsed && parsed.mutualFunds) ? parsed.mutualFunds : []
+      };
+    } catch (_) {
+      return { stocks: [], mutualFunds: [] };
+    }
+  }
+
+  function writeLocalWatchlist(uid, wl) {
+    try {
+      localStorage.setItem(getWatchlistStorageKey(uid), JSON.stringify(wl));
+    } catch (_) {}
+    if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+      window.dispatchEvent(new CustomEvent("stocks360:watchlist", { detail: wl }));
+    }
+  }
+
+  async function saveWatchlistToFirestore(uid, wl) {
+    if (!uid || typeof StocksFirebase === "undefined" || !StocksFirebase.isReady()) return;
+    try {
+      await StocksFirebase.getDb()
+        .collection("users")
+        .doc(uid)
+        .set({ watchlist: wl, watchlistUpdatedAt: Date.now() }, { merge: true });
+    } catch (e) {
+      console.warn("Failed to sync watchlist to Firestore:", e);
+    }
+  }
+
+  async function loadUserProfileFromFirestore(uid) {
+    if (!uid || typeof StocksFirebase === "undefined" || !StocksFirebase.isReady()) return;
+    try {
+      const snap = await StocksFirebase.getDb().collection("users").doc(uid).get();
+      if (!snap.exists) return;
+      const data = snap.data() || {};
+      if (data.watchlist && (Array.isArray(data.watchlist.stocks) || Array.isArray(data.watchlist.mutualFunds))) {
+        const local = readLocalWatchlist(uid);
+        const stockMap = new Map();
+        [...(data.watchlist.stocks || []), ...local.stocks].forEach((s) => {
+          if (s && s.symbol) stockMap.set(String(s.symbol).toUpperCase(), s);
+        });
+        const mfMap = new Map();
+        [...(data.watchlist.mutualFunds || []), ...local.mutualFunds].forEach((m) => {
+          if (m && m.schemeCode) mfMap.set(String(m.schemeCode), m);
+        });
+        const merged = { stocks: Array.from(stockMap.values()), mutualFunds: Array.from(mfMap.values()) };
+        writeLocalWatchlist(uid, merged);
+      }
+      if (data.subscription) {
+        try {
+          localStorage.setItem(getSubscriptionStorageKey(uid), JSON.stringify(data.subscription));
+        } catch (_) {}
+      }
+    } catch (e) {
+      console.warn("Failed to load user profile from Firestore:", e);
+    }
+  }
+
+  function getWatchlist() {
+    if (!currentUser || !currentUser.uid) return { stocks: [], mutualFunds: [] };
+    return readLocalWatchlist(currentUser.uid);
+  }
+
+  function isStockWatched(symbol) {
+    if (!currentUser || !currentUser.uid || !symbol) return false;
+    const sym = String(symbol).trim().toUpperCase();
+    return readLocalWatchlist(currentUser.uid).stocks.some((s) => String(s.symbol).toUpperCase() === sym);
+  }
+
+  function isMfWatched(schemeCode) {
+    if (!currentUser || !currentUser.uid || !schemeCode) return false;
+    const code = String(schemeCode).trim();
+    return readLocalWatchlist(currentUser.uid).mutualFunds.some((m) => String(m.schemeCode) === code);
+  }
+
+  function toggleStockWatchlist(stockObj, forceAdd = false) {
+    if (!currentUser || !currentUser.uid) {
+      pendingWatchlistAction = { type: "stock", item: stockObj };
+      showAuthModal("signin");
+      return { signedIn: false, watched: false };
+    }
+    const sym = String((stockObj && stockObj.symbol) || "").trim().toUpperCase();
+    if (!sym) return { signedIn: true, watched: false };
+    const wl = readLocalWatchlist(currentUser.uid);
+    const idx = wl.stocks.findIndex((s) => String(s.symbol).toUpperCase() === sym);
+    let watched = false;
+    if (idx > -1 && !forceAdd) {
+      wl.stocks.splice(idx, 1);
+      watched = false;
+    } else if (idx === -1) {
+      wl.stocks.unshift({
+        symbol: sym,
+        name: String(stockObj.name || sym),
+        exchange: String(stockObj.exchanges || stockObj.exchange || "NSE"),
+        bseCode: String(stockObj.bseCode || ""),
+        addedAt: Date.now()
+      });
+      watched = true;
+    } else {
+      watched = true;
+    }
+    writeLocalWatchlist(currentUser.uid, wl);
+    saveWatchlistToFirestore(currentUser.uid, wl);
+    return { signedIn: true, watched };
+  }
+
+  function toggleMfWatchlist(mfObj, forceAdd = false) {
+    if (!currentUser || !currentUser.uid) {
+      pendingWatchlistAction = { type: "mf", item: mfObj };
+      showAuthModal("signin");
+      return { signedIn: false, watched: false };
+    }
+    const code = String((mfObj && mfObj.schemeCode) || "").trim();
+    if (!code) return { signedIn: true, watched: false };
+    const wl = readLocalWatchlist(currentUser.uid);
+    const idx = wl.mutualFunds.findIndex((m) => String(m.schemeCode) === code);
+    let watched = false;
+    if (idx > -1 && !forceAdd) {
+      wl.mutualFunds.splice(idx, 1);
+      watched = false;
+    } else if (idx === -1) {
+      wl.mutualFunds.unshift({
+        schemeCode: code,
+        name: String(mfObj.name || mfObj.shortName || code),
+        shortName: String(mfObj.shortName || mfObj.name || code),
+        category: String(mfObj.category || ""),
+        fundHouse: String(mfObj.fundHouse || ""),
+        addedAt: Date.now()
+      });
+      watched = true;
+    } else {
+      watched = true;
+    }
+    writeLocalWatchlist(currentUser.uid, wl);
+    saveWatchlistToFirestore(currentUser.uid, wl);
+    return { signedIn: true, watched };
+  }
+
+  function flushPendingWatchlistAction() {
+    if (!pendingWatchlistAction || !currentUser || !currentUser.uid) return;
+    const action = pendingWatchlistAction;
+    pendingWatchlistAction = null;
+    if (action.type === "stock") toggleStockWatchlist(action.item, true);
+    else if (action.type === "mf") toggleMfWatchlist(action.item, true);
+  }
+
+  function getSubscription() {
+    const fallback = {
+      planName: "Stocks 360 Free",
+      costLabel: "₹0 / year",
+      status: "Free Tier",
+      activatedAt: null,
+      endsAt: null
+    };
+    if (!currentUser || !currentUser.uid) return fallback;
+    try {
+      const raw = localStorage.getItem(getSubscriptionStorageKey(currentUser.uid));
+      const parsed = raw ? JSON.parse(raw) : null;
+      return parsed && parsed.planName ? { ...fallback, ...parsed } : fallback;
+    } catch (_) {
+      return fallback;
     }
   }
 
@@ -501,6 +683,7 @@ const StocksAuth = (function () {
               <small>${escapeHtml(currentUser.email || "")}</small>
             </div>
             <hr style="margin: 8px 0; border: none; border-top: 1px solid #e2e8f0;">
+            <a href="profile.html" class="dropdown-link">My Profile</a>
             <a href="screener.html#my-screens" class="dropdown-link">My Screens</a>
             <button type="button" id="user-signout-btn" class="dropdown-link-btn" style="color: #dc2626;">Sign Out</button>
           </div>
@@ -594,7 +777,13 @@ const StocksAuth = (function () {
     signUpWithEmail: signUpWithEmail,
     signOut: signOut,
     onAuthStateChanged: onAuthStateChanged,
-    updateNavAuthUI: updateNavAuthUI
+    updateNavAuthUI: updateNavAuthUI,
+    getWatchlist: getWatchlist,
+    isStockWatched: isStockWatched,
+    isMfWatched: isMfWatched,
+    toggleStockWatchlist: toggleStockWatchlist,
+    toggleMfWatchlist: toggleMfWatchlist,
+    getSubscription: getSubscription
   };
 })();
 

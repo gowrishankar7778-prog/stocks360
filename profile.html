@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>My Profile - Stocks 360</title>
+  <meta name="description" content="Manage your Stocks 360 stock and mutual fund watchlists, saved screeners, and subscription details.">
+  <link rel="icon" type="image/svg+xml" href="assets/stocks360-mark.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="stylesheet" href="css/styles.css?v=99">
+</head>
+<body>
+
+  <!-- 1. SKIP TO MAIN CONTENT LINK -->
+  <a class="skip-link" href="#page-heading">Skip to main content</a>
+
+  <!-- 2. TOP ACCESSIBILITY BUTTON & USER ACCOUNT HEADER BAR -->
+  <header class="top-bar">
+    <div class="container top-bar-flex">
+      <div class="top-controls">
+        <button id="accessibility-toggle" aria-pressed="false" class="a11y-toggle-btn">
+          Turn On Special Accessibility
+        </button>
+      </div>
+      <div id="nav-auth-container" class="top-auth-box"></div>
+    </div>
+  </header>
+
+  <!-- 3. MAIN CONTENT AREA -->
+  <main id="main-content" tabindex="-1">
+    <div class="container">
+      <div class="detail-container">
+
+        <div class="focused-nav-bar" role="navigation" aria-label="Profile navigation">
+          <div class="focused-nav-group">
+            <a href="index.html" class="nav-back-btn" id="profile-back-home" aria-label="Go back to Stocks 360 homepage">
+              <span aria-hidden="true">&#8592;</span> Go Back to Home
+            </a>
+          </div>
+        </div>
+
+        <header style="margin-bottom: 18px;">
+          <h1 id="page-heading" tabindex="-1" style="font-size: clamp(1.6rem, 2.4vw, 2.1rem); color: #0f172a; margin-bottom: 4px; font-weight: 800; letter-spacing: -0.02em;">
+            My Profile
+          </h1>
+          <p id="profile-user-subtitle" style="margin:0; font-size:0.92rem; color:#475569;">
+            Manage your watched stocks, mutual funds, saved screeners, and subscription.
+          </p>
+        </header>
+
+        <!-- GUEST / SIGN-IN GATE -->
+        <section id="profile-signin-gate" hidden style="padding:24px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; margin-bottom:20px;">
+          <h2 style="margin:0 0 8px 0; font-size:1.15rem; color:#0f172a;">Sign In Required</h2>
+          <p style="margin:0 0 14px 0; color:#475569; font-size:0.94rem;">
+            Sign in to view your personalized stock and mutual fund watchlists, saved screeners, and subscription details.
+          </p>
+          <button type="button" id="btn-profile-signin" class="btn-primary">Sign In to Stocks 360</button>
+        </section>
+
+        <!-- PROFILE TABS CONTAINER -->
+        <section id="profile-content-root" hidden>
+          <div id="profile-tabs" class="company-tabs-bar" role="tablist" aria-label="User profile sections" style="margin-bottom:18px;">
+            <div class="company-tabs-track">
+              <button type="button" role="tab" id="profile-tab-watchlist" class="company-tab-btn active" data-tab="watchlist" aria-selected="true" aria-controls="profile-panel-watchlist" tabindex="0">Watchlist</button>
+              <button type="button" role="tab" id="profile-tab-screeners" class="company-tab-btn" data-tab="screeners" aria-selected="false" aria-controls="profile-panel-screeners" tabindex="-1">Screeners</button>
+              <button type="button" role="tab" id="profile-tab-subscription" class="company-tab-btn" data-tab="subscription" aria-selected="false" aria-controls="profile-panel-subscription" tabindex="-1">Subscription</button>
+            </div>
+          </div>
+
+          <!-- TAB 1: WATCHLIST -->
+          <div id="profile-panel-watchlist" class="company-tab-panel" role="tabpanel" aria-labelledby="profile-tab-watchlist" tabindex="0">
+            <section aria-labelledby="wl-stocks-heading" style="margin-bottom:26px;">
+              <h2 id="wl-stocks-heading" style="font-size:1.2rem; color:#0f172a; margin:0 0 10px 0; font-weight:800;">Stocks</h2>
+              <div id="profile-stocks-container"></div>
+            </section>
+
+            <section aria-labelledby="wl-mf-heading">
+              <h2 id="wl-mf-heading" style="font-size:1.2rem; color:#0f172a; margin:0 0 10px 0; font-weight:800;">Mutual Funds</h2>
+              <div id="profile-mf-container"></div>
+            </section>
+          </div>
+
+          <!-- TAB 2: SCREENERS -->
+          <div id="profile-panel-screeners" class="company-tab-panel" role="tabpanel" aria-labelledby="profile-tab-screeners" tabindex="0" hidden>
+            <section aria-labelledby="profile-screeners-heading">
+              <h2 id="profile-screeners-heading" style="font-size:1.2rem; color:#0f172a; margin:0 0 10px 0; font-weight:800;">Saved Screeners</h2>
+              <div id="profile-screeners-container"></div>
+            </section>
+          </div>
+
+          <!-- TAB 3: SUBSCRIPTION -->
+          <div id="profile-panel-subscription" class="company-tab-panel" role="tabpanel" aria-labelledby="profile-tab-subscription" tabindex="0" hidden>
+            <section aria-labelledby="profile-subscription-heading">
+              <h2 id="profile-subscription-heading" style="font-size:1.2rem; color:#0f172a; margin:0 0 10px 0; font-weight:800;">Subscription Details</h2>
+              <div id="profile-subscription-container"></div>
+            </section>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p class="footer-disclaimer" role="note">
+        <strong>Disclaimer:</strong> All market data, metrics, and watchlists displayed on Stocks 360 are for educational and research purposes only and do not constitute investment advice.
+      </p>
+    </div>
+  </footer>
+
+  <!-- Firebase Cloud SDKs & Configuration -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="js/firebase-config.js?v=101"></script>
+  <script src="js/auth.js?v=108"></script>
+  <script src="js/screener-index.js"></script>
+  <script src="js/profile.js?v=100"></script>
+  <script src="js/accessibility.js?v=99"></script>
+  <script src="js/smart-assist.js?v=99"></script>
+</body>
+</html>

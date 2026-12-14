@@ -807,6 +807,9 @@
               <h2 id="mf-live-scheme-title" style="font-size:1.45rem; color:#0f172a; margin:0; font-weight:800;">
                 ${escapeHtml(scheme.name)}
               </h2>
+              <div style="margin-top:8px;">
+                <button type="button" id="btn-mf-watchlist" aria-pressed="false" style="background:#ffffff; color:#0f172a; border:1px solid #cbd5e1; border-radius:8px; padding:6px 14px; font-size:0.86rem; font-weight:700; cursor:pointer;">+ Add to Watchlist</button>
+              </div>
             </div>
 
             <div style="text-align:right;">
@@ -1151,6 +1154,26 @@
 
     if (sipAmountInput) sipAmountInput.addEventListener("input", updateSipOutput);
     if (sipYearsSelect) sipYearsSelect.addEventListener("change", updateSipOutput);
+
+    const mfWatchBtn = document.getElementById("btn-mf-watchlist");
+    if (mfWatchBtn) {
+      const syncMfWatchBtn = () => {
+        const watched = typeof StocksAuth !== "undefined" && typeof StocksAuth.isMfWatched === "function" && StocksAuth.isMfWatched(scheme.schemeCode);
+        mfWatchBtn.setAttribute("aria-pressed", watched ? "true" : "false");
+        mfWatchBtn.textContent = watched ? "Watching (In Watchlist)" : "+ Add to Watchlist";
+        mfWatchBtn.style.background = watched ? "#eff6ff" : "#ffffff";
+        mfWatchBtn.style.color = watched ? "#1d4ed8" : "#0f172a";
+        mfWatchBtn.style.borderColor = watched ? "#93c5fd" : "#cbd5e1";
+      };
+      syncMfWatchBtn();
+      mfWatchBtn.addEventListener("click", () => {
+        if (typeof StocksAuth !== "undefined" && typeof StocksAuth.toggleMfWatchlist === "function") {
+          StocksAuth.toggleMfWatchlist(scheme);
+          syncMfWatchBtn();
+        }
+      });
+      window.addEventListener("stocks360:watchlist", syncMfWatchBtn);
+    }
 
     const compareFilter = document.getElementById("mf-compare-filter");
     const compareCount = document.getElementById("mf-compare-count");
