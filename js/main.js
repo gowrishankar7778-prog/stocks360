@@ -467,7 +467,8 @@ document.addEventListener("DOMContentLoaded", function () {
       const pillColor = isUp ? "#15803d" : "#b91c1c";
       const pillBorder = isUp ? "#bbf7d0" : "#fecaca";
       const sign = isUp ? "+" : "-";
-      const cards = meta.has52W
+      const show52W = meta.has52W || (typeof item.high52 === "number" || typeof item.low52 === "number");
+      const cards = show52W
         ? [
             { label: openLabel, val: typeof item.dayOpen === "number" ? fmtNum(item.dayOpen) : "--" },
             { label: highLabel, val: typeof item.dayHigh === "number" ? fmtNum(item.dayHigh) : "--", color: "#15803d" },
@@ -529,9 +530,10 @@ document.addEventListener("DOMContentLoaded", function () {
       const priceTxt = hasVal ? fmtNum(item.cmp) : "--";
       const chgTxt = hasVal ? `${sign}${chg.toFixed(2)} (${sign}${chgPct.toFixed(2)}%)` : "--";
       let pillTimeStr = "";
+      let isGiftLive = false;
       if (hasVal && key === "giftnifty") {
         const nowMs = Date.now();
-        const isGiftLive = Boolean(getTargetGiftNiftySlotMs(nowMs));
+        isGiftLive = Boolean(getTargetGiftNiftySlotMs(nowMs));
         const closeFallback = !isGiftLive ? getLastGiftNiftyCloseSlotMs(nowMs) : 0;
         const tsMs = (isGiftLive
           ? (lastGiftSlotStart || (typeof item.timestamp === "number" && item.timestamp > 0 ? item.timestamp : 0))
@@ -548,7 +550,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
       }
       const a11yText = hasVal
-        ? `${label}: ${priceTxt}, ${chgTxt}${pillTimeStr ? `, updated ${pillTimeStr} IST` : ""}`
+        ? `${label}: ${priceTxt}, ${chgTxt}${pillTimeStr ? `, ${isGiftLive ? "updated" : "closed"} ${pillTimeStr} IST` : ""}`
         : `${label}: loading`;
 
       return `
@@ -836,6 +838,8 @@ document.addEventListener("DOMContentLoaded", function () {
             dayHigh: data.dayHigh,
             dayLow: data.dayLow,
             prevClose: data.prevClose,
+            high52: data.high52,
+            low52: data.low52,
             marketTime: data.marketTime,
             timestamp: data.timestamp
           };
