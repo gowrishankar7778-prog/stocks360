@@ -776,7 +776,7 @@ export default {
           });
         }
 
-        const kvKey = `deals-ai:v4:${dealDate}:${insiderDate}`;
+        const kvKey = `deals-ai:v5:${dealDate}:${insiderDate}`;
         if (!forceRefresh && env && env.TTS_AUDIO_KV) {
           const cached = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
           if (cached && cached.headline && cached.spokenScript) {
@@ -909,10 +909,17 @@ export default {
         }
 
         const hasVerifiedNews = Object.keys(verifiedNewsBySymbol).length > 0;
+        const dealsStyleAngles = [
+          'Lead with institutional vs. non-institutional positioning and marquee fund participation, varying sentence openings naturally across stocks.',
+          'Lead with the magnitude of net capital deployment and price-level execution, varying sentence structure across each company.',
+          'Lead with concentration of one-sided accumulation/distribution and multi-day persistence, avoiding repetitive verb templates like "witnessed" or "saw".'
+        ];
+        const dealsDaySeed = Array.from(String(dealDate || '')).reduce((a, ch) => a + ch.charCodeAt(0), 0);
+        const dealsStyleHint = dealsStyleAngles[dealsDaySeed % dealsStyleAngles.length];
         const dealsPrompt =
           `Write an analytical, publication-grade summary of official NSE Bulk/Block Deals (${dealDate}) and SEBI PIT Insider Trading (${insiderDate}) activity using ONLY the VERIFIED FLOW METRICS${hasVerifiedNews ? ' and VERIFIED NEWS CATALYSTS' : ''} below. ` +
           `Each stock in topAccumulation/topDistribution has a bucket ("PURE_BUY" = only buying, "NET_BUY" = high net buying, "PURE_SELL" = only selling, "NET_SELL" = high net selling), exact ₹ Cr, avg price, buyers/sellers, and eodDeliveryPct (when available). ` +
-          `Write cohesive, readable analytical paragraphs (NOT bullet fragments). ` +
+          `Editorial style for today: ${dealsStyleHint} Write cohesive, readable analytical paragraphs (NOT bullet fragments) and vary your sentence openings naturally across stocks and days—never repeat identical boilerplate templates. ` +
           `${hasVerifiedNews ? 'If VERIFIED NEWS CATALYSTS has an entry for a stock, weave that verified reason briefly into the paragraph. If a stock has NO entry in VERIFIED NEWS CATALYSTS, do NOT mention anything about news—just show the deterministic figures (and eodDeliveryPct if present). ' : ''}` +
           `Never invent numbers, client names, news reasons, or recommendations. Return ONLY valid JSON (no markdown fences) with these exact keys:\n` +
           `{\n` +
@@ -960,7 +967,7 @@ export default {
                       (hasVerifiedNews ? `\n\nVERIFIED NEWS CATALYSTS:\n${JSON.stringify(verifiedNewsBySymbol)}` : '')
                   }
                 ],
-                temperature: 0.08,
+                temperature: 0.3,
                 max_tokens: 2000
               });
               const rawVal = aiRes && (aiRes.response !== undefined ? aiRes.response : aiRes.text);
@@ -1037,7 +1044,7 @@ export default {
           });
         }
 
-        const kvKey = `ipo-ai:v2:${eodDateKey}`;
+        const kvKey = `ipo-ai:v3:${eodDateKey}`;
         if (!forceRefresh && env && env.TTS_AUDIO_KV) {
           const cached = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
           if (cached && cached.headline && cached.spokenScript) {
@@ -1126,9 +1133,16 @@ export default {
         }
 
         const hasVerifiedNews = Object.keys(verifiedNewsBySymbol).length > 0;
+        const ipoStyleAngles = [
+          'Vary sentence openings across IPOs—mix business-first, demand-first (QIB/NII/Retail), and capital-deployment-first phrasing naturally.',
+          'Contrast institutional QIB appetite against retail/NII participation and Fresh vs. OFS structure, using varied sentence structure for every issue.',
+          'Lead with each company\'s sector positioning and use of proceeds before detailing issue size, lot/min investment, and subscription multiples—avoid repeating identical templates like "has launched its".'
+        ];
+        const ipoDaySeed = Number(String(eodDateKey || '').replace(/-/g, '')) || 0;
+        const ipoStyleHint = ipoStyleAngles[ipoDaySeed % ipoStyleAngles.length];
         const ipoPrompt =
           `Write an analytical, publication-grade summary of today's official NSE Mainboard & SME IPO activity (${eodDateKey}) using ONLY the VERIFIED IPO METRICS${hasVerifiedNews ? ' and VERIFIED IPO CONTEXT' : ''} below. ` +
-          `Present each IPO as a cohesive, readable analytical paragraph (NOT terse bullet fragments). Never mention Grey Market Premium (GMP), never invent numbers or Objects of the Issue, and never give apply/avoid advice. ` +
+          `Editorial style for today: ${ipoStyleHint} Present each IPO as a cohesive, readable analytical paragraph (NOT terse bullet fragments) and vary your sentence openings across companies. Never mention Grey Market Premium (GMP), never invent numbers or Objects of the Issue, and never give apply/avoid advice. ` +
           `${hasVerifiedNews ? 'Weave the verified business overview, Objects of the Issue / use of proceeds (only when verified in VERIFIED IPO CONTEXT), and anchor investor details naturally into each IPO\'s paragraph. ' : ''}` +
           `Return ONLY valid JSON (no markdown fences) with these exact keys:\n` +
           `{\n` +
@@ -1180,7 +1194,7 @@ export default {
                       (hasVerifiedNews ? `\n\nVERIFIED IPO CONTEXT:\n${JSON.stringify(verifiedNewsBySymbol)}` : '')
                   }
                 ],
-                temperature: 0.08,
+                temperature: 0.3,
                 max_tokens: 2400
               });
               const rawVal = aiRes && (aiRes.response !== undefined ? aiRes.response : aiRes.text);
