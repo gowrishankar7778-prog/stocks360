@@ -1103,6 +1103,70 @@ export default {
     }
 
 async function tryFetchGiftNiftyQuote() {
+  const parseNum = (v) => {
+    if (typeof v === 'number' && Number.isFinite(v)) return v;
+    const n = Number(String(v || '').replace(/,/g, '').trim());
+    return Number.isFinite(n) ? n : null;
+  };
+
+  // 1. Primary: Moneycontrol live GIFT Nifty feed (updates continuously during NSE IX hours)
+  try {
+    const mcRes = await fetch('https://appfeeds.moneycontrol.com/jsonapi/market/indices&ind_id=in;gsx', {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        Accept: 'application/json'
+      }
+    });
+    if (mcRes.ok) {
+      const mcData = await mcRes.json();
+      const idx = mcData && mcData.indices ? mcData.indices : null;
+      const cmpRaw = idx ? parseNum(idx.lastprice) : null;
+      if (cmpRaw && cmpRaw > 0) {
+        const cmp = Number(cmpRaw.toFixed(2));
+        const prevRaw = parseNum(idx.prevclose);
+        const chgRaw = parseNum(idx.change);
+        const prevClose = prevRaw && prevRaw > 0
+          ? Number(prevRaw.toFixed(2))
+          : (chgRaw !== null ? Number((cmp - chgRaw).toFixed(2)) : cmp);
+        const openRaw = parseNum(idx.open);
+        const highRaw = parseNum(idx.high);
+        const lowRaw = parseNum(idx.low);
+        const yrHighRaw = parseNum(idx.yearlyhigh);
+        const yrLowRaw = parseNum(idx.yearlylow);
+        const dayChange = Number((cmp - prevClose).toFixed(2));
+        const pctRaw = parseNum(idx.percentchange);
+        const dayChangePct = pctRaw !== null
+          ? Number(pctRaw.toFixed(2))
+          : (prevClose > 0 ? Number(((dayChange / prevClose) * 100).toFixed(2)) : 0);
+        const epochSec = typeof idx.epoch_time === 'number' && idx.epoch_time > 0
+          ? idx.epoch_time
+          : Math.floor(Date.now() / 1000);
+
+        return {
+          ok: true,
+          payload: {
+            symbol: 'GIFTNIFTY',
+            exchange: 'NSEIX',
+            cmp,
+            dayOpen: openRaw && openRaw > 0 ? Number(openRaw.toFixed(2)) : cmp,
+            dayHigh: highRaw && highRaw > 0 ? Number(highRaw.toFixed(2)) : cmp,
+            dayLow: lowRaw && lowRaw > 0 ? Number(lowRaw.toFixed(2)) : cmp,
+            prevClose,
+            high52: yrHighRaw && yrHighRaw > 0 ? Number(yrHighRaw.toFixed(2)) : null,
+            low52: yrLowRaw && yrLowRaw > 0 ? Number(yrLowRaw.toFixed(2)) : null,
+            dayChange,
+            dayChangePct,
+            isGain: dayChange >= 0,
+            delayedMinutes: 15,
+            marketTime: epochSec,
+            timestamp: Date.now()
+          }
+        };
+      }
+    }
+  } catch (_) {}
+
+  // 2. Fallback: TradingView NSEIX contracts, selecting the freshest timestamp
   try {
     const res = await fetch('https://scanner.tradingview.com/global/scan', {
       method: 'POST',
@@ -1111,16 +1175,18 @@ async function tryFetchGiftNiftyQuote() {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
       },
       body: JSON.stringify({
-        symbols: { tickers: ['NSEIX:NIFTY1!'], query: { types: [] } },
-        columns: ['close', 'change', 'change_abs', 'open', 'high', 'low', 'description', 'exchange']
+        symbols: { tickers: ['NSEIX:NIFTYZ2026', 'NSEIX:NIFTYF2027', 'NSEIX:NIFTY1!'], query: { types: [] } },
+        columns: ['close', 'change', 'change_abs', 'open', 'high', 'low', 'time']
       })
     });
     if (!res.ok) return { ok: false };
     const data = await res.json();
-    const row = data && Array.isArray(data.data) && data.data[0] && Array.isArray(data.data[0].d) ? data.data[0].d : null;
-    if (!row || typeof row[0] !== 'number' || !Number.isFinite(row[0])) {
-      return { ok: false };
-    }
+    const candidates = (data && Array.isArray(data.data) ? data.data : [])
+      .filter((item) => item && Array.isArray(item.d) && typeof item.d[0] === 'number' && Number.isFinite(item.d[0]))
+      .sort((a, b) => (Number(b.d[6]) || 0) - (Number(a.d[6]) || 0));
+    const row = candidates[0] ? candidates[0].d : null;
+    if (!row) return { ok: false };
+
     const cmp = Number(row[0].toFixed(2));
     const changeAbsRaw = typeof row[2] === 'number' && Number.isFinite(row[2]) ? row[2] : 0;
     const prevClose = Number((cmp - changeAbsRaw).toFixed(2));
@@ -1131,6 +1197,7 @@ async function tryFetchGiftNiftyQuote() {
     const dayChangePct = typeof row[1] === 'number' && Number.isFinite(row[1])
       ? Number(row[1].toFixed(2))
       : (prevClose > 0 ? Number(((dayChange / prevClose) * 100).toFixed(2)) : 0);
+    const tvTime = typeof row[6] === 'number' && row[6] > 0 ? row[6] : Math.floor(Date.now() / 1000);
 
     return {
       ok: true,
@@ -1148,7 +1215,7 @@ async function tryFetchGiftNiftyQuote() {
         dayChangePct,
         isGain: dayChange >= 0,
         delayedMinutes: 15,
-        marketTime: Math.floor(Date.now() / 1000),
+        marketTime: tvTime,
         timestamp: Date.now()
       }
     };

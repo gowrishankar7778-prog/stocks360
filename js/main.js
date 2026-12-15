@@ -248,7 +248,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const metaEl = document.getElementById("home-indices-meta");
     if (!listEl) return;
 
-    const CACHE_KEY = "stocks360_home_indices_cache_v6";
+    const CACHE_KEY = "stocks360_home_indices_cache_v7";
     const REFRESH_MS = 15 * 60 * 1000; // 15 minutes
     const PROXY_BASE = "https://stocks360-quotes.stocks360-app.workers.dev/quote";
 
