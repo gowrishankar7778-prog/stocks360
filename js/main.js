@@ -1632,7 +1632,12 @@ document.addEventListener("DOMContentLoaded", function () {
           brentRes && brentRes.ok ? brentRes.json() : null
         ]);
         if (mcxGoldRaw || mcxSilverRaw || goldRaw || silverRaw || fxRaw || brentRaw) {
-          metalRetryCount = 0;
+          const hasValidNum = (raw) => Boolean(raw && typeof raw.cmp === "number" && Number.isFinite(raw.cmp));
+          const mcxAllOk = !shouldFetchMcx || (hasValidNum(mcxGoldRaw) && hasValidNum(mcxSilverRaw));
+          const globalAllOk = !shouldFetchMetals || (hasValidNum(goldRaw) && hasValidNum(silverRaw) && hasValidNum(fxRaw));
+          const brentAllOk = !shouldFetchBrent || hasValidNum(brentRaw);
+          const allGroupsOk = mcxAllOk && globalAllOk && brentAllOk;
+
           const rawMktSec = Math.max(
             (mcxGoldRaw && typeof mcxGoldRaw.marketTime === "number") ? mcxGoldRaw.marketTime : 0,
             (mcxSilverRaw && typeof mcxSilverRaw.marketTime === "number") ? mcxSilverRaw.marketTime : 0,
@@ -1644,34 +1649,50 @@ document.addEventListener("DOMContentLoaded", function () {
           const displayTs = targetSlot || targetMcxSlot || targetBrentSlot || (rawMktSec > 0 ? rawMktSec * 1000 : now);
           const mcxTs = targetMcxSlot || lastMcxCloseMs || metalsState.mcxUpdatedTs || displayTs;
           metalsState = {
-            gold: mcxGoldRaw ? buildMetalQuote(mcxGoldRaw, "MCX Gold", "MCX Gold Futures (₹ / 10g)") : metalsState.gold,
-            silver: mcxSilverRaw ? buildMetalQuote(mcxSilverRaw, "MCX Silver", "MCX Silver Futures (₹ / kg)") : metalsState.silver,
-            goldGlobal: goldRaw ? buildMetalQuote(goldRaw, "Global Gold", "Global COMEX Gold Spot ($ / oz)") : metalsState.goldGlobal,
-            silverGlobal: silverRaw ? buildMetalQuote(silverRaw, "Global Silver", "Global COMEX Silver Spot ($ / oz)") : metalsState.silverGlobal,
-            usdinr: fxRaw ? buildMetalQuote(fxRaw, "USD / INR", "USD / INR (Global Spot Rate)") : metalsState.usdinr,
-            brent: brentRaw ? buildMetalQuote(brentRaw, "Brent Crude", "Brent Crude (USD / bbl)") : metalsState.brent,
+            gold: hasValidNum(mcxGoldRaw) ? buildMetalQuote(mcxGoldRaw, "MCX Gold", "MCX Gold Futures (₹ / 10g)") : metalsState.gold,
+            silver: hasValidNum(mcxSilverRaw) ? buildMetalQuote(mcxSilverRaw, "MCX Silver", "MCX Silver Futures (₹ / kg)") : metalsState.silver,
+            goldGlobal: hasValidNum(goldRaw) ? buildMetalQuote(goldRaw, "Global Gold", "Global COMEX Gold Spot ($ / oz)") : metalsState.goldGlobal,
+            silverGlobal: hasValidNum(silverRaw) ? buildMetalQuote(silverRaw, "Global Silver", "Global COMEX Silver Spot ($ / oz)") : metalsState.silverGlobal,
+            usdinr: hasValidNum(fxRaw) ? buildMetalQuote(fxRaw, "USD / INR", "USD / INR (Global Spot Rate)") : metalsState.usdinr,
+            brent: hasValidNum(brentRaw) ? buildMetalQuote(brentRaw, "Brent Crude", "Brent Crude (USD / bbl)") : metalsState.brent,
             updatedTs: displayTs,
             mcxUpdatedTs: mcxTs
           };
-          if (targetSlot) {
-            lastSlotStart = targetSlot;
-          } else if (lastMetalCloseMs > 0 && (goldRaw || silverRaw || fxRaw)) {
-            lastSlotStart = lastMetalCloseMs;
+          if (shouldFetchMetals && globalAllOk) {
+            if (targetSlot) {
+              lastSlotStart = targetSlot;
+            } else if (lastMetalCloseMs > 0) {
+              lastSlotStart = lastMetalCloseMs;
+            }
           }
-          if (targetMcxSlot) {
-            lastMcxSlotStart = targetMcxSlot;
-          } else if (lastMcxCloseMs > 0 && (mcxGoldRaw || mcxSilverRaw)) {
-            lastMcxSlotStart = lastMcxCloseMs;
+          if (shouldFetchMcx && mcxAllOk) {
+            if (targetMcxSlot) {
+              lastMcxSlotStart = targetMcxSlot;
+            } else if (lastMcxCloseMs > 0) {
+              lastMcxSlotStart = lastMcxCloseMs;
+            }
           }
-          if (targetBrentSlot) {
-            lastBrentSlotStart = targetBrentSlot;
-          } else if (lastBrentCloseMs > 0 && brentRaw) {
-            lastBrentSlotStart = lastBrentCloseMs;
+          if (shouldFetchBrent && brentAllOk) {
+            if (targetBrentSlot) {
+              lastBrentSlotStart = targetBrentSlot;
+            } else if (lastBrentCloseMs > 0) {
+              lastBrentSlotStart = lastBrentCloseMs;
+            }
           }
           renderMetalButtons();
           try {
             localStorage.setItem(CACHE_KEY, JSON.stringify({ slotStart: lastSlotStart, mcxSlotStart: lastMcxSlotStart, brentSlotStart: lastBrentSlotStart, state: metalsState }));
           } catch (_) {}
+          if (allGroupsOk) {
+            metalRetryCount = 0;
+            scheduleNextMetalRefresh();
+            return;
+          }
+          if (metalRetryCount < 3) {
+            metalRetryCount += 1;
+            refreshTimerId = setTimeout(fetchMetals, 3000);
+            return;
+          }
           scheduleNextMetalRefresh();
           return;
         }
@@ -1763,7 +1784,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const initialLastMcxClose = !initialMcxSlot ? getLastMcxCloseSlotMs(Date.now()) : 0;
     const initialBrentSlot = getTargetBrentSlotMs(Date.now());
     const initialLastBrentClose = !initialBrentSlot ? getLastBrentCloseSlotMs(Date.now()) : 0;
-    if ((initialSlot && lastSlotStart !== initialSlot) || (!initialSlot && initialLastMetalClose > 0 && lastSlotStart < initialLastMetalClose) || (initialMcxSlot && lastMcxSlotStart !== initialMcxSlot) || (!initialMcxSlot && initialLastMcxClose > 0 && lastMcxSlotStart < initialLastMcxClose) || (initialBrentSlot && lastBrentSlotStart !== initialBrentSlot) || (!initialBrentSlot && initialLastBrentClose > 0 && lastBrentSlotStart < initialLastBrentClose) || !hasCache || !metalsState.brent) {
+    if ((initialSlot && lastSlotStart !== initialSlot) || (!initialSlot && initialLastMetalClose > 0 && lastSlotStart < initialLastMetalClose) || (initialMcxSlot && lastMcxSlotStart !== initialMcxSlot) || (!initialMcxSlot && initialLastMcxClose > 0 && lastMcxSlotStart < initialLastMcxClose) || (initialBrentSlot && lastBrentSlotStart !== initialBrentSlot) || (!initialBrentSlot && initialLastBrentClose > 0 && lastBrentSlotStart < initialLastBrentClose) || !hasCache || !metalsState.gold || !metalsState.silver || !metalsState.goldGlobal || !metalsState.silverGlobal || !metalsState.usdinr || !metalsState.brent) {
       fetchMetals();
     } else {
       scheduleNextMetalRefresh();
