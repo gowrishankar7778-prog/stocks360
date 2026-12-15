@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-14T14:05:17.087Z",
+  "updatedAt": "2026-12-15T10:42:57.046Z",
   "source": "Official NSE & BSE Market Data, FII/DII, Indices, Price Bands, and Derivatives Records",
   "fiiDiiLatest": {
     "date": "2026-12-14",
@@ -229,14 +229,14 @@
     }
   ],
   "breadth": {
-    "totalStocks": 6613,
+    "totalStocks": 6615,
     "advances": 2605,
     "declines": 3507,
-    "unchanged": 501,
+    "unchanged": 503,
     "adRatio": 0.74,
     "nearHigh52": 696,
     "nearLow52": 951,
-    "goldenCrossCount": 1664,
+    "goldenCrossCount": 1672,
     "aboveDma200": 2403,
     "sessionLabel": "Last Trading Day (14 Dec 2026)",
     "topSectors": [
@@ -249,7 +249,7 @@
       },
       {
         "sector": "Diversified Equities",
-        "count": 2498,
+        "count": 2499,
         "avgChangePct": -0.02,
         "advances": 1080,
         "declines": 1086
