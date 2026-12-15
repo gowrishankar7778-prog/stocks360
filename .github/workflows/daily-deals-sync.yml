@@ -133,3 +133,9 @@ jobs:
         if: steps.market_check.outputs.is_open == 'true' && steps.git_push.outputs.pushed == 'true'
         run: |
           node scripts/verify-live-freshness.js --timeout=90 --interval=15 --warn-only
+
+      - name: Warm AI Bulk, Block & Insider Summary Cache
+        if: steps.market_check.outputs.is_open == 'true' && steps.git_push.outputs.pushed == 'true'
+        continue-on-error: true
+        run: |
+          node scripts/warm-deals-summary.js
