@@ -633,6 +633,23 @@ document.addEventListener("DOMContentLoaded", function () {
     let refreshTimerId = null;
     let giftRefreshTimerId = null;
     let indexRetryCount = 0;
+    let giftRetryCount = 0;
+
+    function saveIndicesCache(isEodFlag) {
+      try {
+        localStorage.setItem(
+          CACHE_KEY,
+          JSON.stringify({
+            slotStart: lastSlotStart || 0,
+            timestamp: lastRenderedTs || Date.now(),
+            isEod: Boolean(isEodFlag),
+            items: Array.isArray(lastRenderedItems) ? lastRenderedItems : [],
+            giftNiftyItem: giftNiftyItem,
+            giftSlotStart: lastGiftSlotStart || 0
+          })
+        );
+      } catch (_) {}
+    }
 
     function scheduleNextGiftRefresh() {
       if (giftRefreshTimerId) {
@@ -774,19 +791,7 @@ document.addEventListener("DOMContentLoaded", function () {
         lastSlotStart = targetSlot;
         lastLoadedIsEod = true;
         renderIndices(results, displayTs);
-        try {
-          localStorage.setItem(
-            CACHE_KEY,
-            JSON.stringify({
-              slotStart: targetSlot,
-              timestamp: displayTs,
-              isEod: true,
-              items: results,
-              giftNiftyItem: giftNiftyItem,
-              giftSlotStart: lastGiftSlotStart
-            })
-          );
-        } catch (_) {}
+        saveIndicesCache(true);
         return true;
       } catch (_) {
         return false;
@@ -810,11 +815,17 @@ document.addEventListener("DOMContentLoaded", function () {
       try {
         const res = await fetch(`${PROXY_BASE}?symbol=GIFTNIFTY&exchange=NSEIX${giftSlotParam}`, { cache: "no-store" });
         if (!res.ok) {
+          if (giftRetryCount < 2) {
+            giftRetryCount += 1;
+            giftRefreshTimerId = setTimeout(fetchGiftNifty, 3000);
+            return;
+          }
           scheduleNextGiftRefresh();
           return;
         }
         const data = await res.json();
         if (typeof data.cmp === "number" && Number.isFinite(data.cmp)) {
+          giftRetryCount = 0;
           giftNiftyItem = {
             label: "GIFT NIFTY",
             symbol: "GIFTNIFTY",
@@ -833,15 +844,17 @@ document.addEventListener("DOMContentLoaded", function () {
           } else if (lastGiftCloseMs > 0) {
             lastGiftSlotStart = lastGiftCloseMs;
           }
-          try {
-            const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null") || {};
-            cached.giftNiftyItem = giftNiftyItem;
-            cached.giftSlotStart = lastGiftSlotStart;
-            localStorage.setItem(CACHE_KEY, JSON.stringify(cached));
-          } catch (_) {}
+          saveIndicesCache(lastLoadedIsEod);
           if (lastRenderedItems) renderIndices(lastRenderedItems, lastRenderedTs);
+          scheduleNextGiftRefresh();
+          return;
         }
       } catch (_) {}
+      if (giftRetryCount < 2) {
+        giftRetryCount += 1;
+        giftRefreshTimerId = setTimeout(fetchGiftNifty, 3000);
+        return;
+      }
       scheduleNextGiftRefresh();
     }
 
@@ -894,32 +907,37 @@ document.addEventListener("DOMContentLoaded", function () {
           })
         );
 
-        if (results.some(function (r) { return typeof r.cmp === "number"; })) {
-          indexRetryCount = 0;
-          const mktTs = results.reduce(function (acc, r) {
+        const prevMap = new Map();
+        if (Array.isArray(lastRenderedItems)) {
+          lastRenderedItems.forEach(function (item) {
+            if (item && item.symbol && typeof item.cmp === "number") prevMap.set(item.symbol, item);
+          });
+        }
+        const allValid = results.every(function (r) { return typeof r.cmp === "number"; });
+        const mergedResults = results.map(function (r) {
+          return typeof r.cmp === "number" ? r : (prevMap.get(r.symbol) || r);
+        });
+
+        if (mergedResults.some(function (r) { return typeof r.cmp === "number"; })) {
+          const mktTs = mergedResults.reduce(function (acc, r) {
             const mt = typeof r.marketTime === "number" && r.marketTime > 0 ? r.marketTime * 1000 : 0;
             return mt > acc ? mt : acc;
           }, 0);
-          const displayTs = targetSlot || mktTs || results.reduce(function (acc, r) {
+          const displayTs = targetSlot || mktTs || mergedResults.reduce(function (acc, r) {
             return typeof r.timestamp === "number" && r.timestamp > acc ? r.timestamp : acc;
           }, 0) || Date.now();
-          if (targetSlot) {
-            lastSlotStart = targetSlot;
+          if (allValid) {
+            indexRetryCount = 0;
+            if (targetSlot) lastSlotStart = targetSlot;
           }
           lastLoadedIsEod = false;
-          renderIndices(results, displayTs);
-          try {
-            localStorage.setItem(
-              CACHE_KEY,
-              JSON.stringify({
-                slotStart: targetSlot || 0,
-                timestamp: displayTs,
-                items: results,
-                giftNiftyItem: giftNiftyItem,
-                giftSlotStart: lastGiftSlotStart
-              })
-            );
-          } catch (_) {}
+          renderIndices(mergedResults, displayTs);
+          saveIndicesCache(false);
+          if (!allValid && indexRetryCount < 3) {
+            indexRetryCount += 1;
+            refreshTimerId = setTimeout(fetchAllIndices, 3000);
+            return;
+          }
           scheduleNextRefresh();
           return;
         }
@@ -974,8 +992,8 @@ document.addEventListener("DOMContentLoaded", function () {
         lastGiftSlotStart = Number(cached.giftSlotStart || 0);
       }
       if (cached && Array.isArray(cached.items) && cached.items.length === 4) {
-        hasCachedItems = true;
-        lastSlotStart = Number(cached.slotStart || 0);
+        hasCachedItems = cached.items.every(function (it) { return it && typeof it.cmp === "number"; });
+        lastSlotStart = hasCachedItems ? Number(cached.slotStart || 0) : 0;
         cachedTs = Number(cached.timestamp || 0);
         cachedIsEod = Boolean(cached.isEod);
         lastLoadedIsEod = cachedIsEod;
