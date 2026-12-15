@@ -140,24 +140,41 @@ const StocksScreener = (function () {
     setupAiScreener();
     setupManualScreener();
     setupExploreSection();
-    loadSavedScreeners();
+    const savedPromise = loadSavedScreeners();
     syncFromFirestoreSingleDoc();
 
     const params = new URLSearchParams(window.location.search);
     const screenIdParam = params.get("screenId");
     if (screenIdParam) {
+      let ranParamScreen = false;
       const tryRunParamScreen = () => {
+        if (ranParamScreen) return true;
         const found =
           FEATURED_SCREENS.find((s) => s.id === screenIdParam) ||
           savedScreenersCache.find((s) => s.id === screenIdParam);
         if (found) {
+          ranParamScreen = true;
           renderScreenerResults(found);
           return true;
         }
         return false;
       };
       if (!tryRunParamScreen()) {
-        setTimeout(tryRunParamScreen, 900);
+        savedPromise.then(async () => {
+          if (tryRunParamScreen()) return;
+          if (typeof StocksFirebase !== "undefined" && StocksFirebase.isReady()) {
+            try {
+              const doc = await StocksFirebase.getDb().collection("screeners").doc(screenIdParam).get();
+              if (doc && doc.exists) {
+                const d = doc.data();
+                if (d) {
+                  savedScreenersCache.unshift(d);
+                  tryRunParamScreen();
+                }
+              }
+            } catch (_) {}
+          }
+        });
       }
     }
 

@@ -344,7 +344,7 @@
       ? allSaved.filter((s) => s && (s.userId === user.uid || s.authorUid === user.uid || (!s.userId && s.author === user.displayName)))
       : [];
 
-    if (mine.length === 0 && typeof StocksFirebase !== "undefined" && StocksFirebase.isReady()) {
+    if (typeof StocksFirebase !== "undefined" && StocksFirebase.isReady()) {
       try {
         const snap = await StocksFirebase.getDb().collection("screeners").where("userId", "==", user.uid).get();
         const remote = [];
@@ -352,9 +352,16 @@
           const d = doc.data();
           if (d) remote.push(d);
         });
-        if (remote.length > 0) mine = remote;
+        if (remote.length > 0) {
+          const byId = new Map();
+          mine.forEach((s) => { if (s && s.id) byId.set(s.id, s); });
+          remote.forEach((s) => { if (s && s.id) byId.set(s.id, s); });
+          mine = Array.from(byId.values());
+        }
       } catch (_) {}
     }
+
+    mine.sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
 
     if (mine.length === 0) {
       container.innerHTML = `<div style="padding:16px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; color:#475569; font-size:0.92rem;">No saved screeners yet. Build and save a screen in <a href="screener.html" style="color:#2563eb; font-weight:700;">Screener</a> to see it here.</div>`;
@@ -378,7 +385,8 @@
           </span>
         </td>
         <td style="padding:11px 12px; text-align:right; white-space:nowrap;">
-          <a href="screener.html?screenId=${encodeURIComponent(s.id)}" style="color:#1d4ed8; font-weight:700; font-size:0.82rem; text-decoration:none;">Run</a>
+          <a href="screener.html?screenId=${encodeURIComponent(s.id)}" style="color:#1d4ed8; font-weight:700; font-size:0.82rem; text-decoration:none; margin-right:10px;">Run</a>
+          <button type="button" class="profile-delete-screener" data-screen-id="${esc(s.id)}" aria-label="Delete ${esc(s.name || "screener")}" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; border-radius:6px; padding:4px 10px; font-size:0.78rem; font-weight:700; cursor:pointer;">Delete</button>
         </td>
       </tr>
     `).join("");
@@ -399,6 +407,29 @@
         </table>
       </div>
     `;
+
+    container.querySelectorAll(".profile-delete-screener").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const sid = btn.getAttribute("data-screen-id");
+        if (!sid) return;
+        btn.disabled = true;
+        try {
+          const cur = JSON.parse(localStorage.getItem("stocks360_saved_screeners") || "[]");
+          if (Array.isArray(cur)) {
+            localStorage.setItem(
+              "stocks360_saved_screeners",
+              JSON.stringify(cur.filter((item) => item && item.id !== sid))
+            );
+          }
+        } catch (_) {}
+        if (typeof StocksFirebase !== "undefined" && StocksFirebase.isReady()) {
+          try {
+            await StocksFirebase.getDb().collection("screeners").doc(sid).delete();
+          } catch (_) {}
+        }
+        renderSavedScreeners(user);
+      });
+    });
   }
 
   function renderSubscription() {
