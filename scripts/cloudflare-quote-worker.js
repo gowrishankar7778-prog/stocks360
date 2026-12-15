@@ -263,7 +263,7 @@ export default {
     }
 
     // Block cross-site browser POSTs from unauthorized origins to AI/TTS endpoints
-    const protectedPostRoutes = new Set(['/api/chat', '/api/parse-screen', '/api/concall-summary', '/api/tts']);
+    const protectedPostRoutes = new Set(['/api/chat', '/api/parse-screen', '/api/concall-summary', '/api/tts', '/api/deals-summary']);
     if (request.method === 'POST' && protectedPostRoutes.has(url.pathname) && reqOrigin && !isAllowedOrigin(reqOrigin)) {
       return new Response(JSON.stringify({ error: 'Forbidden origin' }), {
         status: 403,
@@ -738,6 +738,153 @@ export default {
 
         if (env && env.TTS_AUDIO_KV) {
           await env.TTS_AUDIO_KV.put(kvKey, JSON.stringify(result), { expirationTtl: 60 * 60 * 24 * 180 }).catch(() => {});
+        }
+
+        return new Response(JSON.stringify({ ...result, cached: false }), {
+          status: 200,
+          headers: { ...headers, 'Content-Type': 'application/json', 'X-Cache': 'MISS' }
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ error: String((err && err.message) || err) }), {
+          status: 500,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+    }
+
+    // -------------------------------------------------------------
+    // BULK, BLOCK DEALS & INSIDER TRADING AI SUMMARY (/api/deals-summary)
+    // -------------------------------------------------------------
+    if (url.pathname === '/api/deals-summary') {
+      if (request.method !== 'POST') {
+        return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+          status: 405,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      try {
+        const reqBody = await request.json().catch(() => null);
+        const signals = reqBody && reqBody.signals ? reqBody.signals : null;
+        const dealDate = String((reqBody && reqBody.dealDate) || (signals && signals.dealDate) || '').trim();
+        const insiderDate = String((reqBody && reqBody.insiderDate) || (signals && signals.insiderDate) || dealDate).trim();
+        const forceRefresh = Boolean(reqBody && reqBody.force === true);
+
+        if (!dealDate || !signals || typeof signals !== 'object') {
+          return new Response(JSON.stringify({ error: 'Missing dealDate or signals payload' }), {
+            status: 400,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+
+        const kvKey = `deals-ai:v1:${dealDate}:${insiderDate}`;
+        if (!forceRefresh && env && env.TTS_AUDIO_KV) {
+          const cached = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
+          if (cached && cached.headline && cached.spokenScript) {
+            return new Response(JSON.stringify({ ...cached, cached: true }), {
+              status: 200,
+              headers: { ...headers, 'Content-Type': 'application/json', 'X-Cache': 'HIT' }
+            });
+          }
+        }
+
+        const totals = signals.totals || {};
+        const compactMetrics = {
+          dealDate,
+          insiderDate,
+          totals,
+          topAccumulation: (signals.topAccumulation || []).slice(0, 6),
+          topDistribution: (signals.topDistribution || []).slice(0, 6),
+          insiderBuys: (signals.insiderBuys || []).slice(0, 6),
+          insiderSells: (signals.insiderSells || []).slice(0, 5),
+          crossSignalOverlaps: (signals.crossSignalOverlaps || []).slice(0, 5),
+          churnWatch: (signals.churnWatch || []).slice(0, 5)
+        };
+
+        const dealsPrompt =
+          `Summarize the official NSE Bulk/Block Deals (${dealDate}) and SEBI PIT Insider Trading (${insiderDate}) activity using ONLY the VERIFIED FLOW METRICS below. ` +
+          `Each stock in topAccumulation/topDistribution has a bucket ("PURE_BUY" = only buying, "NET_BUY" = high net buying, "PURE_SELL" = only selling, "NET_SELL" = high net selling) and exact ₹ Cr / avg price / buyers / sellers. ` +
+          `Never invent numbers, client names, or recommendations. Return ONLY valid JSON (no markdown fences) with these exact keys:\n` +
+          `{\n` +
+          `  "headline": "1 crisp executive sentence summarizing the day's institutional & insider flow",\n` +
+          `  "buyingHighlights": ["3 to 4 factual bullets on Only Buying (PURE_BUY) and High Net Buying (NET_BUY) stocks with exact ₹ Cr, avg price, marquee fund/institutional buyers, and any repeatBuyDays > 0"],\n` +
+          `  "sellingHighlights": ["2 to 3 factual bullets on Only Selling (PURE_SELL) and High Net Selling (NET_SELL) stocks with exact ₹ Cr and key sellers/absorbers"],\n` +
+          `  "insiderHighlights": ["2 to 3 factual bullets on open-market Promoter/Director buys and sells (note postPct if present; note non-market ESOP/transfer count if relevant)"],\n` +
+          `  "overlapsAndChurn": ["2 to 3 factual bullets highlighting any Bulk+Insider crossSignalOverlaps and high-turnover prop-desk/same-day CHURN stocks (explain low absorptionRatio cleanly)"]\n` +
+          `}`;
+
+        const buildDealsSpokenScript = (parsed) => {
+          const parts = [
+            `NSE Bulk, Block Deals and Insider Trading summary for ${dealDate}.`,
+            parsed.headline || '',
+            Array.isArray(parsed.buyingHighlights) && parsed.buyingHighlights.length
+              ? `Institutional buying highlights: ${parsed.buyingHighlights.join('. ')}`
+              : '',
+            Array.isArray(parsed.sellingHighlights) && parsed.sellingHighlights.length
+              ? `Institutional selling highlights: ${parsed.sellingHighlights.join('. ')}`
+              : '',
+            Array.isArray(parsed.insiderHighlights) && parsed.insiderHighlights.length
+              ? `Insider trading highlights: ${parsed.insiderHighlights.join('. ')}`
+              : '',
+            Array.isArray(parsed.overlapsAndChurn) && parsed.overlapsAndChurn.length
+              ? `Overlaps and churn watch: ${parsed.overlapsAndChurn.join('. ')}`
+              : ''
+          ];
+          return parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+        };
+
+        let summaryObj = null;
+        let provider = '';
+        if (env && env.AI && typeof env.AI.run === 'function') {
+          const aiModels = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast'];
+          for (const modelId of aiModels) {
+            try {
+              const aiRes = await env.AI.run(modelId, {
+                messages: [
+                  {
+                    role: 'system',
+                    content:
+                      'You are a strict Indian institutional equity flow analyst at Stocks 360 AI. Report ONLY verified figures and entity names from VERIFIED FLOW METRICS. Never give buy/sell/hold advice or price targets. Output ONLY valid JSON.'
+                  },
+                  { role: 'user', content: `${dealsPrompt}\n\nVERIFIED FLOW METRICS:\n${JSON.stringify(compactMetrics)}` }
+                ],
+                temperature: 0.05,
+                max_tokens: 1650
+              });
+              const rawVal = aiRes && (aiRes.response !== undefined ? aiRes.response : aiRes.text);
+              let parsed = rawVal && typeof rawVal === 'object' ? rawVal : null;
+              const rawText = typeof rawVal === 'string' ? rawVal.trim() : '';
+              if (!parsed && rawText) {
+                const match = rawText.match(/\{[\s\S]*\}/);
+                if (match) parsed = JSON.parse(match[0]);
+              }
+              if (parsed && parsed.headline && Array.isArray(parsed.buyingHighlights)) {
+                parsed.spokenScript = parsed.spokenScript || buildDealsSpokenScript(parsed);
+                summaryObj = parsed;
+                provider = `cloudflare-workers-ai (${modelId.split('/').pop()})`;
+                break;
+              }
+            } catch (_) {}
+          }
+        }
+
+        if (!summaryObj) {
+          return new Response(JSON.stringify({ error: 'Unable to generate deals AI summary right now.' }), {
+            status: 502,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+
+        const result = {
+          dealDate,
+          insiderDate,
+          totals,
+          provider,
+          generatedAt: new Date().toISOString(),
+          ...summaryObj
+        };
+
+        if (env && env.TTS_AUDIO_KV) {
+          await env.TTS_AUDIO_KV.put(kvKey, JSON.stringify(result), { expirationTtl: 60 * 60 * 24 * 14 }).catch(() => {});
         }
 
         return new Response(JSON.stringify({ ...result, cached: false }), {
@@ -2206,7 +2353,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const mode = istInfo.isMorningHours ? 'morning' : (istInfo.isMarketHours ? 'intraday' : 'eod');
       const cache = caches && caches.default ? caches.default : null;
       const cacheKeyUrl = new URL(url.origin + '/api/market-ai-pulse');
-      cacheKeyUrl.searchParams.set('v', '19');
+      cacheKeyUrl.searchParams.set('v', '20');
       if (mode === 'morning') {
         cacheKeyUrl.searchParams.set('morning', istInfo.morningDateKey);
       } else if (mode === 'intraday') {
@@ -2751,12 +2898,12 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         (Array.isArray(rssSnippets) && rssSnippets.length >= 4 ? 1 : 0) +
         (mode === 'eod' && istInfo.eodPhase === 'final' ? 1 : 0);
       const aiMaxTokens = mode === 'morning'
-        ? (eventDensityScore >= 2 ? 1650 : 1300)
+        ? (eventDensityScore >= 2 ? 2200 : 1800)
         : (mode === 'eod'
           ? (istInfo.eodPhase === 'final'
-            ? (eventDensityScore >= 2 ? 1550 : 1250)
-            : (eventDensityScore >= 2 ? 850 : 650))
-          : (eventDensityScore >= 2 ? 650 : 480));
+            ? (eventDensityScore >= 2 ? 2100 : 1700)
+            : (eventDensityScore >= 2 ? 1400 : 1100))
+          : (eventDensityScore >= 2 ? 1000 : 800));
       const proportionalRule = '\nBe proportional to actual substance: keep quiet sessions tight and concise, and expand naturally only when multiple verified catalysts or filings warrant it.';
 
       // Primary: Gemini with Google Search Grounding (with Cloudflare 70B/8B automatic fallback)
@@ -2766,15 +2913,15 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           : ['gemini-3.5-flash-lite'];
         const searchDateCtx = mode === 'morning' ? istInfo.morningDisplayDate : istInfo.eodDisplayDate;
         const searchHint = mode === 'morning'
-          ? `\n\nUse Google Search (anchored to ${searchDateCtx}) to enrich the Morning Market Outlook with: (1) previous session FII/DII net institutional flows, (2) latest Indian macro & policy releases (MOSPI CPI, WPI, IIP, GDP, RBI, trade/FTA deals) plus overnight US/Asian cues and commodity drivers, and (3) high-signal pre-market corporate catalysts (earnings, order wins, USFDA/regulatory approvals, M&A, block deals, brokerage actions) for Stocks to Watch.`
+          ? `\n\nMANDATORY: Run Google Search (anchored to ${searchDateCtx}) before writing to enrich the Morning Market Outlook with: (1) previous session FII/DII net institutional flows, (2) latest Indian macro & policy releases (MOSPI CPI, WPI, IIP, GDP, RBI, trade/FTA deals) plus overnight US/Asian cues and commodity drivers, and (3) high-signal pre-market corporate catalysts (earnings, order wins, USFDA/regulatory approvals, M&A, block deals, brokerage actions) for Stocks to Watch.`
           : (mode === 'eod'
-            ? `\n\nUse Google Search (anchored to ${searchDateCtx}) to explain the key domestic catalysts behind today's NSE/BSE session, sectoral rotation, and Top 5 Gainers/Losers—including any latest MOSPI macro data (CPI/WPI/IIP), RBI/SEBI policy or trade/FTA headlines, corporate filings, and late-hour closing dynamics.`
-            : `\n\nUse Google Search (anchored to ${searchDateCtx}) to identify real-time catalysts explaining why today's leading/lagging sectors and Top 5 Gainers/Losers are moving right now—including fresh MOSPI/RBI macro data, trade/policy headlines, contract wins, earnings, or brokerage actions.`);
+            ? `\n\nMANDATORY: Run Google Search (anchored to ${searchDateCtx}) before writing to explain the key domestic catalysts behind today's NSE/BSE session, sectoral rotation, and Top 5 Gainers/Losers—including any latest MOSPI macro data (CPI/WPI/IIP), RBI/SEBI policy or trade/FTA headlines, corporate filings, and late-hour closing dynamics.`
+            : `\n\nMANDATORY: Run Google Search (anchored to ${searchDateCtx}) before writing to identify real-time catalysts explaining why today's leading/lagging sectors and Top 5 Gainers/Losers are moving right now—including fresh MOSPI/RBI macro data, trade/policy headlines, contract wins, earnings, or brokerage actions.`);
         for (const gModel of geminiModels) {
           if (parsedAi) break;
           try {
             const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
-            for (const gBudget of [aiMaxTokens, Math.min(2400, aiMaxTokens + 600)]) {
+            for (const gBudget of [aiMaxTokens, Math.min(2800, aiMaxTokens + 800)]) {
               const gRes = await fetch(gUrl, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -2782,7 +2929,11 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
                   systemInstruction: { parts: [{ text: aiSys + proportionalRule + searchHint }] },
                   contents: [{ role: 'user', parts: [{ text: dataPrompt }] }],
                   tools: [{ google_search: {} }],
-                  generationConfig: { temperature: aiTemp, maxOutputTokens: gBudget }
+                  generationConfig: {
+                    temperature: aiTemp,
+                    maxOutputTokens: gBudget,
+                    thinkingConfig: { thinkingLevel: 'MINIMAL' }
+                  }
                 })
               });
               if (gRes.ok) {
@@ -2791,7 +2942,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
                 const gParts = gData && gData.candidates?.[0]?.content?.parts;
                 const gTxt = Array.isArray(gParts) ? gParts.map((p) => p && p.text ? p.text : '').join('\n') : '';
                 const candidate = parsePlainAiResponse(gTxt);
-                if (candidate) {
+                const isSeverelyTruncated = gFinish === 'MAX_TOKENS' && (!candidate || candidate.analysis.length < 220);
+                if (candidate && !isSeverelyTruncated) {
                   parsedAi = candidate;
                   aiProvider = gModel;
                   const gQueries = gData?.candidates?.[0]?.groundingMetadata?.webSearchQueries;
