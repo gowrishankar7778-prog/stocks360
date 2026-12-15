@@ -776,7 +776,7 @@ export default {
           });
         }
 
-        const kvKey = `deals-ai:v3:${dealDate}:${insiderDate}`;
+        const kvKey = `deals-ai:v4:${dealDate}:${insiderDate}`;
         if (!forceRefresh && env && env.TTS_AUDIO_KV) {
           const cached = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
           if (cached && cached.headline && cached.spokenScript) {
@@ -788,12 +788,51 @@ export default {
         }
 
         const totals = signals.totals || {};
+        const enrichDelivery = (arr, delivMap) =>
+          (arr || []).slice(0, 6).map((item) => {
+            const sym = item && item.symbol ? String(item.symbol).trim().toUpperCase() : '';
+            const dInfo = sym && delivMap.get(sym);
+            return dInfo ? { ...item, eodDeliveryPct: dInfo.deliveryPct, deliveryAvg5d: dInfo.deliveryAvg5d } : item;
+          });
+
+        // Enrich top accumulation/distribution symbols with EOD Delivery % from screener-index.js
+        const delivMap = new Map();
+        try {
+          const targetSyms = Array.from(new Set(
+            [...(signals.topAccumulation || []).slice(0, 6), ...(signals.topDistribution || []).slice(0, 6)]
+              .map((x) => x && x.symbol ? String(x.symbol).trim().toUpperCase() : '')
+              .filter(Boolean)
+          ));
+          if (targetSyms.length > 0) {
+            const idxRes = await fetch('https://stocks360.in/js/screener-index.js', {
+              cf: { cacheTtl: 3600, cacheEverything: true }
+            }).catch(() => null);
+            if (idxRes && idxRes.ok) {
+              const idxText = await idxRes.text();
+              targetSyms.forEach((sym) => {
+                const pos = idxText.indexOf(`"symbol":"${sym}"`);
+                if (pos !== -1) {
+                  const slice = idxText.slice(pos, pos + 2200);
+                  const dMatch = slice.match(/"deliveryPct":([0-9.]+)/);
+                  const avgMatch = slice.match(/"deliveryAvg5d":([0-9.]+)/);
+                  if (dMatch) {
+                    delivMap.set(sym, {
+                      deliveryPct: Number(dMatch[1]),
+                      deliveryAvg5d: avgMatch ? Number(avgMatch[1]) : null
+                    });
+                  }
+                }
+              });
+            }
+          }
+        } catch (_) {}
+
         const compactMetrics = {
           dealDate,
           insiderDate,
           totals,
-          topAccumulation: (signals.topAccumulation || []).slice(0, 6),
-          topDistribution: (signals.topDistribution || []).slice(0, 6),
+          topAccumulation: enrichDelivery(signals.topAccumulation, delivMap),
+          topDistribution: enrichDelivery(signals.topDistribution, delivMap),
           insiderBuys: (signals.insiderBuys || []).slice(0, 6),
           insiderSells: (signals.insiderSells || []).slice(0, 5),
           crossSignalOverlaps: (signals.crossSignalOverlaps || []).slice(0, 5),
@@ -871,34 +910,32 @@ export default {
 
         const hasVerifiedNews = Object.keys(verifiedNewsBySymbol).length > 0;
         const dealsPrompt =
-          `Summarize the official NSE Bulk/Block Deals (${dealDate}) and SEBI PIT Insider Trading (${insiderDate}) activity using ONLY the VERIFIED FLOW METRICS${hasVerifiedNews ? ' and VERIFIED NEWS CATALYSTS' : ''} below. ` +
-          `Each stock in topAccumulation/topDistribution has a bucket ("PURE_BUY" = only buying, "NET_BUY" = high net buying, "PURE_SELL" = only selling, "NET_SELL" = high net selling) and exact ₹ Cr / avg price / buyers / sellers. ` +
-          `${hasVerifiedNews ? 'If VERIFIED NEWS CATALYSTS has an entry for a stock, weave that verified reason briefly into that stock\'s bullet. If a stock has NO entry in VERIFIED NEWS CATALYSTS, do NOT mention anything about news—just show the deterministic figures. ' : ''}` +
+          `Write an analytical, publication-grade summary of official NSE Bulk/Block Deals (${dealDate}) and SEBI PIT Insider Trading (${insiderDate}) activity using ONLY the VERIFIED FLOW METRICS${hasVerifiedNews ? ' and VERIFIED NEWS CATALYSTS' : ''} below. ` +
+          `Each stock in topAccumulation/topDistribution has a bucket ("PURE_BUY" = only buying, "NET_BUY" = high net buying, "PURE_SELL" = only selling, "NET_SELL" = high net selling), exact ₹ Cr, avg price, buyers/sellers, and eodDeliveryPct (when available). ` +
+          `Write cohesive, readable analytical paragraphs (NOT bullet fragments). ` +
+          `${hasVerifiedNews ? 'If VERIFIED NEWS CATALYSTS has an entry for a stock, weave that verified reason briefly into the paragraph. If a stock has NO entry in VERIFIED NEWS CATALYSTS, do NOT mention anything about news—just show the deterministic figures (and eodDeliveryPct if present). ' : ''}` +
           `Never invent numbers, client names, news reasons, or recommendations. Return ONLY valid JSON (no markdown fences) with these exact keys:\n` +
           `{\n` +
           `  "headline": "1 crisp executive sentence summarizing the day's institutional & insider flow",\n` +
-          `  "buyingHighlights": ["3 to 4 factual bullets on Only Buying (PURE_BUY) and High Net Buying (NET_BUY) stocks with exact ₹ Cr, avg price, marquee fund/institutional buyers, and any repeatBuyDays > 0"],\n` +
-          `  "sellingHighlights": ["2 to 3 factual bullets on Only Selling (PURE_SELL) and High Net Selling (NET_SELL) stocks with exact ₹ Cr and key sellers/absorbers"],\n` +
-          `  "insiderHighlights": ["2 to 3 factual bullets on open-market Promoter/Director buys and sells (note postPct if present; note non-market ESOP/transfer count if relevant)"],\n` +
-          `  "overlapsAndChurn": ["2 to 3 factual bullets highlighting any Bulk+Insider crossSignalOverlaps and high-turnover prop-desk/same-day CHURN stocks (describe heavy two-way buying and selling turnover with minimal net change in plain language; never mention absorption ratio)"]\n` +
+          `  "buyingAnalysis": "One cohesive 3-5 sentence analytical paragraph on Only Buying (PURE_BUY) and High Net Buying (NET_BUY) stocks with exact ₹ Cr, avg price, marquee fund/institutional buyers, any repeatBuyDays > 0, eodDeliveryPct if available, and verified news if any",\n` +
+          `  "sellingAnalysis": "One cohesive 3-4 sentence analytical paragraph on Only Selling (PURE_SELL) and High Net Selling (NET_SELL) stocks with exact ₹ Cr, key sellers/absorbers, eodDeliveryPct if available, and verified news if any",\n` +
+          `  "insiderAnalysis": "One cohesive 3-4 sentence analytical paragraph on open-market Promoter/Director buys and sells (note postPct shareholding % if present and non-market ESOP/transfer count if relevant)",\n` +
+          `  "overlapsAndChurnAnalysis": "One cohesive 2-4 sentence analytical paragraph highlighting any Bulk+Insider crossSignalOverlaps and high-turnover prop-desk/same-day CHURN stocks (describe heavy two-way buying and selling turnover with minimal net change in plain language; never mention absorption ratio)"\n` +
           `}`;
 
+        const joinDealsText = (val) => Array.isArray(val) ? val.join('. ') : String(val || '').trim();
         const buildDealsSpokenScript = (parsed) => {
+          const buyTxt = joinDealsText(parsed.buyingAnalysis || parsed.buyingHighlights);
+          const sellTxt = joinDealsText(parsed.sellingAnalysis || parsed.sellingHighlights);
+          const insTxt = joinDealsText(parsed.insiderAnalysis || parsed.insiderHighlights);
+          const ovTxt = joinDealsText(parsed.overlapsAndChurnAnalysis || parsed.overlapsAndChurn);
           const parts = [
             `NSE Bulk, Block Deals and Insider Trading summary for ${dealDate}.`,
             parsed.headline || '',
-            Array.isArray(parsed.buyingHighlights) && parsed.buyingHighlights.length
-              ? `Institutional buying highlights: ${parsed.buyingHighlights.join('. ')}`
-              : '',
-            Array.isArray(parsed.sellingHighlights) && parsed.sellingHighlights.length
-              ? `Institutional selling highlights: ${parsed.sellingHighlights.join('. ')}`
-              : '',
-            Array.isArray(parsed.insiderHighlights) && parsed.insiderHighlights.length
-              ? `Insider trading highlights: ${parsed.insiderHighlights.join('. ')}`
-              : '',
-            Array.isArray(parsed.overlapsAndChurn) && parsed.overlapsAndChurn.length
-              ? `Overlaps and churn watch: ${parsed.overlapsAndChurn.join('. ')}`
-              : ''
+            buyTxt ? `Institutional buying analysis: ${buyTxt}` : '',
+            sellTxt ? `Institutional selling analysis: ${sellTxt}` : '',
+            insTxt ? `Insider trading analysis: ${insTxt}` : '',
+            ovTxt ? `Overlaps and churn watch: ${ovTxt}` : ''
           ];
           return parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
         };
@@ -923,8 +960,8 @@ export default {
                       (hasVerifiedNews ? `\n\nVERIFIED NEWS CATALYSTS:\n${JSON.stringify(verifiedNewsBySymbol)}` : '')
                   }
                 ],
-                temperature: 0.05,
-                max_tokens: 1650
+                temperature: 0.08,
+                max_tokens: 2000
               });
               const rawVal = aiRes && (aiRes.response !== undefined ? aiRes.response : aiRes.text);
               let parsed = rawVal && typeof rawVal === 'object' ? rawVal : null;
@@ -933,7 +970,7 @@ export default {
                 const match = rawText.match(/\{[\s\S]*\}/);
                 if (match) parsed = JSON.parse(match[0]);
               }
-              if (parsed && parsed.headline && Array.isArray(parsed.buyingHighlights)) {
+              if (parsed && parsed.headline && (parsed.buyingAnalysis || Array.isArray(parsed.buyingHighlights))) {
                 parsed.spokenScript = parsed.spokenScript || buildDealsSpokenScript(parsed);
                 summaryObj = parsed;
                 provider = `cloudflare-workers-ai (${modelId.split('/').pop()})`;
