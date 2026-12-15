@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Market Mood &amp; Snapshot - Stocks 360</title>
-  <meta name="description" content="Stocks 360 AI Market Outlook, 15-minute Market Mood, End of the Day Market Snapshot, sectoral movers, and live NSE corporate filings.">
+  <title>Market Live, Outlook &amp; Snapshot - Stocks 360</title>
+  <meta name="description" content="Stocks 360 Market Live (30-minute trading-day updates), Morning Market Outlook, End of the Day Market Snapshot, sectoral movers, and NSE corporate filings.">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -32,7 +32,8 @@
     <div class="container">
       <ul>
         <li><a href="index.html">Home</a></li>
-        <li><a href="market-mood.html" class="active" aria-current="page">Market Mood</a></li>
+        <li><a href="market-mood.html?view=live" class="active" aria-current="page">Stock Market Live</a></li>
+        <li><a href="market-mood.html?view=outlook">Market Outlook</a></li>
         <li><a href="market-snapshot.html">Market Snapshot</a></li>
         <li><a href="us-stocks.html#us-stock-search">US Stocks</a></li>
         <li><a href="ipo.html">IPO Tracker</a></li>
@@ -57,17 +58,21 @@
       <section id="mm-dispatch" aria-labelledby="mm-page-title" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; padding:26px 28px; margin-bottom:20px; box-shadow:0 2px 8px rgba(15,23,42,0.04);">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:14px; padding-bottom:14px; border-bottom:2px solid #e2e8f0;">
           <div>
-            <h1 id="mm-page-title" tabindex="-1" style="margin:0; font-size:1.45rem; font-weight:800; color:#0f172a; line-height:1.25; letter-spacing:-0.01em; outline:none;">Market Mood</h1>
+            <h1 id="mm-page-title" tabindex="-1" style="margin:0; font-size:1.45rem; font-weight:800; color:#0f172a; line-height:1.25; letter-spacing:-0.01em; outline:none;">Market Live powered by Stocks 360 Market Tracking Desk</h1>
             <p id="mm-timestamp" style="margin:6px 0 0 0; font-size:0.84rem; font-weight:600; color:#475569;">Loading latest market briefing...</p>
           </div>
           <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
             <span id="mm-mood-badge" style="font-size:0.8rem; font-weight:700; padding:4px 12px; border-radius:999px; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1;">Loading</span>
-            <button type="button" id="mm-copy-btn" style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:5px 12px; font-size:0.82rem; font-weight:700; color:#1d4ed8; cursor:pointer; font-family:inherit;">Copy Market Mood</button>
+            <button type="button" id="mm-copy-btn" style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:5px 12px; font-size:0.82rem; font-weight:700; color:#1d4ed8; cursor:pointer; font-family:inherit;">Copy Update</button>
             <span id="mm-copy-status" aria-live="polite" style="font-size:0.8rem; font-weight:600; color:#15803d;"></span>
           </div>
         </div>
 
-        <article aria-live="polite">
+        <p id="mm-view-note" hidden style="margin:0 0 14px 0; padding:10px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; font-size:0.88rem; color:#475569; font-weight:600;"></p>
+
+        <div id="mm-live-feed" hidden style="display:flex; flex-direction:column; gap:18px;" aria-live="polite"></div>
+
+        <article id="mm-single-article" aria-live="polite">
           <p id="mm-byline" hidden style="margin:0 0 10px 0; font-size:0.84rem; font-weight:700; color:#475569; letter-spacing:0.01em;">Reviewed by Meenugula Gowrishankar</p>
           <h2 id="mm-headline" style="margin:0 0 16px 0; font-size:1.22rem; font-weight:800; color:#0f172a; line-height:1.35;"></h2>
           <div id="mm-article-body" style="display:flex; flex-direction:column; gap:15px; font-size:1rem; color:#1e293b; line-height:1.75;">
@@ -158,6 +163,6 @@
   <script src="js/auth.js?v=107"></script>
   <script src="js/accessibility.js?v=102"></script>
   <script src="js/smart-assist.js?v=102"></script>
-  <script src="js/market-mood.js?v=14"></script>
+  <script src="js/market-mood.js?v=202612151812"></script>
 </body>
 </html>

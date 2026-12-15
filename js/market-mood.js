@@ -3,16 +3,20 @@
 
 document.addEventListener("DOMContentLoaded", function () {
   const API_URL = "https://stocks360-quotes.stocks360-app.workers.dev/api/market-ai-pulse";
-  const CACHE_KEY = "stocks360_home_ai_mood_v19";
-  const SLOT_MS = 15 * 60 * 1000;
+  const CACHE_KEY = "stocks360_home_ai_mood_v22";
+  const SLOT_MS = 30 * 60 * 1000;
 
   const titleEl = document.getElementById("mm-page-title");
   const tsEl = document.getElementById("mm-timestamp");
   const badgeEl = document.getElementById("mm-mood-badge");
   const copyBtnEl = document.getElementById("mm-copy-btn");
   const copyStatusEl = document.getElementById("mm-copy-status");
+  const viewNoteEl = document.getElementById("mm-view-note");
+  const liveFeedEl = document.getElementById("mm-live-feed");
+  const singleArticleEl = document.getElementById("mm-single-article");
   const bylineEl = document.getElementById("mm-byline");
   const headlineEl = document.getElementById("mm-headline");
+  const requestedView = (new URLSearchParams(window.location.search).get("view") || "").toLowerCase();
   let latestData = null;
 
   if (titleEl && (window.location.hash === "#mm-dispatch" || document.referrer.indexOf("index.html") !== -1)) {
@@ -190,7 +194,7 @@ document.addEventListener("DOMContentLoaded", function () {
   function renderData(data) {
     if (!data) return;
     latestData = data;
-    if (titleEl) titleEl.textContent = data.buttonLabel || "Market Mood";
+    if (titleEl) titleEl.textContent = data.buttonLabel || "Market Live powered by Stocks 360 Market Tracking Desk";
     if (tsEl) tsEl.textContent = data.timestampLabel || data.updatedIst || "";
     if (copyBtnEl) copyBtnEl.textContent = getCopyLabel(data.mode);
     if (badgeEl) {
@@ -200,6 +204,47 @@ document.addEventListener("DOMContentLoaded", function () {
       badgeEl.style.color = palette.color;
       badgeEl.style.borderColor = palette.border;
     }
+
+    if (viewNoteEl) {
+      if (requestedView === "live" && data.mode !== "intraday") {
+        viewNoteEl.textContent = "Stock Market Live updates every 30 minutes from 09:15 AM to 03:45 PM IST on NSE trading days (excluding weekends & market holidays). Showing the latest Market Snapshot below.";
+        viewNoteEl.hidden = false;
+      } else if (requestedView === "outlook" && data.mode !== "morning") {
+        viewNoteEl.textContent = "Morning Market Outlook publishes at 06:30 AM IST on trading days. Showing the latest market briefing below.";
+        viewNoteEl.hidden = false;
+      } else {
+        viewNoteEl.hidden = true;
+      }
+    }
+
+    const isLiveFeedActive = data.mode === "intraday" && Array.isArray(data.liveFeed) && data.liveFeed.length > 0;
+    if (liveFeedEl && singleArticleEl) {
+      if (isLiveFeedActive) {
+        liveFeedEl.hidden = false;
+        liveFeedEl.style.display = "flex";
+        singleArticleEl.hidden = true;
+        liveFeedEl.innerHTML = data.liveFeed.map(function (item) {
+          const palette = getMoodBadgeColors(item.mood);
+          const paras = String(item.analysis || "").split(/\n{2,}/).map(function (p) { return p.trim(); }).filter(Boolean);
+          return `<article style="padding:16px 18px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+              <h2 style="margin:0; font-size:1.05rem; font-weight:800; color:#0f172a;">${esc(item.updatedIst || "Live Update")}</h2>
+              <span style="font-size:0.78rem; font-weight:700; padding:3px 10px; border-radius:999px; background:${palette.bg}; color:${palette.color}; border:1px solid ${palette.border};">${esc(item.mood || "Range-Bound")}</span>
+            </div>
+            ${item.headline ? `<p style="margin:0 0 10px 0; font-size:1.02rem; font-weight:700; color:#0f172a; line-height:1.4;">${esc(item.headline)}</p>` : ""}
+            <div style="display:flex; flex-direction:column; gap:10px; font-size:0.96rem; color:#1e293b; line-height:1.7;">
+              ${paras.map(function (p) { return `<p style="margin:0;">${esc(p)}</p>`; }).join("")}
+            </div>
+          </article>`;
+        }).join("");
+      } else {
+        liveFeedEl.hidden = true;
+        liveFeedEl.style.display = "none";
+        liveFeedEl.innerHTML = "";
+        singleArticleEl.hidden = false;
+      }
+    }
+
     if (bylineEl) {
       bylineEl.hidden = !(data.mode === "morning" || data.mode === "eod");
     }
