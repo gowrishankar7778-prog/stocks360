@@ -139,3 +139,9 @@ jobs:
         continue-on-error: true
         run: |
           node scripts/warm-deals-summary.js
+
+      - name: Warm AI IPO Summary Cache
+        if: steps.market_check.outputs.is_open == 'true' && steps.git_push.outputs.pushed == 'true'
+        continue-on-error: true
+        run: |
+          node scripts/warm-ipo-summary.js

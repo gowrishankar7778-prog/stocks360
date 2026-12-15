@@ -263,7 +263,7 @@ export default {
     }
 
     // Block cross-site browser POSTs from unauthorized origins to AI/TTS endpoints
-    const protectedPostRoutes = new Set(['/api/chat', '/api/parse-screen', '/api/concall-summary', '/api/tts', '/api/deals-summary']);
+    const protectedPostRoutes = new Set(['/api/chat', '/api/parse-screen', '/api/concall-summary', '/api/tts', '/api/deals-summary', '/api/ipo-summary']);
     if (request.method === 'POST' && protectedPostRoutes.has(url.pathname) && reqOrigin && !isAllowedOrigin(reqOrigin)) {
       return new Response(JSON.stringify({ error: 'Forbidden origin' }), {
         status: 403,
@@ -953,6 +953,220 @@ export default {
         const result = {
           dealDate,
           insiderDate,
+          totals,
+          provider,
+          newsGroundedCount: Object.keys(verifiedNewsBySymbol).length,
+          newsSearchQueries,
+          generatedAt: new Date().toISOString(),
+          ...summaryObj
+        };
+
+        if (env && env.TTS_AUDIO_KV) {
+          await env.TTS_AUDIO_KV.put(kvKey, JSON.stringify(result), { expirationTtl: 60 * 60 * 24 * 14 }).catch(() => {});
+        }
+
+        return new Response(JSON.stringify({ ...result, cached: false }), {
+          status: 200,
+          headers: { ...headers, 'Content-Type': 'application/json', 'X-Cache': 'MISS' }
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ error: String((err && err.message) || err) }), {
+          status: 500,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+    }
+
+    // -------------------------------------------------------------
+    // MAINBOARD & SME IPO EOD AI SUMMARY (/api/ipo-summary)
+    // -------------------------------------------------------------
+    if (url.pathname === '/api/ipo-summary') {
+      if (request.method !== 'POST') {
+        return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+          status: 405,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      try {
+        const reqBody = await request.json().catch(() => null);
+        const signals = reqBody && reqBody.signals ? reqBody.signals : null;
+        const eodDateKey = String((reqBody && reqBody.eodDateKey) || (signals && signals.eodDateKey) || '').trim();
+        const forceRefresh = Boolean(reqBody && reqBody.force === true);
+
+        if (!eodDateKey || !signals || typeof signals !== 'object') {
+          return new Response(JSON.stringify({ error: 'Missing eodDateKey or signals payload' }), {
+            status: 400,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+
+        const kvKey = `ipo-ai:v1:${eodDateKey}`;
+        if (!forceRefresh && env && env.TTS_AUDIO_KV) {
+          const cached = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
+          if (cached && cached.headline && cached.spokenScript) {
+            return new Response(JSON.stringify({ ...cached, cached: true }), {
+              status: 200,
+              headers: { ...headers, 'Content-Type': 'application/json', 'X-Cache': 'HIT' }
+            });
+          }
+        }
+
+        const totals = signals.totals || {};
+        const compactMetrics = {
+          eodDateKey,
+          totals,
+          openIpos: (signals.openIpos || []).slice(0, 8),
+          upcomingIpos: (signals.upcomingIpos || []).slice(0, 8),
+          recentListings: (signals.recentListings || []).slice(0, 8)
+        };
+
+        // Step 1: Optional Gemini Google Search Grounding for verified business/anchor context on active IPOs
+        const candidateSymbolSet = new Set();
+        const activePairs = [];
+        [...(signals.openIpos || []), ...(signals.upcomingIpos || [])].slice(0, 8).forEach((item) => {
+          const sym = item && item.symbol ? String(item.symbol).trim().toUpperCase() : '';
+          if (sym && !candidateSymbolSet.has(sym)) {
+            candidateSymbolSet.add(sym);
+            activePairs.push(`${sym} (${item.companyName || sym})`);
+          }
+        });
+        let verifiedNewsBySymbol = {};
+        let newsSearchQueries = [];
+
+        if (env && env.GEMINI_API_KEY && activePairs.length > 0) {
+          try {
+            const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
+            const newsPrompt =
+              `Check verified Indian financial news, NSE IPO filings, and anchor investor updates around ${eodDateKey} for ONLY these active/upcoming IPOs: ${activePairs.join('; ')}.\n` +
+              `Return ONLY valid JSON (no markdown fences) in this exact format:\n` +
+              `{"newsBySymbol": {"SYMBOL": "1 crisp factual sentence covering its core business sector and any verified anchor investor or IPO news"}}\n` +
+              `STRICT RULES:\n` +
+              `1. Include a symbol ONLY if there is verified business/sector or anchor/IPO news.\n` +
+              `2. NEVER mention Grey Market Premium (GMP), unofficial market premiums, or listing price predictions.\n` +
+              `3. If there is NO verified info for a symbol, OMIT it completely (never write "no news found" or guess).\n` +
+              `4. NEVER include external website names, URLs, citation brackets, or apply/avoid advice.`;
+
+            const gRes = await fetch(gUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: newsPrompt }] }],
+                tools: [{ google_search: {} }],
+                generationConfig: {
+                  temperature: 0.1,
+                  maxOutputTokens: 950,
+                  thinkingConfig: { thinkingLevel: 'MINIMAL' }
+                }
+              })
+            });
+            if (gRes.ok) {
+              const gData = await gRes.json();
+              const gParts = gData && gData.candidates && gData.candidates[0] && gData.candidates[0].content && gData.candidates[0].content.parts;
+              const gTxt = Array.isArray(gParts)
+                ? gParts.map((p) => (p && p.text ? p.text : '')).join('\n').replace(/\[(?:\d+(?:\s*,\s*\d+)*)\]/g, '').replace(/https?:\/\/\S+/gi, '').trim()
+                : '';
+              const jsonMatch = gTxt.match(/\{[\s\S]*\}/);
+              if (jsonMatch) {
+                const parsedNews = JSON.parse(jsonMatch[0]);
+                if (parsedNews && parsedNews.newsBySymbol && typeof parsedNews.newsBySymbol === 'object') {
+                  Object.entries(parsedNews.newsBySymbol).forEach(([sym, note]) => {
+                    const cleanSym = String(sym || '').trim().toUpperCase();
+                    const cleanNote = String(note || '').trim();
+                    if (
+                      candidateSymbolSet.has(cleanSym) &&
+                      cleanNote.length >= 15 &&
+                      !/grey market|\bGMP\b|no (?:verified )?(?:news|info)|nothing (?:found|reported)/i.test(cleanNote)
+                    ) {
+                      verifiedNewsBySymbol[cleanSym] = cleanNote;
+                    }
+                  });
+                }
+              }
+              const gQueries = gData && gData.candidates && gData.candidates[0] && gData.candidates[0].groundingMetadata && gData.candidates[0].groundingMetadata.webSearchQueries;
+              if (Array.isArray(gQueries)) newsSearchQueries = gQueries.slice(0, 6);
+            }
+          } catch (_) {}
+        }
+
+        const hasVerifiedNews = Object.keys(verifiedNewsBySymbol).length > 0;
+        const ipoPrompt =
+          `Summarize today's official NSE Mainboard & SME IPO activity (${eodDateKey}) using ONLY the VERIFIED IPO METRICS${hasVerifiedNews ? ' and VERIFIED IPO CONTEXT' : ''} below. ` +
+          `Never mention Grey Market Premium (GMP), never invent numbers, and never give apply/avoid advice. ` +
+          `${hasVerifiedNews ? 'If VERIFIED IPO CONTEXT has an entry for an IPO, weave that business/anchor detail briefly into its bullet; otherwise stick strictly to the NSE figures. ' : ''}` +
+          `Return ONLY valid JSON (no markdown fences) with these exact keys:\n` +
+          `{\n` +
+          `  "headline": "1 crisp executive sentence summarizing today's Open, Upcoming, and Recently Listed NSE IPO activity",\n` +
+          `  "openHighlights": ["2 to 4 factual bullets on Open IPOs with exact ₹ Cr issue size, price band, Total/QIB/NII/Retail subscription multiples, and Fresh Issue vs Offer-for-Sale structure"],\n` +
+          `  "upcomingHighlights": ["2 to 4 factual bullets on Upcoming IPOs with board (Mainboard/SME), issue dates, price band, ₹ Cr size, and Fresh/OFS structure"],\n` +
+          `  "listingScorecard": ["2 to 3 factual bullets on Recent Listings with listing dates, issue price, CMP, and post-listing gain/loss %"]\n` +
+          `}`;
+
+        const buildIpoSpokenScript = (parsed) => {
+          const parts = [
+            `NSE Mainboard and SME IPO summary as on ${eodDateKey}.`,
+            parsed.headline || '',
+            Array.isArray(parsed.openHighlights) && parsed.openHighlights.length
+              ? `Open IPO highlights: ${parsed.openHighlights.join('. ')}`
+              : '',
+            Array.isArray(parsed.upcomingHighlights) && parsed.upcomingHighlights.length
+              ? `Upcoming IPO pipeline: ${parsed.upcomingHighlights.join('. ')}`
+              : '',
+            Array.isArray(parsed.listingScorecard) && parsed.listingScorecard.length
+              ? `Recent listing performance: ${parsed.listingScorecard.join('. ')}`
+              : ''
+          ];
+          return parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+        };
+
+        let summaryObj = null;
+        let provider = '';
+        if (env && env.AI && typeof env.AI.run === 'function') {
+          const aiModels = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast'];
+          for (const modelId of aiModels) {
+            try {
+              const aiRes = await env.AI.run(modelId, {
+                messages: [
+                  {
+                    role: 'system',
+                    content:
+                      'You are a strict Indian primary-market IPO analyst at Stocks 360 AI. Report ONLY verified figures from VERIFIED IPO METRICS. Never mention GMP or give apply/avoid advice. Output ONLY valid JSON.'
+                  },
+                  {
+                    role: 'user',
+                    content:
+                      `${ipoPrompt}\n\nVERIFIED IPO METRICS:\n${JSON.stringify(compactMetrics)}` +
+                      (hasVerifiedNews ? `\n\nVERIFIED IPO CONTEXT:\n${JSON.stringify(verifiedNewsBySymbol)}` : '')
+                  }
+                ],
+                temperature: 0.05,
+                max_tokens: 1700
+              });
+              const rawVal = aiRes && (aiRes.response !== undefined ? aiRes.response : aiRes.text);
+              let parsed = rawVal && typeof rawVal === 'object' ? rawVal : null;
+              const rawText = typeof rawVal === 'string' ? rawVal.trim() : '';
+              if (!parsed && rawText) {
+                const match = rawText.match(/\{[\s\S]*\}/);
+                if (match) parsed = JSON.parse(match[0]);
+              }
+              if (parsed && parsed.headline && Array.isArray(parsed.openHighlights)) {
+                parsed.spokenScript = parsed.spokenScript || buildIpoSpokenScript(parsed);
+                summaryObj = parsed;
+                provider = `cloudflare-workers-ai (${modelId.split('/').pop()})`;
+                break;
+              }
+            } catch (_) {}
+          }
+        }
+
+        if (!summaryObj) {
+          return new Response(JSON.stringify({ error: 'Unable to generate IPO AI summary right now.' }), {
+            status: 502,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+
+        const result = {
+          eodDateKey,
           totals,
           provider,
           newsGroundedCount: Object.keys(verifiedNewsBySymbol).length,
