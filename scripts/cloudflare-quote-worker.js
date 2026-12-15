@@ -143,7 +143,7 @@ async function extractPdfTextInWorker(bytes) {
   let pos = 0;
   let streamsChecked = 0;
 
-  while (streamsChecked < 450) {
+  while (streamsChecked < 900) {
     const startIdx = latin.indexOf('stream', pos);
     if (startIdx === -1) break;
     let dataStart = startIdx + 6;
@@ -245,7 +245,7 @@ async function extractPdfTextInWorker(bytes) {
     if (joined.length > 20 && asciiCount / joined.length >= 0.85 && wordMatches.length >= 4) {
       chunks.push(joined);
       totalLen += joined.length;
-      if (totalLen > 30000) break;
+      if (totalLen > 105000) break;
     }
   }
 
@@ -566,11 +566,49 @@ export default {
             const extractedText = await extractPdfTextInWorker(new Uint8Array(pdfBuf));
             extractedLen = extractedText ? extractedText.length : 0;
             if (extractedLen >= 1800) {
+              let sourceForSynthesis = extractedText;
+              let usedTwoPass = false;
+              if (extractedLen > 30000) {
+                const chunkTarget = Math.min(34000, Math.ceil(extractedLen / 3));
+                const textChunks = [];
+                for (let offset = 0; offset < extractedLen && textChunks.length < 3; offset += chunkTarget) {
+                  textChunks.push(extractedText.slice(offset, offset + chunkTarget));
+                }
+                try {
+                  const chunkNotes = await Promise.all(
+                    textChunks.map(async (chunkStr, idx) => {
+                      const mapRes = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fast', {
+                        messages: [
+                          {
+                            role: 'system',
+                            content:
+                              'You are a strict financial analyst extracting raw facts from one section of an earnings call / presentation. List ONLY verbatim numbers (revenue, EBITDA, PAT, margins, YoY/QoQ %, capex, order book), management guidance, risks/headwinds, and analyst Q&A points. Never invent figures. Be concise and factual.'
+                          },
+                          {
+                            role: 'user',
+                            content: `Extract all key financial numbers, outlook, risks, and Q&A points from Section ${idx + 1} of ${textChunks.length} for ${companyName} (${symbol}, ${quarter}):\n\n${chunkStr}`
+                          }
+                        ],
+                        temperature: 0.05,
+                        max_tokens: 1100
+                      });
+                      const txt = mapRes && (mapRes.response || mapRes.text);
+                      return typeof txt === 'string' && txt.trim() ? `--- SECTION ${idx + 1} NOTES ---\n${txt.trim()}` : '';
+                    })
+                  );
+                  const mergedNotes = chunkNotes.filter(Boolean).join('\n\n');
+                  if (mergedNotes.length >= 600) {
+                    sourceForSynthesis = mergedNotes.slice(0, 32000);
+                    usedTwoPass = true;
+                  }
+                } catch (_) {}
+              }
               const midStart = Math.max(10000, Math.floor(extractedLen / 2) - 4000);
-              const clipped =
-                extractedLen > 30000
+              const clipped = usedTwoPass
+                ? sourceForSynthesis
+                : (extractedLen > 30000
                   ? `${extractedText.slice(0, 10000)}\n...\n${extractedText.slice(midStart, midStart + 8000)}\n...\n${extractedText.slice(-12000)}`
-                  : extractedText.slice(0, 30000);
+                  : extractedText.slice(0, 30000));
               const baseCfTokens = extractedLen < 8000 ? 1400 : (extractedLen <= 20000 ? 2000 : 2500);
               const aiModels = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast'];
               for (const modelId of aiModels) {
@@ -600,7 +638,7 @@ export default {
                         parsed.spokenScript = buildConcallSpokenScript(parsed);
                       }
                       summaryObj = parsed;
-                      provider = `cloudflare-workers-ai (${modelId.split('/').pop()})`;
+                      provider = `cloudflare-workers-ai (${modelId.split('/').pop()}${usedTwoPass ? '+2pass' : ''})`;
                       break;
                     }
                   } catch (mErr) {
