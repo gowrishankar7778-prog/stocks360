@@ -3,8 +3,22 @@
  * 3 WAI-ARIA Tabs: Watchlist (Stocks + Mutual Funds) | Screeners | Subscription
  */
 (function () {
+  const ENABLE_PUBLIC_SUBSCRIPTION = false;
+  const ADMIN_SUBSCRIPTION_EMAILS = ["gowrishankar7778@gmail.com"];
   const profileShardCache = new Map();
   let mfDatasetCache = null;
+  let activeProfileTab = "watchlist";
+
+  function canViewSubscriptionTab(user) {
+    if (ENABLE_PUBLIC_SUBSCRIPTION) return true;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const preview = params.get("preview");
+      if (preview === "1" || preview === "subscription") return true;
+    } catch (_) {}
+    const email = user && user.email ? String(user.email).trim().toLowerCase() : "";
+    return Boolean(email && ADMIN_SUBSCRIPTION_EMAILS.includes(email));
+  }
 
   function esc(str) {
     if (str == null) return "";
@@ -93,48 +107,58 @@
     }
   }
 
-  function setupTabs() {
-    const tabBtns = Array.from(document.querySelectorAll("#profile-tabs [role='tab']"));
+  function activateProfileTab(tabName) {
+    const allBtns = Array.from(document.querySelectorAll("#profile-tabs [role='tab']"));
     const panels = {
       watchlist: document.getElementById("profile-panel-watchlist"),
       screeners: document.getElementById("profile-panel-screeners"),
       subscription: document.getElementById("profile-panel-subscription")
     };
+    const targetBtn = allBtns.find((b) => b.getAttribute("data-tab") === tabName);
+    const safeTab = targetBtn && !targetBtn.hidden ? tabName : "watchlist";
+    activeProfileTab = safeTab;
 
-    function activateTab(tabName) {
-      tabBtns.forEach((btn) => {
-        const active = btn.getAttribute("data-tab") === tabName;
-        btn.classList.toggle("active", active);
-        btn.setAttribute("aria-selected", active ? "true" : "false");
-        btn.setAttribute("tabindex", active ? "0" : "-1");
-      });
-      Object.entries(panels).forEach(([key, panel]) => {
-        if (!panel) return;
-        const show = key === tabName;
-        panel.hidden = !show;
-        if (show) panel.removeAttribute("hidden");
-        else panel.setAttribute("hidden", "");
-      });
-    }
+    allBtns.forEach((btn) => {
+      const active = btn.getAttribute("data-tab") === safeTab && !btn.hidden;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+      btn.setAttribute("tabindex", active ? "0" : "-1");
+    });
+    Object.entries(panels).forEach(([key, panel]) => {
+      if (!panel) return;
+      const show = key === safeTab;
+      panel.hidden = !show;
+      if (show) panel.removeAttribute("hidden");
+      else panel.setAttribute("hidden", "");
+    });
+  }
 
-    tabBtns.forEach((btn, idx) => {
-      btn.addEventListener("click", () => activateTab(btn.getAttribute("data-tab")));
+  function setupTabs() {
+    const tabBtns = Array.from(document.querySelectorAll("#profile-tabs [role='tab']"));
+
+    tabBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!btn.hidden) activateProfileTab(btn.getAttribute("data-tab"));
+      });
       btn.addEventListener("keydown", (e) => {
+        const visibleBtns = tabBtns.filter((b) => !b.hidden);
+        const visIdx = visibleBtns.indexOf(btn);
+        if (visIdx === -1 || visibleBtns.length === 0) return;
         if (e.key === "ArrowRight") {
           e.preventDefault();
-          const next = tabBtns[(idx + 1) % tabBtns.length];
+          const next = visibleBtns[(visIdx + 1) % visibleBtns.length];
           next.focus();
-          activateTab(next.getAttribute("data-tab"));
+          activateProfileTab(next.getAttribute("data-tab"));
         } else if (e.key === "ArrowLeft") {
           e.preventDefault();
-          const prev = tabBtns[(idx - 1 + tabBtns.length) % tabBtns.length];
+          const prev = visibleBtns[(visIdx - 1 + visibleBtns.length) % visibleBtns.length];
           prev.focus();
-          activateTab(prev.getAttribute("data-tab"));
+          activateProfileTab(prev.getAttribute("data-tab"));
         }
       });
     });
 
-    activateTab("watchlist");
+    activateProfileTab("watchlist");
   }
 
   async function renderWatchedStocks(stocks) {
@@ -441,9 +465,20 @@
       : { planName: "Stocks 360 Free", costLabel: "₹0 / year", status: "Free Tier", activatedAt: null, endsAt: null };
 
     const thL = "padding:11px 12px; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.04em; font-weight:700; color:#475569; text-align:left; white-space:nowrap;";
+    const previewBanner = !ENABLE_PUBLIC_SUBSCRIPTION
+      ? `<div role="note" style="margin-bottom:14px; padding:10px 14px; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; color:#92400e; font-size:0.84rem; font-weight:600;">Private Preview: This Subscription tab is currently hidden from regular users until paid plans launch.</div>`
+      : "";
+    const features = Array.isArray(sub.features) && sub.features.length > 0
+      ? sub.features
+      : [
+          "Stock & Mutual Fund Watchlists synced across devices",
+          "Custom AI & Manual Stock Screeners (6,600+ stocks)",
+          "AI Concall Summaries (Read, Copy, PDF & Voice)"
+        ];
 
     container.innerHTML = `
-      <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px; background:#ffffff;">
+      ${previewBanner}
+      <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px; background:#ffffff; margin-bottom:16px;">
         <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
           <caption class="sr-only">Subscription Details</caption>
           <thead style="background:#f8fafc; border-bottom:1px solid #cbd5e1;">
@@ -469,6 +504,12 @@
             </tr>
           </tbody>
         </table>
+      </div>
+      <div style="padding:14px 16px; border:1px solid #e2e8f0; border-radius:10px; background:#f8fafc;">
+        <h3 style="margin:0 0 8px 0; font-size:0.95rem; font-weight:700; color:#0f172a;">Included Plan Benefits</h3>
+        <ul style="margin:0; padding-left:18px; color:#334155; font-size:0.88rem; line-height:1.6;">
+          ${features.map((f) => `<li>${esc(f)}</li>`).join("")}
+        </ul>
       </div>
     `;
   }
@@ -502,11 +543,27 @@
       root.removeAttribute("hidden");
     }
 
+    const subTabBtn = document.getElementById("profile-tab-subscription");
+    const allowSub = canViewSubscriptionTab(user);
+    if (subTabBtn) {
+      subTabBtn.hidden = !allowSub;
+      if (allowSub) subTabBtn.removeAttribute("hidden");
+      else subTabBtn.setAttribute("hidden", "");
+    }
+    if (!allowSub && activeProfileTab === "subscription") {
+      activateProfileTab("watchlist");
+    }
+
     const wl = StocksAuth.getWatchlist();
     renderWatchedStocks(wl.stocks);
     renderWatchedMutualFunds(wl.mutualFunds);
     renderSavedScreeners(user);
-    renderSubscription();
+    if (allowSub) {
+      renderSubscription();
+    } else {
+      const subContainer = document.getElementById("profile-subscription-container");
+      if (subContainer) subContainer.innerHTML = "";
+    }
   }
 
   function init() {
@@ -522,6 +579,7 @@
       StocksAuth.onAuthStateChanged(() => renderAllSections());
     }
     window.addEventListener("stocks360:watchlist", renderAllSections);
+    window.addEventListener("stocks360:subscription", renderAllSections);
   }
 
   if (document.readyState === "loading") {

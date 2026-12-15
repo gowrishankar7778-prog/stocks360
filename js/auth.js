@@ -171,6 +171,9 @@ const StocksAuth = (function () {
         try {
           localStorage.setItem(getSubscriptionStorageKey(uid), JSON.stringify(data.subscription));
         } catch (_) {}
+        if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+          window.dispatchEvent(new CustomEvent("stocks360:subscription", { detail: data.subscription }));
+        }
       }
     } catch (e) {
       console.warn("Failed to load user profile from Firestore:", e);
