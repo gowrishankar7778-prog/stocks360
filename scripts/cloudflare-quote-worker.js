@@ -2672,6 +2672,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       };
 
       let parsedAi = null;
+      let aiProvider = 'fallback-template';
+      let searchQueries = [];
       const use70B = mode === 'eod' || mode === 'morning';
       const aiModels = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast'];
       const aiTemp = use70B ? 0.5 : 0.55;
@@ -2692,41 +2694,51 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
 
       // Primary: Gemini with Google Search Grounding (with Cloudflare 70B/8B automatic fallback)
       if (env && env.GEMINI_API_KEY) {
-        try {
-          const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
-          const searchHint = mode === 'morning'
-            ? '\n\nUse Google Search to enrich the Morning Market Outlook with: (1) previous session FII/DII net institutional flows, (2) key overnight global/Asian cues and commodity drivers, and (3) high-signal pre-market corporate news (orders, regulatory approvals, block deals, earnings) for Stocks to Watch.'
-            : (mode === 'eod'
-              ? '\n\nUse Google Search to explain the key domestic catalysts behind today\'s NSE/BSE session, sectoral rotation, and Top 5 Gainers/Losers, plus any RBI/SEBI/macro developments and late-hour closing dynamics.'
-              : '\n\nUse Google Search to identify the real-time catalysts explaining why today\'s leading/lagging sectors and Top 5 Gainers/Losers are moving right now (such as RBI/SEBI news, contract wins, earnings, or brokerage actions).');
-          for (const gBudget of [aiMaxTokens, Math.min(2400, aiMaxTokens + 600)]) {
-            const gRes = await fetch(gUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                systemInstruction: { parts: [{ text: aiSys + proportionalRule + searchHint }] },
-                contents: [{ role: 'user', parts: [{ text: dataPrompt }] }],
-                tools: [{ google_search: {} }],
-                generationConfig: { temperature: aiTemp, maxOutputTokens: gBudget }
-              })
-            });
-            if (gRes.ok) {
-              const gData = await gRes.json();
-              const gFinish = gData?.candidates?.[0]?.finishReason || '';
-              const gParts = gData && gData.candidates?.[0]?.content?.parts;
-              const gTxt = Array.isArray(gParts) ? gParts.map((p) => p && p.text ? p.text : '').join('\n') : '';
-              const candidate = parsePlainAiResponse(gTxt);
-              if (candidate) {
-                parsedAi = candidate;
-                if (gFinish !== 'MAX_TOKENS') break;
-              } else if (gFinish !== 'MAX_TOKENS') {
+        const geminiModels = (mode === 'morning' || mode === 'eod')
+          ? ['gemini-3.8-flash', 'gemini-3.5-flash-lite']
+          : ['gemini-3.5-flash-lite'];
+        const searchDateCtx = mode === 'morning' ? istInfo.morningDisplayDate : istInfo.eodDisplayDate;
+        const searchHint = mode === 'morning'
+          ? `\n\nUse Google Search (anchored to ${searchDateCtx}) to enrich the Morning Market Outlook with: (1) previous session FII/DII net institutional flows, (2) latest Indian macro & policy releases (MOSPI CPI, WPI, IIP, GDP, RBI, trade/FTA deals) plus overnight US/Asian cues and commodity drivers, and (3) high-signal pre-market corporate catalysts (earnings, order wins, USFDA/regulatory approvals, M&A, block deals, brokerage actions) for Stocks to Watch.`
+          : (mode === 'eod'
+            ? `\n\nUse Google Search (anchored to ${searchDateCtx}) to explain the key domestic catalysts behind today's NSE/BSE session, sectoral rotation, and Top 5 Gainers/Losers—including any latest MOSPI macro data (CPI/WPI/IIP), RBI/SEBI policy or trade/FTA headlines, corporate filings, and late-hour closing dynamics.`
+            : `\n\nUse Google Search (anchored to ${searchDateCtx}) to identify real-time catalysts explaining why today's leading/lagging sectors and Top 5 Gainers/Losers are moving right now—including fresh MOSPI/RBI macro data, trade/policy headlines, contract wins, earnings, or brokerage actions.`);
+        for (const gModel of geminiModels) {
+          if (parsedAi) break;
+          try {
+            const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
+            for (const gBudget of [aiMaxTokens, Math.min(2400, aiMaxTokens + 600)]) {
+              const gRes = await fetch(gUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  systemInstruction: { parts: [{ text: aiSys + proportionalRule + searchHint }] },
+                  contents: [{ role: 'user', parts: [{ text: dataPrompt }] }],
+                  tools: [{ google_search: {} }],
+                  generationConfig: { temperature: aiTemp, maxOutputTokens: gBudget }
+                })
+              });
+              if (gRes.ok) {
+                const gData = await gRes.json();
+                const gFinish = gData?.candidates?.[0]?.finishReason || '';
+                const gParts = gData && gData.candidates?.[0]?.content?.parts;
+                const gTxt = Array.isArray(gParts) ? gParts.map((p) => p && p.text ? p.text : '').join('\n') : '';
+                const candidate = parsePlainAiResponse(gTxt);
+                if (candidate) {
+                  parsedAi = candidate;
+                  aiProvider = gModel;
+                  const gQueries = gData?.candidates?.[0]?.groundingMetadata?.webSearchQueries;
+                  if (Array.isArray(gQueries)) searchQueries = gQueries.slice(0, 8);
+                  if (gFinish !== 'MAX_TOKENS') break;
+                } else if (gFinish !== 'MAX_TOKENS') {
+                  break;
+                }
+              } else {
                 break;
               }
-            } else {
-              break;
             }
-          }
-        } catch (_) {}
+          } catch (_) {}
+        }
       }
 
       if (!parsedAi && env && env.AI && typeof env.AI.run === 'function') {
@@ -2741,7 +2753,10 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
               max_tokens: aiMaxTokens
             });
             parsedAi = parsePlainAiResponse(aiRes && (aiRes.response || aiRes.text));
-            if (parsedAi) break;
+            if (parsedAi) {
+              aiProvider = `cloudflare-workers-ai (${modelId.split('/').pop()})`;
+              break;
+            }
           } catch (_) {}
         }
       }
@@ -2750,7 +2765,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         giftRes && giftRes.ok && giftRes.payload ? { name: 'GIFT Nifty', last: giftRes.payload.cmp, changePct: giftRes.payload.dayChangePct, unit: '' } : null,
         sp500Res && sp500Res.ok && sp500Res.payload ? { name: 'S&P 500', last: sp500Res.payload.cmp, changePct: sp500Res.payload.dayChangePct, unit: '' } : null,
         nasdaqRes && nasdaqRes.ok && nasdaqRes.payload ? { name: 'Nasdaq', last: nasdaqRes.payload.cmp, changePct: nasdaqRes.payload.dayChangePct, unit: '' } : null,
-        dowRes && dowRes.ok && dowRes.payload ? { name: 'Dow Jones', last: dowRes.payload.cmp, changePct: dowRes.payload.dayChangePct, unit: '' } : null
+        dowRes && dowRes.ok && dowRes.payload ? { name: 'Dow Jones', last: dowRes.payload.cmp, changePct: dowRes.payload.dayChangePct, unit: '' } : null,
+        nikkeiRes && nikkeiRes.ok && nikkeiRes.payload ? { name: 'Nikkei 225', last: nikkeiRes.payload.cmp, changePct: nikkeiRes.payload.dayChangePct, unit: '' } : null,
+        hangSengRes && hangSengRes.ok && hangSengRes.payload ? { name: 'Hang Seng', last: hangSengRes.payload.cmp, changePct: hangSengRes.payload.dayChangePct, unit: '' } : null
       ].filter(Boolean) : [];
       const commoditiesFx = [
         brentRes && brentRes.ok && brentRes.payload ? { name: 'Brent Crude', last: brentRes.payload.cmp, changePct: brentRes.payload.dayChangePct, unit: '$' } : null,
@@ -2776,6 +2793,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         mood: String((parsedAi && parsedAi.mood) || fallbackMood),
         headline: String((parsedAi && parsedAi.headline) || ''),
         analysis: String((parsedAi && parsedAi.analysis) || fallbackAnalysis),
+        aiProvider,
+        searchQueries,
         stocksToWatch,
         marketData: {
           indices: indexRows,
