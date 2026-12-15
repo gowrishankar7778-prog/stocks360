@@ -1006,18 +1006,11 @@
     const upcomingCount = Array.isArray(data.upcomingIpos) ? data.upcomingIpos.length : 0;
 
     slot.innerHTML = `
-      <div id="ipo-ai-summary-card" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
-        <div style="padding:12px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <span style="display:inline-flex; align-items:center; padding:3px 9px; border-radius:999px; background:#eff6ff; color:#1d4ed8; font-size:0.74rem; font-weight:700; letter-spacing:0.03em; text-transform:uppercase;">AI Summary</span>
-            <span style="font-size:0.95rem; font-weight:700; color:#0f172a;">Mainboard &amp; SME IPO Summary</span>
-            <span style="font-size:0.8rem; color:#64748b; font-weight:600;">Open: ${openCount} &middot; Upcoming: ${upcomingCount}</span>
-          </div>
-          <button type="button" id="btn-ipo-ai-toggle" aria-expanded="false" aria-controls="ipo-ai-body" style="padding:7px 14px; border-radius:8px; border:1px solid #0f172a; background:#0f172a; color:#ffffff; font-weight:700; font-size:0.84rem; cursor:pointer;">
-            Show AI Summary
-          </button>
-        </div>
-        <div id="ipo-ai-body" hidden style="padding:14px 16px 16px 16px; border-top:1px solid #e2e8f0;">
+      <div id="ipo-ai-summary-card">
+        <button type="button" id="btn-ipo-ai-toggle" aria-expanded="false" aria-controls="ipo-ai-body" style="padding:8px 16px; border-radius:8px; border:1px solid #0f172a; background:#0f172a; color:#ffffff; font-weight:700; font-size:0.86rem; cursor:pointer;">
+          Show AI Summary
+        </button>
+        <div id="ipo-ai-body" hidden style="margin-top:12px; padding:14px 16px 16px 16px; background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
           <div id="ipo-ai-actions" hidden style="display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
             <button type="button" id="btn-ipo-ai-listen" style="padding:6px 12px; border-radius:7px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; font-weight:700; font-size:0.82rem; cursor:pointer;">
               Listen
