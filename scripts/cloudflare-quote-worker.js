@@ -1000,7 +1000,7 @@ export default {
           });
         }
 
-        const kvKey = `ipo-ai:v1:${eodDateKey}`;
+        const kvKey = `ipo-ai:v2:${eodDateKey}`;
         if (!forceRefresh && env && env.TTS_AUDIO_KV) {
           const cached = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
           if (cached && cached.headline && cached.spokenScript) {
@@ -1037,13 +1037,13 @@ export default {
           try {
             const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
             const newsPrompt =
-              `Check verified Indian financial news, NSE IPO filings, and anchor investor updates around ${eodDateKey} for ONLY these active/upcoming IPOs: ${activePairs.join('; ')}.\n` +
+              `Check verified Indian financial news, NSE RHP/IPO disclosures, and anchor investor updates around ${eodDateKey} for ONLY these active/upcoming IPOs: ${activePairs.join('; ')}.\n` +
               `Return ONLY valid JSON (no markdown fences) in this exact format:\n` +
-              `{"newsBySymbol": {"SYMBOL": "1 crisp factual sentence covering its core business sector and any verified anchor investor or IPO news"}}\n` +
+              `{"newsBySymbol": {"SYMBOL": "1 to 2 crisp factual sentences covering: (1) core business sector, (2) verified Objects of the Issue / use of IPO proceeds (e.g., debt repayment, capex, working capital, expansion) if reported, and (3) any verified anchor investor update"}}\n` +
               `STRICT RULES:\n` +
-              `1. Include a symbol ONLY if there is verified business/sector or anchor/IPO news.\n` +
+              `1. Include ONLY verified facts; omit Objects of the Issue if not found in verified sources (never guess).\n` +
               `2. NEVER mention Grey Market Premium (GMP), unofficial market premiums, or listing price predictions.\n` +
-              `3. If there is NO verified info for a symbol, OMIT it completely (never write "no news found" or guess).\n` +
+              `3. If there is NO verified info for a symbol, OMIT it completely (never write "no news found").\n` +
               `4. NEVER include external website names, URLs, citation brackets, or apply/avoid advice.`;
 
             const gRes = await fetch(gUrl, {
@@ -1054,7 +1054,7 @@ export default {
                 tools: [{ google_search: {} }],
                 generationConfig: {
                   temperature: 0.1,
-                  maxOutputTokens: 950,
+                  maxOutputTokens: 1200,
                   thinkingConfig: { thinkingLevel: 'MINIMAL' }
                 }
               })
@@ -1090,30 +1090,35 @@ export default {
 
         const hasVerifiedNews = Object.keys(verifiedNewsBySymbol).length > 0;
         const ipoPrompt =
-          `Summarize today's official NSE Mainboard & SME IPO activity (${eodDateKey}) using ONLY the VERIFIED IPO METRICS${hasVerifiedNews ? ' and VERIFIED IPO CONTEXT' : ''} below. ` +
-          `Never mention Grey Market Premium (GMP), never invent numbers, and never give apply/avoid advice. ` +
-          `${hasVerifiedNews ? 'If VERIFIED IPO CONTEXT has an entry for an IPO, weave that business/anchor detail briefly into its bullet; otherwise stick strictly to the NSE figures. ' : ''}` +
+          `Write an analytical, publication-grade summary of today's official NSE Mainboard & SME IPO activity (${eodDateKey}) using ONLY the VERIFIED IPO METRICS${hasVerifiedNews ? ' and VERIFIED IPO CONTEXT' : ''} below. ` +
+          `Present each IPO as a cohesive, readable analytical paragraph (NOT terse bullet fragments). Never mention Grey Market Premium (GMP), never invent numbers or Objects of the Issue, and never give apply/avoid advice. ` +
+          `${hasVerifiedNews ? 'Weave the verified business overview, Objects of the Issue / use of proceeds (only when verified in VERIFIED IPO CONTEXT), and anchor investor details naturally into each IPO\'s paragraph. ' : ''}` +
           `Return ONLY valid JSON (no markdown fences) with these exact keys:\n` +
           `{\n` +
           `  "headline": "1 crisp executive sentence summarizing today's Open, Upcoming, and Recently Listed NSE IPO activity",\n` +
-          `  "openHighlights": ["2 to 4 factual bullets on Open IPOs with exact ₹ Cr issue size, price band, Total/QIB/NII/Retail subscription multiples, and Fresh Issue vs Offer-for-Sale structure"],\n` +
-          `  "upcomingHighlights": ["2 to 4 factual bullets on Upcoming IPOs with board (Mainboard/SME), issue dates, price band, ₹ Cr size, and Fresh/OFS structure"],\n` +
-          `  "listingScorecard": ["2 to 3 factual bullets on Recent Listings with listing dates, issue price, CMP, and post-listing gain/loss %"]\n` +
+          `  "openAnalysis": ["One cohesive 3-4 sentence analytical paragraph per Open IPO covering: business profile, ₹ Cr issue size, price band, lot size & minimum investment (₹), Fresh Issue vs Offer-for-Sale (OFS) combination, verified use of proceeds if known, and Total/QIB/NII/Retail subscription demand"],\n` +
+          `  "upcomingAnalysis": ["One cohesive 2-3 sentence analytical paragraph per Upcoming IPO covering: business profile, board (Mainboard/SME), issue dates, price band, ₹ Cr size, lot size & minimum investment if available, Fresh/OFS combination, and verified use of proceeds if known"],\n` +
+          `  "listingOverview": "One cohesive paragraph summarizing recent Mainboard and SME listing performance from recentListings with exact listing dates, issue prices, current market prices, and post-listing gains/losses (%)"\n` +
           `}`;
 
+        const joinSentences = (arr) =>
+          (Array.isArray(arr) ? arr : [])
+            .map((s) => String(s || '').trim().replace(/\.+$/, ''))
+            .filter(Boolean)
+            .join('. ');
+
         const buildIpoSpokenScript = (parsed) => {
+          const openList = parsed.openAnalysis || parsed.openHighlights || [];
+          const upList = parsed.upcomingAnalysis || parsed.upcomingHighlights || [];
+          const listText = parsed.listingOverview
+            ? String(parsed.listingOverview).trim()
+            : joinSentences(parsed.listingScorecard);
           const parts = [
             `NSE Mainboard and SME IPO summary as on ${eodDateKey}.`,
             parsed.headline || '',
-            Array.isArray(parsed.openHighlights) && parsed.openHighlights.length
-              ? `Open IPO highlights: ${parsed.openHighlights.join('. ')}`
-              : '',
-            Array.isArray(parsed.upcomingHighlights) && parsed.upcomingHighlights.length
-              ? `Upcoming IPO pipeline: ${parsed.upcomingHighlights.join('. ')}`
-              : '',
-            Array.isArray(parsed.listingScorecard) && parsed.listingScorecard.length
-              ? `Recent listing performance: ${parsed.listingScorecard.join('. ')}`
-              : ''
+            openList.length ? `Open IPO analysis: ${joinSentences(openList)}.` : '',
+            upList.length ? `Upcoming IPO pipeline: ${joinSentences(upList)}.` : '',
+            listText ? `Recent listing performance: ${listText}` : ''
           ];
           return parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
         };
@@ -1138,8 +1143,8 @@ export default {
                       (hasVerifiedNews ? `\n\nVERIFIED IPO CONTEXT:\n${JSON.stringify(verifiedNewsBySymbol)}` : '')
                   }
                 ],
-                temperature: 0.05,
-                max_tokens: 1700
+                temperature: 0.08,
+                max_tokens: 2400
               });
               const rawVal = aiRes && (aiRes.response !== undefined ? aiRes.response : aiRes.text);
               let parsed = rawVal && typeof rawVal === 'object' ? rawVal : null;
@@ -1148,7 +1153,7 @@ export default {
                 const match = rawText.match(/\{[\s\S]*\}/);
                 if (match) parsed = JSON.parse(match[0]);
               }
-              if (parsed && parsed.headline && Array.isArray(parsed.openHighlights)) {
+              if (parsed && parsed.headline && (Array.isArray(parsed.openAnalysis) || Array.isArray(parsed.openHighlights))) {
                 parsed.spokenScript = parsed.spokenScript || buildIpoSpokenScript(parsed);
                 summaryObj = parsed;
                 provider = `cloudflare-workers-ai (${modelId.split('/').pop()})`;
