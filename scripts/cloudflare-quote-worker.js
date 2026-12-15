@@ -2374,9 +2374,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
 
       const kvKey = mode === 'morning'
-        ? `market:ai-mood:v19:morning:${istInfo.morningDateKey}`
-        : (mode === 'intraday' ? `market:ai-mood:v19:${slotStart}` : `market:ai-mood:v19:eod:${istInfo.eodDateKey}:${istInfo.eodPhase}`);
-      const latestKvKey = 'market:ai-mood:v19:latest';
+        ? `market:ai-mood:v20:morning:${istInfo.morningDateKey}`
+        : (mode === 'intraday' ? `market:ai-mood:v20:${slotStart}` : `market:ai-mood:v20:eod:${istInfo.eodDateKey}:${istInfo.eodPhase}`);
+      const latestKvKey = 'market:ai-mood:v20:latest';
       const cacheMaxAge = mode === 'intraday' ? 900 : 3600;
       const kvTtl = mode === 'intraday' ? 3600 : (mode === 'morning' ? 86400 : 345600);
 
