@@ -1961,8 +1961,9 @@
         } else if (schemeParam) {
           const found = allFunds.find(
             (f) => String(f.schemeCode) === String(schemeParam) ||
-                   f.name.toLowerCase() === schemeParam.toLowerCase() ||
-                   f.shortName.toLowerCase() === schemeParam.toLowerCase()
+                   (Array.isArray(f.plans) && f.plans.some((p) => String(p.schemeCode) === String(schemeParam))) ||
+                   String(f.name || "").toLowerCase() === schemeParam.toLowerCase() ||
+                   String(f.shortName || "").toLowerCase() === schemeParam.toLowerCase()
           );
           if (found) {
             const input = document.getElementById("mf-search");

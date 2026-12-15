@@ -193,6 +193,7 @@
     container.innerHTML = `
       <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px; background:#ffffff;">
         <table style="width:100%; border-collapse:collapse; font-size:0.88rem;">
+          <caption class="sr-only">Watched Stocks</caption>
           <thead style="background:#f8fafc; border-bottom:1px solid #cbd5e1;">
             <tr>
               <th scope="col" style="${thL}">Company Name</th>
@@ -252,6 +253,13 @@
     const fundMap = new Map();
     funds.forEach((f) => {
       if (f && f.schemeCode) fundMap.set(String(f.schemeCode), f);
+      if (f && Array.isArray(f.plans)) {
+        f.plans.forEach((p) => {
+          if (p && p.schemeCode && !fundMap.has(String(p.schemeCode))) {
+            fundMap.set(String(p.schemeCode), f);
+          }
+        });
+      }
     });
 
     const thL = "padding:11px 12px; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.04em; font-weight:700; color:#475569; text-align:left; white-space:nowrap;";
@@ -262,11 +270,13 @@
       const f = fundMap.get(code) || {};
       const navVal = f.nav != null ? `₹ ${Number(f.nav).toFixed(4)}` : "--";
       const navPct = typeof f.navChangePct === "number" ? ` (${f.navChangePct >= 0 ? "+" : ""}${f.navChangePct.toFixed(2)}%)` : "";
+      const navDateHtml = f.navDate ? `<div style="font-size:0.72rem; color:#64748b; font-weight:400;">${esc(f.navDate)}</div>` : "";
       const risk = f.riskRatios || {};
       const stdDev = risk.stdDev != null ? fmtNum(risk.stdDev) : "--";
       const sortino = risk.sortino != null ? fmtNum(risk.sortino) : "--";
       const sharpe = risk.sharpe != null ? fmtNum(risk.sharpe) : "--";
-      const cagr3y = f.returns && f.returns["3Y"] != null ? `${fmtNum(f.returns["3Y"])}%` : "--";
+      const cagrVal = f.returns && f.returns["3Y"] != null ? f.returns["3Y"] : f.return3Y;
+      const cagr3y = cagrVal != null ? `${fmtNum(cagrVal)}%` : "--";
 
       return `
         <tr style="border-bottom:1px solid #e2e8f0;">
@@ -276,7 +286,7 @@
             </a>
             <div style="font-size:0.76rem; color:#64748b;">${esc(f.category || w.category || "")}</div>
           </td>
-          <td style="padding:11px 12px; text-align:right; font-weight:600; color:#0f172a; white-space:nowrap;">${navVal}${navPct}</td>
+          <td style="padding:11px 12px; text-align:right; font-weight:600; color:#0f172a; white-space:nowrap;">${navVal}${navPct}${navDateHtml}</td>
           <td style="padding:11px 12px; text-align:right; color:#0f172a; white-space:nowrap;">${stdDev}</td>
           <td style="padding:11px 12px; text-align:right; color:#0f172a; white-space:nowrap;">${sortino}</td>
           <td style="padding:11px 12px; text-align:right; color:#0f172a; white-space:nowrap;">${sharpe}</td>
@@ -291,6 +301,7 @@
     container.innerHTML = `
       <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px; background:#ffffff;">
         <table style="width:100%; border-collapse:collapse; font-size:0.88rem;">
+          <caption class="sr-only">Watched Mutual Funds</caption>
           <thead style="background:#f8fafc; border-bottom:1px solid #cbd5e1;">
             <tr>
               <th scope="col" style="${thL}">Mutual Fund Name</th>
@@ -375,6 +386,7 @@
     container.innerHTML = `
       <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px; background:#ffffff;">
         <table style="width:100%; border-collapse:collapse; font-size:0.88rem;">
+          <caption class="sr-only">Saved Screeners</caption>
           <thead style="background:#f8fafc; border-bottom:1px solid #cbd5e1;">
             <tr>
               <th scope="col" style="${thL}">Screener Name</th>
@@ -402,6 +414,7 @@
     container.innerHTML = `
       <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px; background:#ffffff;">
         <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
+          <caption class="sr-only">Subscription Details</caption>
           <thead style="background:#f8fafc; border-bottom:1px solid #cbd5e1;">
             <tr>
               <th scope="col" style="${thL}">Subscription &amp; Cost</th>
