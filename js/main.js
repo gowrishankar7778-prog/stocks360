@@ -1898,7 +1898,7 @@ document.addEventListener("DOMContentLoaded", function () {
         } else {
           titleEl.textContent = isMorning
             ? "Market Outlook"
-            : (isEod ? "Market Snapshot" : "Market Mood");
+            : (isEod ? "Market Snapshot" : "Market Live powered by Stocks 360 Market Tracking Desk");
         }
       }
       if (currentMoodData.timestampLabel) {

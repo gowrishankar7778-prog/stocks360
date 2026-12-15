@@ -48,9 +48,53 @@
     </div>
   </header>
 
-  <!-- 4. SEARCH FOR STOCKS & COMMODITIES SECTION -->
+  <!-- 3. DAILY MARKET BRIEFING CLICKABLE LINK (NO LANDMARK REGION; SWITCHES BY IST TIME) -->
+  <div style="background: #ffffff; padding: 12px 0 4px 0;">
+    <div class="container">
+      <div id="home-ai-mood-strip" class="home-ai-mood-strip" style="margin-bottom: 0; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 6px 12px; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);">
+        <a id="home-ai-mood-link" href="market-mood.html#mm-dispatch" style="width:100%; display:block; padding:6px 2px; text-decoration:none; border-radius:8px; line-height:1.35;">
+          <span id="home-ai-mood-title" style="font-size:0.86rem; font-weight:800; color:#1e3a8a; letter-spacing:0.2px;">Market Briefing</span>
+          <span aria-hidden="true" style="color:#94a3b8; margin:0 6px;">|</span>
+          <span id="home-ai-mood-timestamp" style="font-size:0.8rem; color:#475569; font-weight:600;">Loading...</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. SEARCH FOR STOCKS & INDICES SECTION -->
   <section class="top-search-section" aria-label="Search for Stocks">
     <div class="container">
+
+      <!-- KEY INDICES STRIP (15-MINUTE DELAYED) -->
+      <div id="home-indices-strip" class="home-indices-strip" aria-label="Key Market Indices (15-minute delayed)" style="margin-bottom: 8px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 14px; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid #f1f5f9;">
+          <span style="font-size:0.78rem; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.4px;">Market Indices</span>
+          <span id="home-indices-meta" style="font-size:0.74rem; color:#64748b; font-weight:600;">15-min delayed quotes</span>
+        </div>
+        <div id="home-indices-list" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(235px, 1fr)); gap:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:#f8fafc; border-radius:8px; border:1px solid #f1f5f9; font-size:0.88rem; white-space:nowrap;">
+            <strong style="color:#0f172a;">NIFTY 50</strong>
+            <span style="color:#64748b;">Loading...</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:#f8fafc; border-radius:8px; border:1px solid #f1f5f9; font-size:0.88rem; white-space:nowrap;">
+            <strong style="color:#0f172a;">SENSEX</strong>
+            <span style="color:#64748b;">Loading...</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:#f8fafc; border-radius:8px; border:1px solid #f1f5f9; font-size:0.88rem; white-space:nowrap;">
+            <strong style="color:#0f172a;">BANK NIFTY</strong>
+            <span style="color:#64748b;">Loading...</span>
+          </div>
+          <button type="button" id="index-btn-indiavix" data-index-detail="indiavix" aria-expanded="false" aria-controls="home-indices-detail" style="display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; padding:6px 10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; font-size:0.88rem; white-space:nowrap; overflow:hidden; cursor:pointer; text-align:left; font-family:inherit;">
+            <strong style="color:#0f172a;">INDIA VIX</strong>
+            <span style="color:#64748b;">Loading...</span>
+          </button>
+          <button type="button" id="index-btn-giftnifty" data-index-detail="giftnifty" aria-expanded="false" aria-controls="home-indices-detail" style="display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; padding:6px 10px; background:#f5f3ff; border:1px solid #ddd6fe; border-radius:8px; font-size:0.88rem; white-space:nowrap; overflow:hidden; cursor:pointer; text-align:left; font-family:inherit;">
+            <strong style="color:#5b21b6;">GIFT NIFTY</strong>
+            <span style="color:#64748b;">Loading...</span>
+          </button>
+        </div>
+        <div id="home-indices-detail" hidden aria-live="polite" style="margin-top:10px; padding:12px 14px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px;"></div>
+      </div>
 
       <!-- PRECIOUS METALS & FX STRIP (GOLD, SILVER, USD/INR SPOT, 15-MINUTE DELAYED) -->
       <div id="home-metals-strip" class="home-metals-strip" aria-label="Gold, Silver, and USD/INR Spot Rates (15-minute delayed)" style="margin-bottom: 14px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 14px; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);">
@@ -123,9 +167,7 @@
     <div class="container">
       <ul>
         <li><a href="index.html" id="home-nav-link" class="active" aria-current="page">Home</a></li>
-        <li><a href="market-mood.html?view=live">Stock Market Live</a></li>
         <li><a href="market-snapshot.html">Market Snapshot</a></li>
-        <li><a href="market-mood.html?view=outlook">Market Outlook</a></li>
         <li><a href="us-stocks.html#us-stock-search" id="btn-open-us-stocks">US Stocks</a></li>
         <li><a href="ipo.html">IPO Tracker</a></li>
         <li><a href="deals.html">Bulk &amp; Block Deals</a></li>
@@ -159,8 +201,8 @@
   <script src="js/gemini-ai.js?v=116"></script>
   <script src="js/main.js?v=143"></script>
   <script src="js/accessibility.js?v=102"></script>
-  <script src="js/screener-index.js?v=202612151817"></script>
-  <script src="js/stock-search.js?v=202612151817"></script>
+  <script src="js/screener-index.js?v=202612151822"></script>
+  <script src="js/stock-search.js?v=202612151822"></script>
   <script src="js/smart-assist.js?v=102"></script>
 </body>
 </html>
