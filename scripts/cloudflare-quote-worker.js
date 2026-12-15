@@ -776,7 +776,7 @@ export default {
           });
         }
 
-        const kvKey = `deals-ai:v2:${dealDate}:${insiderDate}`;
+        const kvKey = `deals-ai:v3:${dealDate}:${insiderDate}`;
         if (!forceRefresh && env && env.TTS_AUDIO_KV) {
           const cached = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
           if (cached && cached.headline && cached.spokenScript) {
@@ -800,10 +800,81 @@ export default {
           churnWatch: (signals.churnWatch || []).slice(0, 5)
         };
 
+        // Step 1: Optional Google Search Grounding (Gemini) for verified news catalysts behind top symbols
+        const candidateSymbolSet = new Set();
+        [
+          ...(signals.topAccumulation || []).slice(0, 3),
+          ...(signals.topDistribution || []).slice(0, 3),
+          ...(signals.insiderBuys || []).slice(0, 2),
+          ...(signals.insiderSells || []).slice(0, 2)
+        ].forEach((item) => {
+          const sym = item && item.symbol ? String(item.symbol).trim().toUpperCase() : '';
+          if (sym) candidateSymbolSet.add(sym);
+        });
+        const candidateSymbols = Array.from(candidateSymbolSet).slice(0, 8);
+        let verifiedNewsBySymbol = {};
+        let newsSearchQueries = [];
+
+        if (env && env.GEMINI_API_KEY && candidateSymbols.length > 0) {
+          try {
+            const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
+            const newsPrompt =
+              `Check verified Indian financial news and NSE corporate filings on or around ${dealDate} (and ${insiderDate}) for ONLY these NSE symbols: ${candidateSymbols.join(', ')}.\n` +
+              `Return ONLY valid JSON (no markdown fences) in this exact format:\n` +
+              `{"newsBySymbol": {"SYMBOL": "1 crisp factual sentence on the verified news/corporate catalyst behind the deal or stock move"}}\n` +
+              `STRICT RULES:\n` +
+              `1. Include a symbol ONLY if there is a strong, verified news/corporate/deal catalyst (such as PE/promoter stake sale, block deal/OFS/QIP, order win, earnings, M&A, regulatory/USFDA action, or brokerage action).\n` +
+              `2. If there is NO verified news for a symbol, OMIT that symbol completely (never write "no news found", never mention technical moves, never guess).\n` +
+              `3. NEVER include external website names, URLs, citation brackets, or investment advice.`;
+
+            const gRes = await fetch(gUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: newsPrompt }] }],
+                tools: [{ google_search: {} }],
+                generationConfig: {
+                  temperature: 0.1,
+                  maxOutputTokens: 900,
+                  thinkingConfig: { thinkingLevel: 'MINIMAL' }
+                }
+              })
+            });
+            if (gRes.ok) {
+              const gData = await gRes.json();
+              const gParts = gData && gData.candidates && gData.candidates[0] && gData.candidates[0].content && gData.candidates[0].content.parts;
+              const gTxt = Array.isArray(gParts)
+                ? gParts.map((p) => (p && p.text ? p.text : '')).join('\n').replace(/\[(?:\d+(?:\s*,\s*\d+)*)\]/g, '').replace(/https?:\/\/\S+/gi, '').trim()
+                : '';
+              const jsonMatch = gTxt.match(/\{[\s\S]*\}/);
+              if (jsonMatch) {
+                const parsedNews = JSON.parse(jsonMatch[0]);
+                if (parsedNews && parsedNews.newsBySymbol && typeof parsedNews.newsBySymbol === 'object') {
+                  Object.entries(parsedNews.newsBySymbol).forEach(([sym, note]) => {
+                    const cleanSym = String(sym || '').trim().toUpperCase();
+                    const cleanNote = String(note || '').trim();
+                    if (
+                      candidateSymbolSet.has(cleanSym) &&
+                      cleanNote.length >= 15 &&
+                      !/no (?:verified )?(?:news|catalyst|announcement)|nothing (?:found|reported)/i.test(cleanNote)
+                    ) {
+                      verifiedNewsBySymbol[cleanSym] = cleanNote;
+                    }
+                  });
+                }
+              }
+              const gQueries = gData && gData.candidates && gData.candidates[0] && gData.candidates[0].groundingMetadata && gData.candidates[0].groundingMetadata.webSearchQueries;
+              if (Array.isArray(gQueries)) newsSearchQueries = gQueries.slice(0, 6);
+            }
+          } catch (_) {}
+        }
+
+        const hasVerifiedNews = Object.keys(verifiedNewsBySymbol).length > 0;
         const dealsPrompt =
-          `Summarize the official NSE Bulk/Block Deals (${dealDate}) and SEBI PIT Insider Trading (${insiderDate}) activity using ONLY the VERIFIED FLOW METRICS below. ` +
+          `Summarize the official NSE Bulk/Block Deals (${dealDate}) and SEBI PIT Insider Trading (${insiderDate}) activity using ONLY the VERIFIED FLOW METRICS${hasVerifiedNews ? ' and VERIFIED NEWS CATALYSTS' : ''} below. ` +
           `Each stock in topAccumulation/topDistribution has a bucket ("PURE_BUY" = only buying, "NET_BUY" = high net buying, "PURE_SELL" = only selling, "NET_SELL" = high net selling) and exact ₹ Cr / avg price / buyers / sellers. ` +
-          `Never invent numbers, client names, or recommendations. Return ONLY valid JSON (no markdown fences) with these exact keys:\n` +
+          `${hasVerifiedNews ? 'If VERIFIED NEWS CATALYSTS has an entry for a stock, weave that verified reason briefly into that stock\'s bullet. If a stock has NO entry in VERIFIED NEWS CATALYSTS, do NOT mention anything about news—just show the deterministic figures. ' : ''}` +
+          `Never invent numbers, client names, news reasons, or recommendations. Return ONLY valid JSON (no markdown fences) with these exact keys:\n` +
           `{\n` +
           `  "headline": "1 crisp executive sentence summarizing the day's institutional & insider flow",\n` +
           `  "buyingHighlights": ["3 to 4 factual bullets on Only Buying (PURE_BUY) and High Net Buying (NET_BUY) stocks with exact ₹ Cr, avg price, marquee fund/institutional buyers, and any repeatBuyDays > 0"],\n` +
@@ -845,7 +916,12 @@ export default {
                     content:
                       'You are a strict Indian institutional equity flow analyst at Stocks 360 AI. Report ONLY verified figures and entity names from VERIFIED FLOW METRICS. Never give buy/sell/hold advice or price targets. Output ONLY valid JSON.'
                   },
-                  { role: 'user', content: `${dealsPrompt}\n\nVERIFIED FLOW METRICS:\n${JSON.stringify(compactMetrics)}` }
+                  {
+                    role: 'user',
+                    content:
+                      `${dealsPrompt}\n\nVERIFIED FLOW METRICS:\n${JSON.stringify(compactMetrics)}` +
+                      (hasVerifiedNews ? `\n\nVERIFIED NEWS CATALYSTS:\n${JSON.stringify(verifiedNewsBySymbol)}` : '')
+                  }
                 ],
                 temperature: 0.05,
                 max_tokens: 1650
@@ -879,6 +955,8 @@ export default {
           insiderDate,
           totals,
           provider,
+          newsGroundedCount: Object.keys(verifiedNewsBySymbol).length,
+          newsSearchQueries,
           generatedAt: new Date().toISOString(),
           ...summaryObj
         };
