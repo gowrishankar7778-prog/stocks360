@@ -776,7 +776,7 @@ export default {
           });
         }
 
-        const kvKey = `deals-ai:v1:${dealDate}:${insiderDate}`;
+        const kvKey = `deals-ai:v2:${dealDate}:${insiderDate}`;
         if (!forceRefresh && env && env.TTS_AUDIO_KV) {
           const cached = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
           if (cached && cached.headline && cached.spokenScript) {
@@ -809,7 +809,7 @@ export default {
           `  "buyingHighlights": ["3 to 4 factual bullets on Only Buying (PURE_BUY) and High Net Buying (NET_BUY) stocks with exact ₹ Cr, avg price, marquee fund/institutional buyers, and any repeatBuyDays > 0"],\n` +
           `  "sellingHighlights": ["2 to 3 factual bullets on Only Selling (PURE_SELL) and High Net Selling (NET_SELL) stocks with exact ₹ Cr and key sellers/absorbers"],\n` +
           `  "insiderHighlights": ["2 to 3 factual bullets on open-market Promoter/Director buys and sells (note postPct if present; note non-market ESOP/transfer count if relevant)"],\n` +
-          `  "overlapsAndChurn": ["2 to 3 factual bullets highlighting any Bulk+Insider crossSignalOverlaps and high-turnover prop-desk/same-day CHURN stocks (explain low absorptionRatio cleanly)"]\n` +
+          `  "overlapsAndChurn": ["2 to 3 factual bullets highlighting any Bulk+Insider crossSignalOverlaps and high-turnover prop-desk/same-day CHURN stocks (describe heavy two-way buying and selling turnover with minimal net change in plain language; never mention absorption ratio)"]\n` +
           `}`;
 
         const buildDealsSpokenScript = (parsed) => {

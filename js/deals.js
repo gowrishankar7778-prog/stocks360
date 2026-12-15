@@ -810,7 +810,7 @@ const StocksDeals = (function () {
       if (!Array.isArray(items) || !items.length) return "";
       return `
         <div style="padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-left:3px solid ${accentColor}; border-radius:8px;">
-          <h3 style="margin:0 0 8px 0; font-size:0.92rem; font-weight:700; color:#0f172a;">${escapeHtml(title)}</h3>
+          <strong style="display:block; margin:0 0 8px 0; font-size:0.92rem; font-weight:700; color:#0f172a;">${escapeHtml(title)}</strong>
           <ul style="margin:0; padding-left:18px; color:#334155; font-size:0.88rem; line-height:1.55;">
             ${items.map((item) => `<li style="margin-bottom:4px;">${escapeHtml(item)}</li>`).join("")}
           </ul>
@@ -846,18 +846,18 @@ const StocksDeals = (function () {
       ? `Deals: ${escapeHtml(latestDealDate)}${latestInsiderDate ? ` · Insider: ${escapeHtml(latestInsiderDate)}` : ""}`
       : "Latest EOD Disclosures";
     return `
-      <section id="deals-ai-summary-card" aria-labelledby="deals-ai-heading" style="margin-bottom:20px; background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
-        <div style="padding:14px 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+      <div id="deals-ai-summary-card" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; box-shadow:0 1px 3px rgba(15,23,42,0.05);">
+        <div style="padding:12px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
           <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
             <span style="display:inline-flex; align-items:center; padding:3px 9px; border-radius:999px; background:#eff6ff; color:#1d4ed8; font-size:0.74rem; font-weight:700; letter-spacing:0.03em; text-transform:uppercase;">AI Summary</span>
-            <h2 id="deals-ai-heading" style="margin:0; font-size:1.05rem; font-weight:800; color:#0f172a;">Bulk, Block &amp; Insider Flow Summary</h2>
+            <span style="font-size:0.95rem; font-weight:700; color:#0f172a;">Bulk, Block &amp; Insider Flow Summary</span>
             <span style="font-size:0.8rem; color:#64748b; font-weight:600;">${coverageText}</span>
           </div>
-          <button type="button" id="btn-deals-ai-toggle" aria-expanded="false" aria-controls="deals-ai-body" style="padding:8px 15px; border-radius:8px; border:1px solid #0f172a; background:#0f172a; color:#ffffff; font-weight:700; font-size:0.86rem; cursor:pointer;">
+          <button type="button" id="btn-deals-ai-toggle" aria-expanded="false" aria-controls="deals-ai-body" style="padding:7px 14px; border-radius:8px; border:1px solid #0f172a; background:#0f172a; color:#ffffff; font-weight:700; font-size:0.84rem; cursor:pointer;">
             Show AI Summary
           </button>
         </div>
-        <div id="deals-ai-body" hidden style="padding:14px 18px 18px 18px; border-top:1px solid #e2e8f0;">
+        <div id="deals-ai-body" hidden style="padding:14px 16px 16px 16px; border-top:1px solid #e2e8f0;">
           <div id="deals-ai-actions" hidden style="display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
             <button type="button" id="btn-deals-ai-listen" style="padding:6px 12px; border-radius:7px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; font-weight:700; font-size:0.82rem; cursor:pointer;">
               Listen
@@ -874,7 +874,7 @@ const StocksDeals = (function () {
             Expand to load today's AI summary of institutional deals and insider disclosures.
           </div>
         </div>
-      </section>
+      </div>
     `;
   }
 
@@ -1100,8 +1100,14 @@ const StocksDeals = (function () {
       mode: "ALL"
     };
 
+    const summarySlot = document.getElementById("deals-ai-summary-slot");
+    const summaryHtml = buildDealsAiSummaryCardHtml(latestNseDate, insLatestDate);
+    if (summarySlot) {
+      summarySlot.innerHTML = summaryHtml;
+    }
+
     root.innerHTML = `
-      ${buildDealsAiSummaryCardHtml(latestNseDate, insLatestDate)}
+      ${summarySlot ? "" : summaryHtml}
       <div role="tablist" aria-label="Market Activity Tabs" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:18px; border-bottom:1px solid #e2e8f0; padding-bottom:12px;">
         <button type="button" role="tab" id="tab-btn-deals" aria-selected="true" aria-controls="tab-panel-deals" style="padding:9px 18px; border-radius:8px; border:1px solid #0f172a; background:#0f172a; color:#ffffff; font-weight:700; font-size:0.92rem; cursor:pointer;">
           Bulk &amp; Block Deals
@@ -1376,7 +1382,7 @@ const StocksDeals = (function () {
       const sellCr = toCr(g.sellAmt);
       const netCr = Number((buyCr - sellCr).toFixed(2));
       const grossCr = Number((buyCr + sellCr).toFixed(2));
-      const absorptionRatio = grossCr > 0 ? Number((Math.abs(netCr) / grossCr).toFixed(2)) : 0;
+      const netShareRatio = grossCr > 0 ? Number((Math.abs(netCr) / grossCr).toFixed(2)) : 0;
       const avgBuyPrice = g.buyQty > 0 ? Number((g.buyAmt / g.buyQty).toFixed(2)) : 0;
       const avgSellPrice = g.sellQty > 0 ? Number((g.sellAmt / g.sellQty).toFixed(2)) : 0;
       const repeatBuyDays = repeatBuyDaysBySym.get(g.symbol) || 0;
@@ -1384,9 +1390,9 @@ const StocksDeals = (function () {
       let bucket = "BALANCED";
       if (buyCr > 0 && sellCr === 0) bucket = "PURE_BUY";
       else if (sellCr > 0 && buyCr === 0) bucket = "PURE_SELL";
-      else if (grossCr >= 5 && absorptionRatio < 0.25) bucket = "CHURN";
-      else if (netCr > 0 && absorptionRatio >= 0.25) bucket = "NET_BUY";
-      else if (netCr < 0 && absorptionRatio >= 0.25) bucket = "NET_SELL";
+      else if (grossCr >= 5 && netShareRatio < 0.25) bucket = "CHURN";
+      else if (netCr > 0 && netShareRatio >= 0.25) bucket = "NET_BUY";
+      else if (netCr < 0 && netShareRatio >= 0.25) bucket = "NET_SELL";
 
       return {
         symbol: g.symbol,
@@ -1396,7 +1402,6 @@ const StocksDeals = (function () {
         sellCr,
         netCr,
         grossCr,
-        absorptionRatio,
         avgBuyPrice,
         avgSellPrice,
         instBuyCr: toCr(g.instBuyAmt),
