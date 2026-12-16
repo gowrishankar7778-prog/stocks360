@@ -606,7 +606,7 @@ export default {
             const base64Pdf = btoa(bin);
             for (const gemBudget of [2800, 3600]) {
               const gemRes = await fetch(
-                `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
+                `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
                 {
                   method: 'POST',
                   headers: {
@@ -626,7 +626,7 @@ export default {
                     generationConfig: {
                       temperature: 0.12,
                       maxOutputTokens: gemBudget,
-                      thinkingConfig: { thinkingBudget: 0 }
+                      thinkingConfig: { thinkingLevel: 'MINIMAL' }
                     }
                   })
                 }
@@ -642,7 +642,7 @@ export default {
                     if (parsed && Array.isArray(parsed.keyTakeaways) && parsed.keyTakeaways.length > 0) {
                       if (!parsed.spokenScript) parsed.spokenScript = buildConcallSpokenScript(parsed);
                       summaryObj = parsed;
-                      provider = 'gemini-2.5-flash';
+                      provider = 'gemini-3.8-flash';
                       break;
                     }
                   } catch (_) {
@@ -990,6 +990,7 @@ export default {
 
         let summaryObj = null;
         let provider = '';
+        let debugDeals = [];
         if (env && env.AI && typeof env.AI.run === 'function') {
           const aiModels = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast'];
           for (const modelId of aiModels) {
@@ -1024,12 +1025,68 @@ export default {
                 provider = `cloudflare-workers-ai (${modelId.split('/').pop()})`;
                 break;
               }
-            } catch (_) {}
+              debugDeals.push(`${modelId}: invalid-shape`);
+            } catch (cfErr) {
+              debugDeals.push(`${modelId}: ${String((cfErr && cfErr.message) || cfErr).slice(0, 120)}`);
+            }
+          }
+        }
+
+        // Automatic fallback to Gemini if Cloudflare Workers AI hits Neuron quota or fails
+        if (!summaryObj && env && env.GEMINI_API_KEY) {
+          for (const gModel of ['gemini-3.8-flash', 'gemini-3.5-flash-lite']) {
+            try {
+              const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
+              const gRes = await fetch(gUrl, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Referer: 'https://stocks360.in/'
+                },
+                body: JSON.stringify({
+                  systemInstruction: {
+                    parts: [{ text: 'You are a strict Indian institutional equity flow analyst at Stocks 360 AI. Report ONLY verified figures and entity names from VERIFIED FLOW METRICS. Never give buy/sell/hold advice or price targets. Output ONLY valid JSON.' }]
+                  },
+                  contents: [{
+                    role: 'user',
+                    parts: [{
+                      text: `${dealsPrompt}\n\nVERIFIED FLOW METRICS:\n${JSON.stringify(compactMetrics)}` +
+                        (hasVerifiedNews ? `\n\nVERIFIED NEWS CATALYSTS:\n${JSON.stringify(verifiedNewsBySymbol)}` : '')
+                    }]
+                  }],
+                  generationConfig: {
+                    temperature: 0.3,
+                    maxOutputTokens: 2000,
+                    thinkingConfig: { thinkingLevel: 'MINIMAL' }
+                  }
+                })
+              });
+              if (gRes.ok) {
+                const gData = await gRes.json();
+                const gTxt = (gData?.candidates?.[0]?.content?.parts || []).map((p) => p?.text || '').join('\n').trim();
+                const match = gTxt.match(/\{[\s\S]*\}/);
+                if (match) {
+                  const parsed = JSON.parse(match[0]);
+                  if (parsed && parsed.headline && (parsed.buyingAnalysis || Array.isArray(parsed.buyingHighlights))) {
+                    parsed.spokenScript = parsed.spokenScript || buildDealsSpokenScript(parsed);
+                    summaryObj = parsed;
+                    provider = gModel;
+                    break;
+                  }
+                }
+                debugDeals.push(`${gModel}: no-json`);
+              } else {
+                const errTxt = await gRes.text().catch(() => '');
+                debugDeals.push(`${gModel}: HTTP ${gRes.status} ${errTxt.slice(0, 120)}`);
+              }
+            } catch (gErr) {
+              debugDeals.push(`${gModel}: ${String((gErr && gErr.message) || gErr).slice(0, 120)}`);
+            }
           }
         }
 
         if (!summaryObj) {
-          return new Response(JSON.stringify({ error: 'Unable to generate deals AI summary right now.' }), {
+          return new Response(JSON.stringify({ error: 'Unable to generate deals AI summary right now.', debug: debugDeals }), {
             status: 502,
             headers: { ...headers, 'Content-Type': 'application/json' }
           });
@@ -1250,6 +1307,53 @@ export default {
                 summaryObj = parsed;
                 provider = `cloudflare-workers-ai (${modelId.split('/').pop()})`;
                 break;
+              }
+            } catch (_) {}
+          }
+        }
+
+        // Automatic fallback to Gemini if Cloudflare Workers AI hits Neuron quota or fails
+        if (!summaryObj && env && env.GEMINI_API_KEY) {
+          for (const gModel of ['gemini-3.8-flash', 'gemini-3.5-flash-lite']) {
+            try {
+              const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
+              const gRes = await fetch(gUrl, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Referer: 'https://stocks360.in/'
+                },
+                body: JSON.stringify({
+                  systemInstruction: {
+                    parts: [{ text: 'You are a strict Indian primary-market IPO analyst at Stocks 360 AI. Report ONLY verified figures from VERIFIED IPO METRICS. Never mention GMP or give apply/avoid advice. Output ONLY valid JSON.' }]
+                  },
+                  contents: [{
+                    role: 'user',
+                    parts: [{
+                      text: `${ipoPrompt}\n\nVERIFIED IPO METRICS:\n${JSON.stringify(compactMetrics)}` +
+                        (hasVerifiedNews ? `\n\nVERIFIED IPO CONTEXT:\n${JSON.stringify(verifiedNewsBySymbol)}` : '')
+                    }]
+                  }],
+                  generationConfig: {
+                    temperature: 0.3,
+                    maxOutputTokens: 2400,
+                    thinkingConfig: { thinkingLevel: 'MINIMAL' }
+                  }
+                })
+              });
+              if (gRes.ok) {
+                const gData = await gRes.json();
+                const gTxt = (gData?.candidates?.[0]?.content?.parts || []).map((p) => p?.text || '').join('\n').trim();
+                const match = gTxt.match(/\{[\s\S]*\}/);
+                if (match) {
+                  const parsed = JSON.parse(match[0]);
+                  if (parsed && parsed.headline && (Array.isArray(parsed.openAnalysis) || Array.isArray(parsed.openHighlights))) {
+                    parsed.spokenScript = parsed.spokenScript || buildIpoSpokenScript(parsed);
+                    summaryObj = parsed;
+                    provider = gModel;
+                    break;
+                  }
+                }
               }
             } catch (_) {}
           }
