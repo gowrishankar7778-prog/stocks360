@@ -493,7 +493,7 @@ export default {
           .map((b) => b.toString(16).padStart(2, '0'))
           .join('')
           .slice(0, 12);
-        const kvKey = `concall:v4:${symbol}:${quarter.replace(/\s+/g, '')}:${urlHash}`;
+        const kvKey = `concall:v5:${symbol}:${quarter.replace(/\s+/g, '')}:${urlHash}`;
 
         if (env && env.TTS_AUDIO_KV) {
           const cached = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
@@ -529,16 +529,16 @@ export default {
         }
 
         const summaryPrompt =
-          `Analyze this official ${quarter} earnings call / investor presentation PDF for ${companyName} (${symbol}) so an investor gets the complete institutional gist without needing to read the full PDF. ` +
+          `Analyze this official ${quarter} earnings call / investor presentation PDF for ${companyName} (${symbol}) so an investor gets an institutional-grade brief without needing to read the full PDF. ` +
           `Be proportional to actual substance: if a topic (such as capex or risks) is not discussed, keep it brief or omit padding—never invent numbers or guidance. ` +
           `Return ONLY compact valid JSON (no markdown fences, no extra text) with these exact keys:\n` +
           `{\n` +
           `  "headline": "1 sharp executive sentence capturing the quarter's core takeaway",\n` +
           `  "sentiment": "Positive" | "Neutral" | "Cautious",\n` +
-          `  "keyTakeaways": ["4 to 6 comprehensive factual bullet points with exact revenue/margin/PAT/volume/segment numbers, YoY/QoQ % changes, and any one-off or exceptional items mentioned in the filing"],\n` +
-          `  "guidance": "2 to 3 concise sentences on management outlook, margin/growth guidance, capex, order book, or Not explicitly stated",\n` +
+          `  "keyTakeaways": ["4 to 6 comprehensive factual bullet points with exact revenue/EBITDA/PAT/margin/volume/segment numbers, YoY/QoQ % changes, capex/utilization/net debt-cash/working capital shifts, and any one-off or exceptional items mentioned in the filing"],\n` +
+          `  "guidance": "2 to 3 concise sentences on management outlook, explicitly noting whether previous full-year revenue/margin guidance was raised, maintained, or trimmed (if stated), along with capex and order book",\n` +
           `  "risks": ["2 to 3 concise factual bullets on headwinds, pricing pressure, or risks flagged on the call (empty array if none stated)"],\n` +
-          `  "qaHighlights": ["4 to 5 sharp analyst Q&A points and management's exact responses or presentation highlights"]\n` +
+          `  "qaHighlights": ["4 to 5 sharp points capturing the hardest analyst pushback/questions (e.g. margin pressure, demand slowdown, pricing, delays) and management's exact quantitative responses or presentation highlights"]\n` +
           `}`;
 
         const buildConcallSpokenScript = (parsed) => {
@@ -561,7 +561,77 @@ export default {
         let debugGemini = '';
         let extractedLen = 0;
 
-        if (env && env.AI && typeof env.AI.run === 'function') {
+        // Primary: Gemini 2.5 Flash reading full PDF in one pass (no chunking loss)
+        const geminiKey = env && env.GEMINI_API_KEY ? env.GEMINI_API_KEY.trim() : null;
+        if (geminiKey) {
+          try {
+            const bytes = new Uint8Array(pdfBuf);
+            let bin = '';
+            const chunk = 0x8000;
+            for (let i = 0; i < bytes.length; i += chunk) {
+              bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+            }
+            const base64Pdf = btoa(bin);
+            for (const gemBudget of [2800, 3600]) {
+              const gemRes = await fetch(
+                `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
+                {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    Referer: 'https://stocks360.in/'
+                  },
+                  body: JSON.stringify({
+                    contents: [
+                      {
+                        role: 'user',
+                        parts: [
+                          { text: summaryPrompt },
+                          { inline_data: { mime_type: 'application/pdf', data: base64Pdf } }
+                        ]
+                      }
+                    ],
+                    generationConfig: {
+                      temperature: 0.12,
+                      maxOutputTokens: gemBudget,
+                      thinkingConfig: { thinkingBudget: 0 }
+                    }
+                  })
+                }
+              );
+              if (gemRes.ok) {
+                const gemJson = await gemRes.json().catch(() => null);
+                const finishReason = gemJson?.candidates?.[0]?.finishReason || '';
+                const rawText = gemJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                const match = rawText.match(/\{[\s\S]*\}/);
+                if (match) {
+                  try {
+                    const parsed = JSON.parse(match[0]);
+                    if (parsed && Array.isArray(parsed.keyTakeaways) && parsed.keyTakeaways.length > 0) {
+                      if (!parsed.spokenScript) parsed.spokenScript = buildConcallSpokenScript(parsed);
+                      summaryObj = parsed;
+                      provider = 'gemini-2.5-flash';
+                      break;
+                    }
+                  } catch (_) {
+                    debugGemini = `Gemini JSON parse failed (${finishReason})`;
+                  }
+                } else {
+                  debugGemini = `Gemini returned no JSON (${finishReason})`;
+                }
+                if (finishReason !== 'MAX_TOKENS') break;
+              } else {
+                debugGemini = `Gemini HTTP ${gemRes.status}`;
+                break;
+              }
+            }
+          } catch (gErr) {
+            debugGemini = String((gErr && gErr.message) || gErr);
+          }
+        }
+
+        // Automatic fallback: Cloudflare Workers AI (Llama 3.3 70B / 3.1 8B) if Gemini unavailable
+        if (!summaryObj && env && env.AI && typeof env.AI.run === 'function') {
           try {
             const extractedText = await extractPdfTextInWorker(new Uint8Array(pdfBuf));
             extractedLen = extractedText ? extractedText.length : 0;
@@ -652,67 +722,6 @@ export default {
             }
           } catch (cfErr) {
             debugCf = String((cfErr && cfErr.message) || cfErr);
-          }
-        }
-
-        const geminiKey = env && env.GEMINI_API_KEY ? env.GEMINI_API_KEY.trim() : null;
-        if (!summaryObj && geminiKey) {
-          const bytes = new Uint8Array(pdfBuf);
-          let bin = '';
-          const chunk = 0x8000;
-          for (let i = 0; i < bytes.length; i += chunk) {
-            bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-          }
-          const base64Pdf = btoa(bin);
-          const baseGemTokens = pdfBuf.byteLength < 500000 ? 1600 : (pdfBuf.byteLength <= 1500000 ? 2200 : 2800);
-          for (const gemBudget of [baseGemTokens, Math.min(3600, baseGemTokens + 800)]) {
-            const gemRes = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
-              {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  Referer: 'https://stocks360.in/'
-                },
-                body: JSON.stringify({
-                  contents: [
-                    {
-                      role: 'user',
-                      parts: [
-                        { text: summaryPrompt },
-                        { inline_data: { mime_type: 'application/pdf', data: base64Pdf } }
-                      ]
-                    }
-                  ],
-                  generationConfig: { temperature: 0.15, maxOutputTokens: gemBudget }
-                })
-              }
-            );
-            if (gemRes.ok) {
-              const gemJson = await gemRes.json().catch(() => null);
-              const finishReason = gemJson?.candidates?.[0]?.finishReason || '';
-              const rawText = gemJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-              const match = rawText.match(/\{[\s\S]*\}/);
-              if (match) {
-                try {
-                  const parsed = JSON.parse(match[0]);
-                  if (parsed && Array.isArray(parsed.keyTakeaways) && parsed.keyTakeaways.length > 0) {
-                    if (!parsed.spokenScript) parsed.spokenScript = buildConcallSpokenScript(parsed);
-                    summaryObj = parsed;
-                    provider = 'gemini-pdf';
-                    break;
-                  }
-                } catch (_) {
-                  debugGemini = `Gemini JSON parse failed (${finishReason})`;
-                }
-              } else {
-                debugGemini = `Gemini returned no JSON (${finishReason})`;
-              }
-              if (finishReason !== 'MAX_TOKENS') break;
-            } else {
-              debugGemini = `Gemini HTTP ${gemRes.status}`;
-              break;
-            }
           }
         }
 
