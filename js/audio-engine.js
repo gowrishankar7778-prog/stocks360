@@ -336,6 +336,7 @@ const StocksAudioEngine = (function () {
       if (typeof options.onError === "function") options.onError(new Error("Speech synthesis unsupported"));
       return false;
     }
+    const wasActive = Boolean(window.speechSynthesis.speaking || window.speechSynthesis.pending);
     stopActivePlayer();
     stopSimpleSpeech();
 
@@ -347,33 +348,42 @@ const StocksAudioEngine = (function () {
 
     const lang = options.lang || "en-IN";
     const rate = typeof options.rate === "number" ? options.rate : 1.0;
-    const state = { speaking: true, cancelled: false, keepAliveTimer: null };
+    const state = { speaking: true, cancelled: false, keepAliveTimer: null, forceLocalVoice: false };
     activeSimpleSpeechState = state;
 
-    // Chrome desktop workaround: keep speechSynthesis alive past 14 seconds
-    state.keepAliveTimer = setInterval(function () {
-      if (state.cancelled) return;
-      if ("speechSynthesis" in window && window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
-        try {
-          window.speechSynthesis.pause();
-          window.speechSynthesis.resume();
-        } catch (_) {}
-      }
-    }, 10000);
-
     let idx = 0;
+    function getVoiceForAttempt() {
+      const voices = window.speechSynthesis.getVoices() || [];
+      if (voices.length > 0) cachedVoicesList = voices;
+      if (state.forceLocalVoice && voices.length > 0) {
+        const localEn = voices.find((v) => v.localService && /^en[-_]?in/i.test(v.lang || "")) ||
+          voices.find((v) => v.localService && /^en/i.test(v.lang || "")) ||
+          voices.find((v) => v.localService);
+        if (localEn) return localEn;
+      }
+      return selectBestNaturalVoice(lang);
+    }
+
     function speakNext() {
       if (state.cancelled || idx >= chunks.length) {
         if (state.keepAliveTimer) {
-          clearInterval(state.keepAliveTimer);
+          clearTimeout(state.keepAliveTimer);
           state.keepAliveTimer = null;
         }
+        window.__stocksActiveUtterance = null;
         state.speaking = false;
         if (!state.cancelled && typeof options.onEnd === "function") options.onEnd();
         return;
       }
-      const u = new SpeechSynthesisUtterance(chunks[idx]);
-      const bestVoice = selectBestNaturalVoice(lang);
+      if (state.keepAliveTimer) {
+        clearTimeout(state.keepAliveTimer);
+        state.keepAliveTimer = null;
+      }
+
+      const chunkText = chunks[idx];
+      const u = new SpeechSynthesisUtterance(chunkText);
+      window.__stocksActiveUtterance = u; // Prevent Chromium GC from dropping onend
+      const bestVoice = getVoiceForAttempt();
       if (bestVoice) {
         u.voice = bestVoice;
         u.lang = bestVoice.lang || lang;
@@ -382,8 +392,23 @@ const StocksAudioEngine = (function () {
       }
       u.rate = rate;
       u.pitch = 1.0;
+
+      // Safety watchdog in case Windows Online voice hangs without firing onend
+      const watchdogMs = Math.max(14000, chunkText.length * 160);
+      state.keepAliveTimer = setTimeout(function () {
+        if (state.cancelled) return;
+        if (!window.speechSynthesis.speaking) {
+          idx += 1;
+          speakNext();
+        }
+      }, watchdogMs);
+
       u.onend = function () {
         if (state.cancelled) return;
+        if (state.keepAliveTimer) {
+          clearTimeout(state.keepAliveTimer);
+          state.keepAliveTimer = null;
+        }
         idx += 1;
         speakNext();
       };
@@ -391,27 +416,39 @@ const StocksAudioEngine = (function () {
         if (state.cancelled) return;
         if (ev && (ev.error === "canceled" || ev.error === "interrupted")) return;
         if (state.keepAliveTimer) {
-          clearInterval(state.keepAliveTimer);
+          clearTimeout(state.keepAliveTimer);
           state.keepAliveTimer = null;
         }
+        // If Windows Online/Google voice fails (network/synthesis-failed), retry once with local SAPI voice
+        if (!state.forceLocalVoice && bestVoice && !bestVoice.localService) {
+          state.forceLocalVoice = true;
+          setTimeout(speakNext, 60);
+          return;
+        }
+        window.__stocksActiveUtterance = null;
         state.speaking = false;
         if (typeof options.onError === "function") options.onError(ev);
       };
       try {
-        window.speechSynthesis.resume();
+        if (window.speechSynthesis.paused) window.speechSynthesis.resume();
         window.speechSynthesis.speak(u);
       } catch (err) {
         if (state.keepAliveTimer) {
-          clearInterval(state.keepAliveTimer);
+          clearTimeout(state.keepAliveTimer);
           state.keepAliveTimer = null;
         }
+        window.__stocksActiveUtterance = null;
         state.speaking = false;
         if (typeof options.onError === "function") options.onError(err);
       }
     }
 
     if (typeof options.onStart === "function") options.onStart();
-    speakNext();
+    if (wasActive) {
+      setTimeout(speakNext, 65);
+    } else {
+      speakNext();
+    }
     return true;
   }
 
@@ -901,6 +938,9 @@ const StocksAudioEngine = (function () {
 
       const myToken = ++activeUtteranceToken;
       const utterance = new SpeechSynthesisUtterance(textToSpeak);
+      window.__stocksActiveUtterance = utterance;
+      const freshVoices = window.speechSynthesis.getVoices() || [];
+      if (freshVoices.length > 0) cachedVoicesList = freshVoices;
       const preferredVoice = selectBestNaturalVoice(voiceLang);
       if (preferredVoice) {
         utterance.voice = preferredVoice;
