@@ -1818,8 +1818,9 @@ document.addEventListener("DOMContentLoaded", function () {
     const tsEl = document.getElementById("home-ai-mood-timestamp");
     if (!stripEl || !tsEl) return;
 
-    const CACHE_KEY = "stocks360_home_ai_mood_v19";
-    const SLOT_MS = 15 * 60 * 1000;
+    const CACHE_KEY = "stocks360_home_ai_mood_v23";
+    const SLOT_MS = 30 * 60 * 1000;
+    const OFFSET_15 = 15 * 60 * 1000;
     const API_URL = "https://stocks360-quotes.stocks360-app.workers.dev/api/market-ai-pulse";
     let lastCacheToken = "";
     let currentMoodData = null;
@@ -1869,7 +1870,10 @@ document.addEventListener("DOMContentLoaded", function () {
           day: "2-digit"
         }).format(new Date(ts - backDays * 86400000));
         const eodPhase = (!isWeekend && totalMins >= 960 && totalMins < 1140) ? "close" : "final";
-        const slotStart = Math.floor(ts / SLOT_MS) * SLOT_MS;
+        const minMs = Date.parse(`${morningDateKey}T09:15:00+05:30`);
+        const maxMs = Date.parse(`${morningDateKey}T15:45:00+05:30`);
+        const rawSlotStart = Math.floor((ts - OFFSET_15) / SLOT_MS) * SLOT_MS + OFFSET_15;
+        const slotStart = isMarketHours ? Math.min(maxMs, Math.max(minMs, rawSlotStart)) : Math.floor(ts / (15 * 60 * 1000)) * (15 * 60 * 1000);
         const cacheToken = isMorningHours
           ? `morning:${morningDateKey}`
           : (isMarketHours ? `intraday:${slotStart}` : `eod:${eodDateKey}:${eodPhase}`);
@@ -1893,12 +1897,12 @@ document.addEventListener("DOMContentLoaded", function () {
       const isMorning = currentMoodData.mode === "morning";
       const rawTs = currentMoodData.timestampLabel || currentMoodData.updatedIst || "";
       if (titleEl) {
-        if (currentMoodData.buttonLabel) {
-          titleEl.textContent = currentMoodData.buttonLabel;
+        if (isMorning) {
+          titleEl.textContent = currentMoodData.buttonLabel || "Market Outlook";
+        } else if (isEod) {
+          titleEl.textContent = currentMoodData.buttonLabel || "Market Snapshot";
         } else {
-          titleEl.textContent = isMorning
-            ? "Market Outlook"
-            : (isEod ? "Market Snapshot" : "Market Live powered by Stocks 360 Market Tracking Desk");
+          titleEl.textContent = "Market Live";
         }
       }
       if (currentMoodData.timestampLabel) {

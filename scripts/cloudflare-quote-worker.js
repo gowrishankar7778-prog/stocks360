@@ -2641,10 +2641,15 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           const s15 = 15 * 60 * 1000;
           return Math.floor(tsMs / s15) * s15;
         }
-        // Anchor 30-minute intraday slots to :15 and :45 IST (09:15, 09:45, ... 15:45)
+        // Anchor 30-minute intraday slots strictly to :15 and :45 IST (09:15 .. 15:45 IST)
         const s30 = 30 * 60 * 1000;
         const offset15 = 15 * 60 * 1000;
         return Math.floor((tsMs - offset15) / s30) * s30 + offset15;
+      };
+      const getIntradayBoundsMs = (istDateKey) => {
+        const minMs = Date.parse(`${istDateKey}T09:15:00+05:30`);
+        const maxMs = Date.parse(`${istDateKey}T15:45:00+05:30`);
+        return { minMs, maxMs };
       };
       const rawSlot = parseInt(url.searchParams.get('slot') || '', 10);
 
@@ -2731,12 +2736,16 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const istInfo = getIstInfo(nowMs);
       const mode = istInfo.isMorningHours ? 'morning' : (istInfo.isMarketHours ? 'intraday' : 'eod');
       const slotMs = mode === 'intraday' ? (30 * 60 * 1000) : (15 * 60 * 1000);
-      const slotStart = Number.isFinite(rawSlot) && rawSlot > 1e11
+      const rawSlotStart = Number.isFinite(rawSlot) && rawSlot > 1e11
         ? getIstSlotStart(rawSlot, mode === 'intraday')
         : (Number.isFinite(rawSlot) && rawSlot > 0 ? getIstSlotStart(rawSlot * (15 * 60 * 1000), mode === 'intraday') : getIstSlotStart(nowMs, mode === 'intraday'));
+      const intradayBounds = getIntradayBoundsMs(istInfo.morningDateKey);
+      const slotStart = mode === 'intraday'
+        ? Math.min(intradayBounds.maxMs, Math.max(intradayBounds.minMs, rawSlotStart))
+        : rawSlotStart;
       const cache = caches && caches.default ? caches.default : null;
       const cacheKeyUrl = new URL(url.origin + '/api/market-ai-pulse');
-      cacheKeyUrl.searchParams.set('v', '22');
+      cacheKeyUrl.searchParams.set('v', '23');
       if (mode === 'morning') {
         cacheKeyUrl.searchParams.set('morning', istInfo.morningDateKey);
       } else if (mode === 'intraday') {
@@ -2757,10 +2766,10 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
 
       const kvKey = mode === 'morning'
-        ? `market:ai-mood:v22:morning:${istInfo.morningDateKey}`
-        : (mode === 'intraday' ? `market:ai-mood:v22:${slotStart}` : `market:ai-mood:v22:eod:${istInfo.eodDateKey}:${istInfo.eodPhase}`);
-      const latestKvKey = 'market:ai-mood:v22:latest';
-      const liveFeedKvKey = `market:live-feed:v1:${istInfo.morningDateKey}`;
+        ? `market:ai-mood:v23:morning:${istInfo.morningDateKey}`
+        : (mode === 'intraday' ? `market:ai-mood:v23:${slotStart}` : `market:ai-mood:v23:eod:${istInfo.eodDateKey}:${istInfo.eodPhase}`);
+      const latestKvKey = 'market:ai-mood:v23:latest';
+      const liveFeedKvKey = `market:live-feed:v2:${istInfo.morningDateKey}`;
       const cacheMaxAge = mode === 'intraday' ? 1800 : 3600;
       const kvTtl = mode === 'intraday' ? 3600 : (mode === 'morning' ? 86400 : 345600);
 
@@ -3077,7 +3086,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }) + ' IST';
       const buttonLabel = mode === 'morning'
         ? `Market Outlook for ${istInfo.morningDisplayDate}`
-        : (mode === 'intraday' ? 'Market Live powered by Stocks 360 Market Tracking Desk' : `Market Snapshot as on ${istInfo.eodDisplayDate}`);
+        : (mode === 'intraday' ? 'Powered by Market Tracking Stocks 360 AI' : `Market Snapshot as on ${istInfo.eodDisplayDate}`);
       const timestampLabel = mode === 'morning'
         ? '06:30 am IST by Stocks 360 AI'
         : (mode === 'intraday'
@@ -3400,8 +3409,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           const existingFeed = await env.TTS_AUDIO_KV.get(liveFeedKvKey, 'json').catch(() => null);
           const list = Array.isArray(existingFeed) ? existingFeed : [];
           liveFeed = [entry, ...list.filter((item) => item && item.slotStart !== slotStart)]
+            .filter((item) => Number(item.slotStart || 0) >= intradayBounds.minMs && Number(item.slotStart || 0) <= intradayBounds.maxMs)
             .sort((a, b) => Number(b.slotStart || 0) - Number(a.slotStart || 0))
-            .slice(0, 16);
+            .slice(0, 14);
         } else {
           liveFeed = [entry];
         }
@@ -3793,9 +3803,11 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
   // and GIFT Nifty (Mon-Fri 06:30-15:40 & 16:05-23:59 IST, Tue-Sat 00:00-02:45 IST)
   async scheduled(event, env, ctx) {
     const now = Date.now();
+    const roundedNow = Math.round(now / (15 * 60 * 1000)) * (15 * 60 * 1000);
     let wd = '';
     let isWeekend = false;
     let totalMins = -1;
+    let min = -1;
     try {
       const parts = new Intl.DateTimeFormat('en-US', {
         timeZone: 'Asia/Kolkata',
@@ -3804,15 +3816,16 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         minute: '2-digit',
         hour12: false,
         hourCycle: 'h23'
-      }).formatToParts(new Date(now));
+      }).formatToParts(new Date(roundedNow));
       const getVal = (t) => (parts.find((p) => p.type === t) || {}).value || '';
       wd = getVal('weekday');
       isWeekend = wd === 'Sat' || wd === 'Sun';
       const hrRaw = parseInt(getVal('hour'), 10);
       const hr = hrRaw === 24 ? 0 : hrRaw;
-      const min = parseInt(getVal('minute'), 10);
-      if (Number.isFinite(hr) && Number.isFinite(min)) {
-        totalMins = hr * 60 + min;
+      const parsedMin = parseInt(getVal('minute'), 10);
+      if (Number.isFinite(hr) && Number.isFinite(parsedMin)) {
+        min = parsedMin;
+        totalMins = hr * 60 + parsedMin;
       }
     } catch (_) {}
 
@@ -3943,10 +3956,11 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
     }
 
     // Warm Market Live (30m: 09:15-15:45 IST at :15/:45), Morning Outlook (06:30), EOD Snapshot (16:00 & 19:00) on non-holiday weekdays
-    const isLive30mTick = totalMins >= 555 && totalMins <= 945 && ((min >= 12 && min <= 19) || (min >= 42 && min <= 49));
+    const isLive30mTick = totalMins >= 555 && totalMins <= 945 && (min === 15 || min === 45);
     if (!isWeekend && ((totalMins >= 390 && totalMins <= 405) || isLive30mTick || (totalMins >= 960 && totalMins <= 975) || (totalMins >= 1140 && totalMins <= 1155))) {
+      const pulseSlotParam = isLive30mTick ? roundedNow : slot;
       warmFetches.push(
-        fetch(`https://stocks360-quotes.stocks360-app.workers.dev/api/market-ai-pulse?slot=${slot}`).catch(() => {})
+        fetch(`https://stocks360-quotes.stocks360-app.workers.dev/api/market-ai-pulse?slot=${pulseSlotParam}`).catch(() => {})
       );
     }
 

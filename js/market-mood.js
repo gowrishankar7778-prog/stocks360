@@ -3,8 +3,12 @@
 
 document.addEventListener("DOMContentLoaded", function () {
   const API_URL = "https://stocks360-quotes.stocks360-app.workers.dev/api/market-ai-pulse";
-  const CACHE_KEY = "stocks360_home_ai_mood_v22";
+  const CACHE_KEY = "stocks360_home_ai_mood_v23";
   const SLOT_MS = 30 * 60 * 1000;
+  const OFFSET_15 = 15 * 60 * 1000;
+  function getAnchoredIntradaySlot(tsMs) {
+    return Math.floor((tsMs - OFFSET_15) / SLOT_MS) * SLOT_MS + OFFSET_15;
+  }
 
   const titleEl = document.getElementById("mm-page-title");
   const tsEl = document.getElementById("mm-timestamp");
@@ -101,7 +105,10 @@ document.addEventListener("DOMContentLoaded", function () {
         return { token: `morning:${d}`, query: `?morning=${encodeURIComponent(d)}` };
       }
       if (!isWeekend && totalMins >= 555 && totalMins < 960) {
-        const slot = Math.floor(now / SLOT_MS) * SLOT_MS;
+        const d = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(dt);
+        const minMs = Date.parse(`${d}T09:15:00+05:30`);
+        const maxMs = Date.parse(`${d}T15:45:00+05:30`);
+        const slot = Math.min(maxMs, Math.max(minMs, getAnchoredIntradaySlot(now)));
         return { token: `intraday:${slot}`, query: `?slot=${slot}` };
       }
       let back = 0;
@@ -120,7 +127,7 @@ document.addEventListener("DOMContentLoaded", function () {
   function getCopyLabel(mode) {
     if (mode === "morning") return "Copy Market Outlook";
     if (mode === "eod") return "Copy Market Snapshot";
-    return "Copy Market Mood";
+    return "Copy Market Live";
   }
 
   function buildCopyText(data) {
@@ -194,7 +201,7 @@ document.addEventListener("DOMContentLoaded", function () {
   function renderData(data) {
     if (!data) return;
     latestData = data;
-    if (titleEl) titleEl.textContent = data.buttonLabel || "Market Live powered by Stocks 360 Market Tracking Desk";
+    if (titleEl) titleEl.textContent = data.buttonLabel || "Powered by Market Tracking Stocks 360 AI";
     if (tsEl) tsEl.textContent = data.timestampLabel || data.updatedIst || "";
     if (copyBtnEl) copyBtnEl.textContent = getCopyLabel(data.mode);
     if (badgeEl) {
