@@ -1,8 +1,9 @@
 {
-  "updatedAt": "2026-12-15T14:14:46.237Z",
+  "updatedAt": "2026-12-16T06:44:17.972Z",
   "source": "Official NSE SEBI PIT V2.0 Insider Trading Disclosures (XBRL)",
-  "latestTradeDate": "15-DEC-2026",
+  "latestTradeDate": "16-DEC-2026",
   "availableDates": [
+    "16-DEC-2026",
     "15-DEC-2026",
     "14-DEC-2026",
     "12-DEC-2026",
@@ -944,8 +945,22 @@
     "22-FEB-2016",
     "22-DEC-2015"
   ],
-  "totalDeals": 4171,
+  "totalDeals": 4186,
   "deals": [
+    {
+      "date": "16-DEC-2026",
+      "symbol": "SAKAR",
+      "companyName": "SAKAR HEALTHCARE LIMITED",
+      "clientName": "Rita S. Shah",
+      "category": "Promoter",
+      "mode": "Market Sale",
+      "dealType": "Promoter • Market Sale",
+      "side": "SELL",
+      "quantity": 5000,
+      "price": 1109.24,
+      "valueCr": 0.55,
+      "postPct": 0.63
+    },
     {
       "date": "15-DEC-2026",
       "symbol": "SAIL",
@@ -959,6 +974,34 @@
       "price": 156.99,
       "valueCr": 4509.75,
       "postPct": 58.04
+    },
+    {
+      "date": "15-DEC-2026",
+      "symbol": "TIPSMUSIC",
+      "companyName": "TIPS MUSIC LIMITED",
+      "clientName": "Ramesh Sadhuram Taurani",
+      "category": "Promoter",
+      "mode": "Block Deal",
+      "dealType": "Promoter • Block Deal",
+      "side": "SELL",
+      "quantity": 6720346,
+      "price": 742.05,
+      "valueCr": 498.68,
+      "postPct": 10.56
+    },
+    {
+      "date": "15-DEC-2026",
+      "symbol": "TIPSMUSIC",
+      "companyName": "TIPS MUSIC LIMITED",
+      "clientName": "Kumar Sadhuram Taurani",
+      "category": "Promoter",
+      "mode": "Block Deal",
+      "dealType": "Promoter • Block Deal",
+      "side": "SELL",
+      "quantity": 3019284,
+      "price": 742.05,
+      "valueCr": 224.05,
+      "postPct": 13.51
     },
     {
       "date": "15-DEC-2026",
@@ -990,6 +1033,20 @@
     },
     {
       "date": "15-DEC-2026",
+      "symbol": "GANDHAR",
+      "companyName": "GANDHAR OIL REFINERY (INDIA) LIMITED",
+      "clientName": "Gandhar Coals & Mines Private Limited",
+      "category": "Promoter Group",
+      "mode": "Market Purchase",
+      "dealType": "Promoter Group • Market Purchase",
+      "side": "BUY",
+      "quantity": 70000,
+      "price": 246.97,
+      "valueCr": 1.73,
+      "postPct": 2.19
+    },
+    {
+      "date": "15-DEC-2026",
       "symbol": "HEROMOTORS",
       "companyName": "HERO MOTORS LIMITED",
       "clientName": "Keshav Misra",
@@ -1001,6 +1058,20 @@
       "price": 108.12,
       "valueCr": 1.62,
       "postPct": 0.36
+    },
+    {
+      "date": "15-DEC-2026",
+      "symbol": "STEL",
+      "companyName": "STEL HOLDINGS LIMITED",
+      "clientName": "LEBNITZE REAL ESTATES PVT LTD",
+      "category": "Promoter Group",
+      "mode": "Market Purchase",
+      "dealType": "Promoter Group • Market Purchase",
+      "side": "BUY",
+      "quantity": 19235,
+      "price": 659.74,
+      "valueCr": 1.27,
+      "postPct": 3.39
     },
     {
       "date": "15-DEC-2026",
@@ -1029,6 +1100,20 @@
       "price": 1999.26,
       "valueCr": 1.18,
       "postPct": 0.11
+    },
+    {
+      "date": "15-DEC-2026",
+      "symbol": "GANDHAR",
+      "companyName": "GANDHAR OIL REFINERY (INDIA) LIMITED",
+      "clientName": "Samir Ramesh  Parekh",
+      "category": "Promoter and Director",
+      "mode": "Market Purchase",
+      "dealType": "Promoter and Director • Market Purchase",
+      "side": "BUY",
+      "quantity": 30000,
+      "price": 244.35,
+      "valueCr": 0.73,
+      "postPct": 2.05
     },
     {
       "date": "15-DEC-2026",
@@ -1186,6 +1271,20 @@
     },
     {
       "date": "15-DEC-2026",
+      "symbol": "FUSIONCX",
+      "companyName": "Fusion CX Limited",
+      "clientName": "Umesh Binani",
+      "category": "Designated Person",
+      "mode": "ESOS",
+      "dealType": "Designated Person • ESOS",
+      "side": "SELL",
+      "quantity": 8000,
+      "price": 274.57,
+      "valueCr": 0.22,
+      "postPct": 48.64
+    },
+    {
+      "date": "15-DEC-2026",
       "symbol": "GANECOS",
       "companyName": "GANESHA ECOSPHERE LIMITED",
       "clientName": "Ganesha Employee Welfare Trust",
@@ -1340,6 +1439,34 @@
     },
     {
       "date": "15-DEC-2026",
+      "symbol": "STEL",
+      "companyName": "STEL HOLDINGS LIMITED",
+      "clientName": "LEBNITZE REAL ESTATES PVT LTD",
+      "category": "Promoter Group",
+      "mode": "Market Purchase",
+      "dealType": "Promoter Group • Market Purchase",
+      "side": "BUY",
+      "quantity": 1043,
+      "price": 659.11,
+      "valueCr": 0.07,
+      "postPct": 3.28
+    },
+    {
+      "date": "15-DEC-2026",
+      "symbol": "FUSIONCX",
+      "companyName": "Fusion CX Limited",
+      "clientName": "Umesh Binani",
+      "category": "Designated Person",
+      "mode": "ESOP",
+      "dealType": "Designated Person • ESOP",
+      "side": "SELL",
+      "quantity": 2500,
+      "price": 291.35,
+      "valueCr": 0.07,
+      "postPct": 88.64
+    },
+    {
+      "date": "15-DEC-2026",
       "symbol": "NAM-INDIA",
       "companyName": "Nippon Life India Asset Management Limited",
       "clientName": "Danish Ali Sayed",
@@ -1365,6 +1492,20 @@
       "price": 134.41,
       "valueCr": 0.06,
       "postPct": 0
+    },
+    {
+      "date": "15-DEC-2026",
+      "symbol": "STEL",
+      "companyName": "STEL HOLDINGS LIMITED",
+      "clientName": "LEBNITZE REAL ESTATES PVT LTD",
+      "category": "Promoter Group",
+      "mode": "Market Purchase",
+      "dealType": "Promoter Group • Market Purchase",
+      "side": "BUY",
+      "quantity": 855,
+      "price": 659.77,
+      "valueCr": 0.06,
+      "postPct": 3.29
     },
     {
       "date": "15-DEC-2026",
@@ -1449,6 +1590,20 @@
       "price": 48.8,
       "valueCr": 0.02,
       "postPct": 11.27
+    },
+    {
+      "date": "15-DEC-2026",
+      "symbol": "GANDHAR",
+      "companyName": "GANDHAR OIL REFINERY (INDIA) LIMITED",
+      "clientName": "Samir Ramesh  Parekh",
+      "category": "Promoter and Director",
+      "mode": "Market Purchase",
+      "dealType": "Promoter and Director • Market Purchase",
+      "side": "BUY",
+      "quantity": 934,
+      "price": 240.94,
+      "valueCr": 0.02,
+      "postPct": 2.02
     },
     {
       "date": "15-DEC-2026",
@@ -1575,6 +1730,34 @@
       "price": 48.5,
       "valueCr": 0.01,
       "postPct": 11.28
+    },
+    {
+      "date": "15-DEC-2026",
+      "symbol": "FUSIONCX",
+      "companyName": "Fusion CX Limited",
+      "clientName": "Umesh Binani",
+      "category": "Designated Person",
+      "mode": "ESOP",
+      "dealType": "Designated Person • ESOP",
+      "side": "SELL",
+      "quantity": 200,
+      "price": 267.14,
+      "valueCr": 0.01,
+      "postPct": 85
+    },
+    {
+      "date": "15-DEC-2026",
+      "symbol": "FUSIONCX",
+      "companyName": "Fusion CX Limited",
+      "clientName": "Umesh Binani",
+      "category": "Designated Person",
+      "mode": "ESOP",
+      "dealType": "Designated Person • ESOP",
+      "side": "SELL",
+      "quantity": 500,
+      "price": 299.63,
+      "valueCr": 0.01,
+      "postPct": 35.45
     },
     {
       "date": "15-DEC-2026",
@@ -1729,6 +1912,34 @@
       "price": 2133,
       "valueCr": 0,
       "postPct": 0
+    },
+    {
+      "date": "15-DEC-2026",
+      "symbol": "FUSIONCX",
+      "companyName": "Fusion CX Limited",
+      "clientName": "Umesh Binani",
+      "category": "Designated Person",
+      "mode": "Gift",
+      "dealType": "Designated Person • Gift",
+      "side": "SELL",
+      "quantity": 600,
+      "price": 0,
+      "valueCr": 0,
+      "postPct": 85.91
+    },
+    {
+      "date": "15-DEC-2026",
+      "symbol": "FUSIONCX",
+      "companyName": "Fusion CX Limited",
+      "clientName": "Umesh Binani",
+      "category": "Designated Person",
+      "mode": "Gift",
+      "dealType": "Designated Person • Gift",
+      "side": "SELL",
+      "quantity": 2400,
+      "price": 0,
+      "valueCr": 0,
+      "postPct": 37.73
     },
     {
       "date": "14-DEC-2026",
