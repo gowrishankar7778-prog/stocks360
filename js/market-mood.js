@@ -3,7 +3,7 @@
 
 document.addEventListener("DOMContentLoaded", function () {
   const API_URL = "https://stocks360-quotes.stocks360-app.workers.dev/api/market-ai-pulse";
-  const CACHE_KEY = "stocks360_home_ai_mood_v23";
+  const CACHE_KEY = "stocks360_home_ai_mood_v24";
   const SLOT_MS = 30 * 60 * 1000;
   const OFFSET_15 = 15 * 60 * 1000;
   function getAnchoredIntradaySlot(tsMs) {
@@ -367,11 +367,18 @@ document.addEventListener("DOMContentLoaded", function () {
 
     if (filingsListEl) {
       const filings = Array.isArray(data.filings) ? data.filings : [];
-      filingsListEl.innerHTML = filings.map(function (f) {
-        return `<li>
-          <a href="index.html?symbol=${encodeURIComponent(f.symbol)}" style="font-weight:800; color:#1d4ed8; text-decoration:none;">${esc(f.symbol)}</a>: ${esc(f.summary)}
-        </li>`;
-      }).join("") || `<li style="color:#64748b;">No recent NSE filings found.</li>`;
+      const filingsSec = filingsListEl.closest("section");
+      if (isMorning || filings.length === 0) {
+        if (filingsSec) filingsSec.hidden = true;
+        filingsListEl.innerHTML = "";
+      } else {
+        if (filingsSec) filingsSec.hidden = false;
+        filingsListEl.innerHTML = filings.map(function (f) {
+          return `<li>
+            <a href="index.html?symbol=${encodeURIComponent(f.symbol)}" style="font-weight:800; color:#1d4ed8; text-decoration:none;">${esc(f.symbol)}</a>: ${esc(f.summary)}
+          </li>`;
+        }).join("");
+      }
     }
   }
 

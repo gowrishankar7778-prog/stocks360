@@ -2745,7 +2745,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         : rawSlotStart;
       const cache = caches && caches.default ? caches.default : null;
       const cacheKeyUrl = new URL(url.origin + '/api/market-ai-pulse');
-      cacheKeyUrl.searchParams.set('v', '23');
+      cacheKeyUrl.searchParams.set('v', '24');
       if (mode === 'morning') {
         cacheKeyUrl.searchParams.set('morning', istInfo.morningDateKey);
       } else if (mode === 'intraday') {
@@ -2766,9 +2766,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
 
       const kvKey = mode === 'morning'
-        ? `market:ai-mood:v23:morning:${istInfo.morningDateKey}`
-        : (mode === 'intraday' ? `market:ai-mood:v23:${slotStart}` : `market:ai-mood:v23:eod:${istInfo.eodDateKey}:${istInfo.eodPhase}`);
-      const latestKvKey = 'market:ai-mood:v23:latest';
+        ? `market:ai-mood:v24:morning:${istInfo.morningDateKey}`
+        : (mode === 'intraday' ? `market:ai-mood:v24:${slotStart}` : `market:ai-mood:v24:eod:${istInfo.eodDateKey}:${istInfo.eodPhase}`);
+      const latestKvKey = 'market:ai-mood:v24:latest';
       const liveFeedKvKey = `market:live-feed:v2:${istInfo.morningDateKey}`;
       const cacheMaxAge = mode === 'intraday' ? 1800 : 3600;
       const kvTtl = mode === 'intraday' ? 3600 : (mode === 'morning' ? 86400 : 345600);
@@ -2859,7 +2859,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       };
 
       const isMorningMode = mode === 'morning';
-      const needFiiDii = mode === 'morning' || mode === 'eod';
+      const needFiiDii = mode === 'eod';
       const fetchFiiDiiContext = async () => {
         if (!needFiiDii) return null;
         const parseNseFiiDateIso = (ds) => {
@@ -3119,10 +3119,10 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         : '';
 
       const morningStructures = [
-        'Global-First Wire: Lead Paragraph 1 with overnight US/Asian cues and GIFT Nifty indication; Paragraph 2 with domestic NSE/BSE technical setup and previous-session FII/DII flows; Paragraph 3 with macro, commodity/FX, and opening-bell catalysts.',
-        'Institutional & Volatility Lens: Lead Paragraph 1 with previous-session FII/DII institutional flows and India VIX positioning; Paragraph 2 with overnight US/Asian markets, Brent, Gold, Silver, USD/INR, and GIFT Nifty; Paragraph 3 with domestic index/sectoral setup ahead of the bell.',
-        'Domestic Setup & Sector Watch: Lead Paragraph 1 with Nifty 50, Sensex, Bank Nifty, Midcap 100, and BSE 100/500 closing posture; Paragraph 2 with overnight US/Asian cues, GIFT Nifty, and commodities/USD-INR; Paragraph 3 with opening-bell macro triggers and FII/DII context.',
-        'Macro & Cross-Asset Brief: Lead Paragraph 1 with Brent Crude, Gold, Silver, USD/INR, and global macro drivers alongside GIFT Nifty; Paragraph 2 with overnight US/Asian action and domestic FII/DII flow context; Paragraph 3 with Nifty/Sensex/Bank Nifty setup and India VIX.'
+        'Global-First Wire: Lead Paragraph 1 with overnight US/Asian cues and GIFT Nifty indication; Paragraph 2 with comprehensive overnight macro, policy, commodity/FX, and pre-market catalysts; Paragraph 3 with Nifty 50, Sensex, and Bank Nifty Support & Resistance levels and opening-bell setup.',
+        'Cross-Asset & Catalyst Lens: Lead Paragraph 1 with overnight US/Asian markets, Brent, Gold, Silver, USD/INR, and GIFT Nifty; Paragraph 2 with key domestic macro, policy, and corporate catalysts; Paragraph 3 with Nifty 50, Sensex, and Bank Nifty Support & Resistance levels.',
+        'Domestic Technical & Catalyst Setup: Lead Paragraph 1 with Nifty 50, Sensex, and Bank Nifty previous-close posture and Support & Resistance levels; Paragraph 2 with overnight US/Asian cues, GIFT Nifty, and commodities/USD-INR; Paragraph 3 with comprehensive opening-bell catalysts.',
+        'Macro & Pre-Market Brief: Lead Paragraph 1 with major overnight global/macro drivers, Brent Crude, Gold, USD/INR, and GIFT Nifty; Paragraph 2 with US/Asian action and domestic sector triggers; Paragraph 3 with Nifty 50, Sensex, and Bank Nifty Support & Resistance levels.'
       ];
       const eodCloseStructures = [
         'Session Lede Wire: Lead Paragraph 1 with the full-day arc from open to close on Nifty 50, Sensex, and Bank Nifty; Paragraph 2 with sectoral rotation, Midcap/BSE 100/500 breadth, and Top 5 Gainers/Losers catalysts; Paragraph 3 with commodities, USD/INR, India VIX, and NSE filings.',
@@ -3203,21 +3203,43 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       ].filter(Boolean).join(', ');
       const fxLine = usdinrRes && usdinrRes.ok && usdinrRes.payload ? `USD/INR: ${Number(usdinrRes.payload.cmp).toFixed(2)} (${fmtPct(usdinrRes.payload.dayChangePct)})` : '';
 
+      const calcPivotLine = (label, h, l, c) => {
+        if (typeof h !== 'number' || typeof l !== 'number' || typeof c !== 'number' || !Number.isFinite(h) || !Number.isFinite(l) || !Number.isFinite(c) || h <= l) return '';
+        const pp = (h + l + c) / 3;
+        const r1 = 2 * pp - l;
+        const s1 = 2 * pp - h;
+        const r2 = pp + (h - l);
+        const s2 = pp - (h - l);
+        return `${label} Levels -> Support: ${fmtNum(s1)} / ${fmtNum(s2)} | Resistance: ${fmtNum(r1)} / ${fmtNum(r2)} (Prev High: ${fmtNum(h)}, Low: ${fmtNum(l)}, Close: ${fmtNum(c)})`;
+      };
+      const bnfRow = findNseIdx('NIFTY BANK');
+      const sxPayload = sensexRes && sensexRes.ok && sensexRes.payload ? sensexRes.payload : null;
+      const n50Fallback = niftyFallbackRes && niftyFallbackRes.ok && niftyFallbackRes.payload ? niftyFallbackRes.payload : null;
+      const bnfFallback = bankNiftyFallbackRes && bankNiftyFallbackRes.ok && bankNiftyFallbackRes.payload ? bankNiftyFallbackRes.payload : null;
+      const pivotLines = mode === 'morning'
+        ? [
+            calcPivotLine('Nifty 50', n50 && typeof n50.high === 'number' ? n50.high : (n50Fallback && n50Fallback.dayHigh), n50 && typeof n50.low === 'number' ? n50.low : (n50Fallback && n50Fallback.dayLow), niftyVal),
+            calcPivotLine('Sensex', sxPayload && sxPayload.dayHigh, sxPayload && sxPayload.dayLow, sensexVal),
+            calcPivotLine('Bank Nifty', bnfRow && typeof bnfRow.high === 'number' ? bnfRow.high : (bnfFallback && bnfFallback.dayHigh), bnfRow && typeof bnfRow.low === 'number' ? bnfRow.low : (bnfFallback && bnfFallback.dayLow), bnfVal)
+          ].filter(Boolean)
+        : [];
+
       const dataPrompt = [
         `Mode: ${mode === 'morning' ? '6:30 AM IST Morning Market Outlook (News-Article Style)' : (mode === 'eod' ? (istInfo.eodPhase === 'final' ? '7:00 PM IST Comprehensive End of the Day Market Snapshot (News-Article Style)' : '4:00 PM IST Closing Market Snapshot (News-Article Style)') : '30-Minute Market Live Update (Stocks 360 Market Tracking Desk)')}`,
         `Date & Time: ${buttonLabel} | ${timestampLabel}`,
         sessionPhase ? `Session Phase: ${sessionPhase}` : '',
         `Editorial Angle: ${leadAngle}`,
         prevSlotContext,
-        fiiDiiLine,
+        mode === 'eod' ? fiiDiiLine : '',
         giftLine,
         usLines ? `US Markets: ${usLines}` : '',
         asiaLines ? `Asian Markets: ${asiaLines}` : '',
-        commLines ? `Commodities: ${commLines}` : '',
-        fxLine,
+        commLines ? (mode === 'intraday' ? `Commodities (mention ONLY if major move or breaking catalyst): ${commLines}` : `Commodities: ${commLines}`) : '',
+        fxLine ? (mode === 'intraday' ? `FX (mention ONLY if major move or breaking catalyst): ${fxLine}` : fxLine) : '',
         `${mode === 'morning' ? 'Previous Close ' : ''}Nifty 50: ${fmtNum(niftyVal)} (${fmtPct(niftyPct)})${n50 && typeof n50.open === 'number' ? ` | Open: ${fmtNum(n50.open)}, High: ${fmtNum(n50.high)}, Low: ${fmtNum(n50.low)}` : ''}`,
         `${mode === 'morning' ? 'Previous Close ' : ''}Sensex: ${fmtNum(sensexVal)} (${fmtPct(sensexPct)})`,
         `Bank Nifty: ${fmtNum(bnfVal)} (${fmtPct(bnfPct)})`,
+        ...pivotLines,
         midVal !== null ? `Nifty Midcap 100: ${fmtNum(midVal)} (${fmtPct(midPct)})` : '',
         smlVal !== null ? `Nifty Smallcap 100: ${fmtNum(smlVal)} (${fmtPct(smlPct)})` : '',
         `India VIX: ${typeof vixVal === 'number' ? vixVal.toFixed(2) : 'N/A'} (${fmtPct(vixPct)})`,
@@ -3226,17 +3248,17 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         topLaggards.length ? `Lagging Sectors: ${topLaggards.join(', ')}` : '',
         topStockGainers.length ? `Top Nifty 50 Gainers: ${topStockGainers.join(', ')}` : '',
         topStockLosers.length ? `Top Nifty 50 Losers: ${topStockLosers.join(', ')}` : '',
-        annList.length ? `Recent NSE Filings:\n- ${annList.join('\n- ')}` : '',
+        (mode !== 'morning' && annList.length) ? `Recent NSE Filings:\n- ${annList.join('\n- ')}` : '',
         Array.isArray(rssSnippets) && rssSnippets.length ? `Market News Context (synthesize in your own words; NEVER include external site names, URLs, or publish times):\n- ${rssSnippets.join('\n- ')}` : ''
       ].filter(Boolean).join('\n');
 
       const aiSys = mode === 'morning'
-        ? 'You are the Markets Desk Chief at Stocks 360 AI, writing an authoritative, publication-grade 6:30 AM IST Morning Market Outlook in the crisp journalistic style of a top financial news wire. Follow the Editorial Angle in the prompt across 3 cohesive, tightly edited paragraphs covering overnight US/Asian cues, GIFT Nifty, commodities/USD-INR, previous-session FII/DII flows, previous-session Nifty High/Low reference levels, domestic index/sectoral setup, and opening-bell macro catalysts. Follow with a STOCKS TO WATCH section listing 3 to 5 stocks from the provided NSE filings and pre-market catalysts—prioritizing earnings, order wins, regulatory approvals, M&A, and bulk/block deals (skip routine compliance notices)—each with a sharp 1-2 sentence newsroom brief. Use ONLY verified facts from the provided data and Google Search; NEVER invent, extrapolate, or guess any price, percentage, FII/DII figure, or corporate event (omit if missing); NEVER include external website names, URLs, citation brackets, markdown formatting, arrow symbols, or buy/sell recommendations. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp newsroom headline under 115 chars>\n\n<Paragraph 1>\n\n<Paragraph 2>\n\n<Paragraph 3>\n\nSTOCKS TO WATCH:\n- SYMBOL: <1-2 sentence newsroom brief>'
+        ? 'You are the Markets Desk Chief at Stocks 360 AI, writing an authoritative, publication-grade 6:30 AM IST Morning Market Outlook in the crisp journalistic style of a top financial news wire. Do NOT include FII/DII institutional flow figures or routine NSE compliance filings. Follow the Editorial Angle across 3 cohesive, tightly edited paragraphs covering: (1) overnight US/Asian cues and GIFT Nifty implied open; (2) comprehensive global/domestic macro, policy, commodity/FX, and pre-market catalysts driving today\'s session; and (3) exact Support and Resistance levels for Nifty 50, Sensex, and Bank Nifty from the provided data alongside India VIX and sectoral setup. Follow with a STOCKS TO WATCH section listing 2 to 5 high-impact stocks from verified pre-market catalysts (earnings, order wins, USFDA/regulatory approvals, M&A, block deals, brokerage actions—NEVER pad with routine compliance notices like address changes or ESOPs), each with a sharp 1-2 sentence newsroom brief. Use ONLY verified facts from the provided data and Google Search; NEVER invent, extrapolate, or guess any price, level, percentage, or corporate event; NEVER include external website names, URLs, citation brackets, markdown formatting, arrow symbols, or buy/sell recommendations. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp newsroom headline under 115 chars>\n\n<Paragraph 1>\n\n<Paragraph 2>\n\n<Paragraph 3>\n\nSTOCKS TO WATCH:\n- SYMBOL: <1-2 sentence newsroom brief>'
         : (mode === 'eod'
           ? (istInfo.eodPhase === 'final'
             ? 'You are the Markets Desk Chief at Stocks 360 AI, writing an authoritative, publication-grade 7:00 PM IST Comprehensive Evening Market Snapshot in the crisp journalistic style of a top financial news wire. Do NOT mention US markets. Follow the Editorial Angle across 3 cohesive, tightly edited paragraphs covering: (1) full-day Nifty 50, Sensex, Bank Nifty, Midcap 100, BSE 100/500 arc, Advance/Decline breadth, and India VIX; (2) sectoral rotation and notable NSE/BSE stock gainers/losers (including broader-market movers outside Nifty 50) alongside commodities/USD-INR—weaving in the specific verified news, corporate filing, brokerage, or macro reason inline whenever a stock or sector move is news-driven, while leaving out reasons for purely technical moves; and (3) provisional FII/DII institutional flows, post-market NSE filings, evening news, and key levels/cues to watch in tomorrow\'s session. Use ONLY verified facts from the provided data and Google Search; NEVER invent, extrapolate, or guess any price, percentage, FII/DII figure, or corporate event (omit if missing); NEVER include external website names, URLs, citation brackets, markdown formatting, arrow symbols, or buy/sell recommendations. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp newsroom headline under 115 chars>\n\n<Paragraph 1>\n\n<Paragraph 2>\n\n<Paragraph 3>'
             : 'You are the Markets Desk Chief at Stocks 360 AI, writing a crisp 4:00 PM IST Closing Market Snapshot in the journalistic style of a top financial news wire. Do NOT mention US markets. Write 2 tight, high-signal paragraphs covering today\'s Nifty 50, Sensex, Bank Nifty, Midcap 100 closing levels, Advance/Decline breadth, India VIX, leading/lagging sectors, notable NSE/BSE stock gainers/losers (including broader-market movers outside Nifty 50), commodities/USD-INR, and notable NSE filings—weaving in the specific verified news, corporate filing, brokerage, or macro reason inline whenever a stock or sector move is news-driven, while leaving out reasons for purely technical moves. Use ONLY verified facts from the provided data and Google Search; NEVER invent, extrapolate, or guess any price, percentage, or corporate event; NEVER include external website names, URLs, citation brackets, markdown formatting, arrow symbols, or buy/sell recommendations. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp newsroom headline under 115 chars>\n\n<Paragraph 1>\n\n<Paragraph 2>')
-          : 'You are a senior Markets Desk Editor at Stocks 360 Market Tracking Desk. Do NOT mention US markets, external website names, URLs, citation brackets, or third-party publish times. Write a sharp newsroom headline, 1 crisp analytical paragraph gauging current Indian market mood (NSE/BSE indices, breadth, sectors, commodities/USD-INR), and 2 to 3 short bulleted developments covering: (a) fresh stock-specific news or NSE filings behind today\'s movers, and (b) any fresh geopolitical situations or economic/RBI/SEBI/MOSPI/trade policy updates affecting Indian markets right now (skip geopolitical/policy bullets if nothing new broke). Respect the Previous Update note so every 30-minute refresh reports only fresh developments. NEVER invent, extrapolate, or guess any price, percentage, or news; NEVER use markdown formatting, arrow symbols, or buy/sell advice. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 short factual headline under 115 chars>\n\n<1 crisp paragraph>\n\n- <Fresh Catalyst 1>\n- <Fresh Catalyst 2>');
+          : 'You are a senior Markets Desk Editor at Stocks 360 Market Tracking Desk. Do NOT mention US markets, external website names, URLs, citation brackets, or third-party publish times. Write a sharp newsroom headline, 1 crisp analytical paragraph gauging current Indian market mood (NSE/BSE indices, breadth, and sectors—mentioning commodities/USD-INR ONLY if there is a major move or breaking news/geopolitical catalyst behind them, otherwise omit cross-assets), and 2 to 3 short bulleted developments covering: (a) fresh stock-specific news or NSE filings behind today\'s movers, and (b) any fresh geopolitical situations or economic/RBI/SEBI/MOSPI/trade policy updates affecting Indian markets right now (skip geopolitical/policy bullets if nothing new broke). Respect the Previous Update note so every 30-minute refresh reports only fresh developments. NEVER invent, extrapolate, or guess any price, percentage, or news; NEVER use markdown formatting, arrow symbols, or buy/sell advice. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 short factual headline under 115 chars>\n\n<1 crisp paragraph>\n\n- <Fresh Catalyst 1>\n- <Fresh Catalyst 2>');
 
       const parsePlainAiResponse = (rawTxt) => {
         const cleanProse = (s) => String(s || '')
@@ -3306,10 +3328,10 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           : ['gemini-3.5-flash-lite'];
         const searchDateCtx = mode === 'morning' ? istInfo.morningDisplayDate : istInfo.eodDisplayDate;
         const searchHint = mode === 'morning'
-          ? `\n\nMANDATORY: Run Google Search (anchored to ${searchDateCtx}) before writing to enrich the Morning Market Outlook with: (1) previous session FII/DII net institutional flows, (2) latest Indian macro & policy releases (MOSPI CPI, WPI, IIP, GDP, RBI, trade/FTA deals) plus overnight US/Asian cues and commodity drivers, and (3) high-signal pre-market corporate catalysts (earnings, order wins, USFDA/regulatory approvals, M&A, block deals, brokerage actions) for Stocks to Watch.`
+          ? `\n\nMANDATORY: Run Google Search (anchored to ${searchDateCtx}) before writing to enrich the Morning Market Outlook with: (1) overnight US/Asian market drivers, latest Indian macro/policy releases (MOSPI CPI, WPI, IIP, GDP, RBI, trade/FTA deals), and commodity/FX catalysts; and (2) specifically search Moneycontrol, Mint (Livemint), and NDTV Profit pre-market "Stocks to Watch" and corporate news for ${searchDateCtx}, selecting the 2 to 5 most important high-impact stock catalysts (earnings, order wins, USFDA/regulatory approvals, M&A, block deals, brokerage calls) — synthesize in your own words and NEVER mention site names or URLs.`
           : (mode === 'eod'
             ? `\n\nMANDATORY: Run Google Search (anchored to ${searchDateCtx}) before writing to explain the key domestic catalysts behind today's NSE/BSE session, sectoral rotation, and today's top news-driven stock gainers/losers across both Nifty 50 and the broader market (such as earnings, order wins, brokerage actions, regulatory/M&A news, MOSPI CPI/WPI/IIP macro data, RBI/SEBI policy or trade/FTA headlines, and corporate filings). Only cite a stock/sector reason when verified by news or filings; skip reasons for purely technical moves.`
-            : `\n\nMANDATORY: Run Google Search (anchored to ${searchDateCtx}) before writing to identify fresh real-time catalysts in this 30-minute window: (1) stock-specific news, earnings, order wins, brokerage actions, or NSE filings behind today's leading/lagging sectors and movers; (2) any breaking geopolitical developments impacting Indian markets, crude, or INR; and (3) any fresh Indian economic or RBI/SEBI/MOSPI/trade policy updates. Only report verified fresh developments; skip geopolitical or policy commentary if nothing new occurred.`);
+            : `\n\nMANDATORY: Run Google Search (anchored to ${searchDateCtx}) before writing to identify fresh real-time catalysts in this 30-minute window: (1) stock-specific news, earnings, order wins, brokerage actions, or NSE filings behind today's leading/lagging sectors and movers; (2) any breaking geopolitical developments impacting Indian markets, crude, or INR; and (3) any fresh Indian economic or RBI/SEBI/MOSPI/trade policy updates. Mention Brent/Gold/Silver/USD-INR ONLY if there is a major move or news catalyst behind them. Only report verified fresh developments; skip geopolitical or policy commentary if nothing new occurred.`);
         for (const gModel of geminiModels) {
           if (parsedAi) break;
           try {
@@ -3440,7 +3462,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           globalCues: morningCues,
           commoditiesFx
         },
-        filings: annItems,
+        filings: mode === 'morning' ? [] : annItems,
         generatedAt: new Date().toISOString()
       };
 
