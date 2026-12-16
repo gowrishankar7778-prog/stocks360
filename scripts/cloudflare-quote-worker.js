@@ -308,8 +308,9 @@ export default {
     // -------------------------------------------------------------
     if (url.pathname === '/api/tts') {
       const apiKey = env && env.GOOGLE_TTS_API_KEY ? env.GOOGLE_TTS_API_KEY.trim() : null;
-      if (!apiKey) {
-        return new Response(JSON.stringify({ error: 'GOOGLE_TTS_API_KEY secret is not configured' }), {
+      const hasWorkersAi = Boolean(env && env.AI && typeof env.AI.run === 'function');
+      if (!apiKey && !hasWorkersAi) {
+        return new Response(JSON.stringify({ error: 'Neither GOOGLE_TTS_API_KEY nor Workers AI is configured' }), {
           status: 500,
           headers: { ...headers, 'Content-Type': 'application/json' }
         });
@@ -318,12 +319,14 @@ export default {
       let rawText = '';
       let voiceName = 'en-IN-Wavenet-B';
       let speakingRate = 0.98;
+      let preferCf = false;
       const validVoiceRe = /^en-IN-(?:Wavenet-[A-F]|Neural2-[A-D]|Standard-[A-F])$/;
 
       if (request.method === 'GET') {
         rawText = (url.searchParams.get('text') || '').trim();
         const qVoice = (url.searchParams.get('voice') || '').trim();
         if (validVoiceRe.test(qVoice)) voiceName = qVoice;
+        if (qVoice === 'aura-2-en' || url.searchParams.get('provider') === 'cloudflare') preferCf = true;
         const qRate = parseFloat(url.searchParams.get('rate') || '0.98');
         if (Number.isFinite(qRate) && qRate >= 0.7 && qRate <= 1.3) speakingRate = qRate;
       } else if (request.method === 'POST') {
@@ -332,6 +335,7 @@ export default {
           rawText = String((body && body.text) || '').trim();
           const bVoice = String((body && body.voice) || '').trim();
           if (validVoiceRe.test(bVoice)) voiceName = bVoice;
+          if (bVoice === 'aura-2-en' || (body && body.provider === 'cloudflare')) preferCf = true;
           const bRate = parseFloat((body && body.speakingRate) || '0.98');
           if (Number.isFinite(bRate) && bRate >= 0.7 && bRate <= 1.3) speakingRate = bRate;
         } catch (_) {
@@ -398,44 +402,72 @@ export default {
       }
 
       try {
-        const ttsRes = await fetch(`https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(apiKey)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            input: { text },
-            voice: { languageCode: 'en-IN', name: voiceName },
-            audioConfig: { audioEncoding: 'MP3', speakingRate }
-          })
-        });
+        let bytes = null;
+        let ttsProvider = 'google-tts';
 
-        if (!ttsRes.ok) {
-          const errText = await ttsRes.text();
-          return new Response(JSON.stringify({ error: 'Google TTS upstream error', status: ttsRes.status, detail: errText.slice(0, 300) }), {
+        if (!preferCf && apiKey) {
+          const ttsRes = await fetch(`https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              input: { text },
+              voice: { languageCode: 'en-IN', name: voiceName },
+              audioConfig: { audioEncoding: 'MP3', speakingRate }
+            })
+          }).catch(() => null);
+
+          if (ttsRes && ttsRes.ok) {
+            const ttsJson = await ttsRes.json().catch(() => null);
+            const b64 = ttsJson && ttsJson.audioContent ? ttsJson.audioContent : '';
+            if (b64) {
+              const binStr = atob(b64);
+              bytes = new Uint8Array(binStr.length);
+              for (let i = 0; i < binStr.length; i++) {
+                bytes[i] = binStr.charCodeAt(i);
+              }
+            }
+          }
+        }
+
+        // Fallback to Cloudflare Deepgram Aura-2 English neural voice when Google TTS is unavailable
+        if (!bytes && hasWorkersAi) {
+          const normalizedForAura = text
+            .replace(/₹\s*/g, 'rupees ')
+            .replace(/\bRs\.?\s*/gi, 'rupees ')
+            .replace(/\bCr\b/g, 'crore')
+            .slice(0, 1800);
+          const aiAudio = await env.AI.run('@cf/deepgram/aura-2-en', {
+            text: normalizedForAura,
+            speaker: 'luna'
+          });
+          if (aiAudio) {
+            if (aiAudio instanceof Uint8Array) {
+              bytes = aiAudio;
+            } else if (aiAudio instanceof ArrayBuffer) {
+              bytes = new Uint8Array(aiAudio);
+            } else if (typeof aiAudio.getReader === 'function' || typeof Response !== 'undefined') {
+              const ab = await new Response(aiAudio).arrayBuffer();
+              bytes = new Uint8Array(ab);
+            }
+            if (bytes && bytes.byteLength > 0) {
+              ttsProvider = 'cloudflare-aura-2-en';
+            }
+          }
+        }
+
+        if (!bytes || bytes.byteLength === 0) {
+          return new Response(JSON.stringify({ error: 'Unable to synthesize TTS audio' }), {
             status: 502,
             headers: { ...headers, 'Content-Type': 'application/json' }
           });
-        }
-
-        const ttsJson = await ttsRes.json();
-        const b64 = ttsJson && ttsJson.audioContent ? ttsJson.audioContent : '';
-        if (!b64) {
-          return new Response(JSON.stringify({ error: 'Empty audioContent from Google TTS' }), {
-            status: 502,
-            headers: { ...headers, 'Content-Type': 'application/json' }
-          });
-        }
-
-        const binStr = atob(b64);
-        const bytes = new Uint8Array(binStr.length);
-        for (let i = 0; i < binStr.length; i++) {
-          bytes[i] = binStr.charCodeAt(i);
         }
 
         const audioHeaders = {
           ...headers,
           'Content-Type': 'audio/mpeg',
           'Cache-Control': 'public, max-age=31536000, immutable',
-          'X-TTS-Cache': 'MISS'
+          'X-TTS-Cache': 'MISS',
+          'X-TTS-Provider': ttsProvider
         };
 
         const audioRes = new Response(bytes, { status: 200, headers: audioHeaders });
