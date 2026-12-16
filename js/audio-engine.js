@@ -228,6 +228,19 @@ const StocksAudioEngine = (function () {
     return chunks;
   }
 
+  function getPlatformVoiceContext() {
+    if (typeof navigator === "undefined") {
+      return { isWindows: false, isAndroid: false, isIos: false, isChromeOrGoogle: false, isEdge: false };
+    }
+    const ua = String(navigator.userAgent || "");
+    const isIos = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const isAndroid = /Android/i.test(ua);
+    const isWindows = /Windows/i.test(ua);
+    const isEdge = /\bEdg\//i.test(ua);
+    const isChromeOrGoogle = !isEdge && !isIos && (/Chrome|CriOS|Google/i.test(ua) || isAndroid);
+    return { isWindows, isAndroid, isIos, isChromeOrGoogle, isEdge };
+  }
+
   function selectBestNaturalVoice(preferredLang) {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
     const voices =
@@ -238,6 +251,7 @@ const StocksAudioEngine = (function () {
 
     const targetLang = (preferredLang || "en-IN").toLowerCase();
     const langPrefix = targetLang.split("-")[0] || "en";
+    const plat = getPlatformVoiceContext();
 
     let bestVoice = null;
     let bestScore = -999;
@@ -257,11 +271,29 @@ const StocksAudioEngine = (function () {
       else if (vLang.startsWith("en-gb") || vLang.startsWith("en-us")) score += 22;
       else if (vLang.startsWith("en")) score += 15;
 
-      // Prefer natural / neural / assistant voices across Chrome, Android, Edge, macOS, and iOS
-      if (vName.includes("natural") || vName.includes("neural")) score += 45;
-      if (vName.includes("google")) score += 40;
-      if (vName.includes("online")) score += 25;
-      if (vName.includes("premium") || vName.includes("enhanced") || vName.includes("siri")) score += 35;
+      // Platform-specific optimal voice routing:
+      // 1. Windows: Microsoft Natural / Online voices (Edge/Windows 11), then Google, avoiding legacy robotic SAPI voices
+      if (plat.isWindows) {
+        if (vName.includes("microsoft") && (vName.includes("natural") || vName.includes("online"))) score += 60;
+        else if (vName.includes("neerja") || vName.includes("prabhat")) score += 50;
+        else if (vName.includes("google")) score += 42;
+        else if (vName.includes("david") || vName.includes("zira") || vName.includes("mark")) score -= 18;
+      }
+      // 2. Android / Google Chrome: Google network/natural TTS voices first
+      else if (plat.isAndroid || plat.isChromeOrGoogle) {
+        if (vName.includes("google")) score += 60;
+        if (vName.includes("network") || vName.includes("natural") || vName.includes("neural")) score += 35;
+      }
+      // 3. iOS / macOS: Apple Siri / Enhanced / Premium / Rishi / Veena / Samantha / Daniel browser TTS
+      else if (plat.isIos) {
+        if (vName.includes("siri") || vName.includes("enhanced") || vName.includes("premium")) score += 60;
+        if (vName.includes("rishi") || vName.includes("veena") || vName.includes("samantha") || vName.includes("daniel")) score += 45;
+      }
+
+      // General quality boosts across all platforms
+      if (vName.includes("natural") || vName.includes("neural")) score += 35;
+      if (vName.includes("online")) score += 20;
+      if (vName.includes("premium") || vName.includes("enhanced") || vName.includes("siri")) score += 25;
       if (
         vName.includes("neerja") ||
         vName.includes("prabhat") ||
@@ -272,7 +304,7 @@ const StocksAudioEngine = (function () {
         vName.includes("jenny") ||
         vName.includes("daniel")
       ) {
-        score += 28;
+        score += 22;
       }
       if (!v.localService) score += 10;
 
@@ -283,6 +315,104 @@ const StocksAudioEngine = (function () {
     }
 
     return bestVoice || voices[0] || null;
+  }
+
+  let cloudTtsUnavailableForSession = false;
+  let activeSimpleSpeechState = { speaking: false, cancelled: false, keepAliveTimer: null };
+
+  function stopSimpleSpeech() {
+    activeSimpleSpeechState.cancelled = true;
+    activeSimpleSpeechState.speaking = false;
+    if (activeSimpleSpeechState.keepAliveTimer) {
+      clearInterval(activeSimpleSpeechState.keepAliveTimer);
+      activeSimpleSpeechState.keepAliveTimer = null;
+    }
+    cancelBrowserSpeechQuietly();
+  }
+
+  function speakTextNatural(text, opts) {
+    const options = opts || {};
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      if (typeof options.onError === "function") options.onError(new Error("Speech synthesis unsupported"));
+      return false;
+    }
+    stopActivePlayer();
+    stopSimpleSpeech();
+
+    const chunks = splitIntoChunks(text, 175);
+    if (!chunks.length) {
+      if (typeof options.onEnd === "function") options.onEnd();
+      return false;
+    }
+
+    const lang = options.lang || "en-IN";
+    const rate = typeof options.rate === "number" ? options.rate : 1.0;
+    const state = { speaking: true, cancelled: false, keepAliveTimer: null };
+    activeSimpleSpeechState = state;
+
+    // Chrome desktop workaround: keep speechSynthesis alive past 14 seconds
+    state.keepAliveTimer = setInterval(function () {
+      if (state.cancelled) return;
+      if ("speechSynthesis" in window && window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
+        try {
+          window.speechSynthesis.pause();
+          window.speechSynthesis.resume();
+        } catch (_) {}
+      }
+    }, 10000);
+
+    let idx = 0;
+    function speakNext() {
+      if (state.cancelled || idx >= chunks.length) {
+        if (state.keepAliveTimer) {
+          clearInterval(state.keepAliveTimer);
+          state.keepAliveTimer = null;
+        }
+        state.speaking = false;
+        if (!state.cancelled && typeof options.onEnd === "function") options.onEnd();
+        return;
+      }
+      const u = new SpeechSynthesisUtterance(chunks[idx]);
+      const bestVoice = selectBestNaturalVoice(lang);
+      if (bestVoice) {
+        u.voice = bestVoice;
+        u.lang = bestVoice.lang || lang;
+      } else {
+        u.lang = lang;
+      }
+      u.rate = rate;
+      u.pitch = 1.0;
+      u.onend = function () {
+        if (state.cancelled) return;
+        idx += 1;
+        speakNext();
+      };
+      u.onerror = function (ev) {
+        if (state.cancelled) return;
+        if (ev && (ev.error === "canceled" || ev.error === "interrupted")) return;
+        if (state.keepAliveTimer) {
+          clearInterval(state.keepAliveTimer);
+          state.keepAliveTimer = null;
+        }
+        state.speaking = false;
+        if (typeof options.onError === "function") options.onError(ev);
+      };
+      try {
+        window.speechSynthesis.resume();
+        window.speechSynthesis.speak(u);
+      } catch (err) {
+        if (state.keepAliveTimer) {
+          clearInterval(state.keepAliveTimer);
+          state.keepAliveTimer = null;
+        }
+        state.speaking = false;
+        if (typeof options.onError === "function") options.onError(err);
+      }
+    }
+
+    if (typeof options.onStart === "function") options.onStart();
+    speakNext();
+    return true;
   }
 
   // ---------------- MP3 COMPRESSION ENGINE (LAMEJS 32KBPS MONO @ 24KHZ) ----------------
@@ -357,10 +487,10 @@ const StocksAudioEngine = (function () {
    * Synthesizes pleasant Google Cloud Voice MP3 using configuration stored in Firebase (`site_settings/google_voice_api`)
    */
   async function synthesizeCloudTtsMp3(text, voiceOption) {
+    if (cloudTtsUnavailableForSession) return null;
     const voiceCfg = await getFirebaseVoiceConfig();
-    const apiKey =
-      voiceCfg.apiKey ||
-      (typeof FIREBASE_CONFIG !== "undefined" ? FIREBASE_CONFIG.apiKey : "");
+    if (!voiceCfg.apiKey) return null;
+    const apiKey = voiceCfg.apiKey;
     const cloudTtsUrl = voiceCfg.cloudTtsUrl || DEFAULT_VOICE_CONFIG.cloudTtsUrl;
 
     if (apiKey && cloudTtsUrl) {
@@ -414,6 +544,8 @@ const StocksAudioEngine = (function () {
               durationSec: Math.max(1, Math.round(bytes.length / 4000))
             };
           }
+        } else if (res && (res.status === 401 || res.status === 403)) {
+          cloudTtsUnavailableForSession = true;
         }
       } catch (_) {}
     }
@@ -489,6 +621,8 @@ const StocksAudioEngine = (function () {
               src: data.audioDataUrl
             };
           }
+        } else if (res && (res.status === 401 || res.status === 403)) {
+          cloudTtsUnavailableForSession = true;
         }
       } catch (_) {}
     }
@@ -1144,6 +1278,9 @@ const StocksAudioEngine = (function () {
     saveArticleAudioToFirestore: saveArticleAudioToFirestore,
     resolveArticleAudioSource: resolveArticleAudioSource,
     mountArticlePlayer: mountArticlePlayer,
+    selectBestNaturalVoice: selectBestNaturalVoice,
+    speakTextNatural: speakTextNatural,
+    stopSimpleSpeech: stopSimpleSpeech,
     pauseActivePlayer: pauseActivePlayer,
     stopActivePlayer: stopActivePlayer
   };

@@ -890,7 +890,9 @@ const StocksDeals = (function () {
     let isSpeaking = false;
 
     function stopDealsSpeech() {
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      if (typeof StocksAudioEngine !== "undefined" && typeof StocksAudioEngine.stopSimpleSpeech === "function") {
+        StocksAudioEngine.stopSimpleSpeech();
+      } else if (typeof window !== "undefined" && "speechSynthesis" in window) {
         try {
           window.speechSynthesis.cancel();
         } catch (_) {}
@@ -972,6 +974,24 @@ const StocksDeals = (function () {
           StocksAudioEngine.stopActivePlayer();
         }
         const scriptText = cachedSummary.spokenScript || formatDealsAiSummaryText(cachedSummary);
+        if (typeof StocksAudioEngine !== "undefined" && typeof StocksAudioEngine.speakTextNatural === "function") {
+          isSpeaking = true;
+          listenBtn.textContent = "Stop Listening";
+          if (statusEl) statusEl.textContent = "Playing AI summary...";
+          StocksAudioEngine.speakTextNatural(scriptText, {
+            lang: "en-IN",
+            onEnd: () => {
+              isSpeaking = false;
+              listenBtn.textContent = "Listen";
+              if (statusEl) statusEl.textContent = "";
+            },
+            onError: () => {
+              isSpeaking = false;
+              listenBtn.textContent = "Listen";
+            }
+          });
+          return;
+        }
         try {
           window.speechSynthesis.cancel();
           const utterance = new SpeechSynthesisUtterance(scriptText);
