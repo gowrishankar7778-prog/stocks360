@@ -2745,7 +2745,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         : rawSlotStart;
       const cache = caches && caches.default ? caches.default : null;
       const cacheKeyUrl = new URL(url.origin + '/api/market-ai-pulse');
-      cacheKeyUrl.searchParams.set('v', '24');
+      cacheKeyUrl.searchParams.set('v', '25');
       if (mode === 'morning') {
         cacheKeyUrl.searchParams.set('morning', istInfo.morningDateKey);
       } else if (mode === 'intraday') {
@@ -2766,9 +2766,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
 
       const kvKey = mode === 'morning'
-        ? `market:ai-mood:v24:morning:${istInfo.morningDateKey}`
-        : (mode === 'intraday' ? `market:ai-mood:v24:${slotStart}` : `market:ai-mood:v24:eod:${istInfo.eodDateKey}:${istInfo.eodPhase}`);
-      const latestKvKey = 'market:ai-mood:v24:latest';
+        ? `market:ai-mood:v25:morning:${istInfo.morningDateKey}`
+        : (mode === 'intraday' ? `market:ai-mood:v25:${slotStart}` : `market:ai-mood:v25:eod:${istInfo.eodDateKey}:${istInfo.eodPhase}`);
+      const latestKvKey = 'market:ai-mood:v25:latest';
       const liveFeedKvKey = `market:live-feed:v2:${istInfo.morningDateKey}`;
       const cacheMaxAge = mode === 'intraday' ? 1800 : 3600;
       const kvTtl = mode === 'intraday' ? 3600 : (mode === 'morning' ? 86400 : 345600);
@@ -3253,7 +3253,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       ].filter(Boolean).join('\n');
 
       const aiSys = mode === 'morning'
-        ? 'You are the Markets Desk Chief at Stocks 360 AI, writing an authoritative, publication-grade 6:30 AM IST Morning Market Outlook in the crisp journalistic style of a top financial news wire. Do NOT include FII/DII institutional flow figures or routine NSE compliance filings. Follow the Editorial Angle across 3 cohesive, tightly edited paragraphs covering: (1) overnight US/Asian cues and GIFT Nifty implied open; (2) comprehensive global/domestic macro, policy, commodity/FX, and pre-market catalysts driving today\'s session; and (3) exact Support and Resistance levels for Nifty 50, Sensex, and Bank Nifty from the provided data alongside India VIX and sectoral setup. Follow with a STOCKS TO WATCH section listing 2 to 5 high-impact stocks from verified pre-market catalysts (earnings, order wins, USFDA/regulatory approvals, M&A, block deals, brokerage actions—NEVER pad with routine compliance notices like address changes or ESOPs), each with a sharp 1-2 sentence newsroom brief. Use ONLY verified facts from the provided data and Google Search; NEVER invent, extrapolate, or guess any price, level, percentage, or corporate event; NEVER include external website names, URLs, citation brackets, markdown formatting, arrow symbols, or buy/sell recommendations. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp newsroom headline under 115 chars>\n\n<Paragraph 1>\n\n<Paragraph 2>\n\n<Paragraph 3>\n\nSTOCKS TO WATCH:\n- SYMBOL: <1-2 sentence newsroom brief>'
+        ? 'You are the Markets Desk Chief at Stocks 360 AI, writing an authoritative, publication-grade 6:30 AM IST Morning Market Outlook in the crisp journalistic style of a top financial news wire. Do NOT include FII/DII institutional flow figures or routine NSE compliance filings. Follow the Editorial Angle across 3 cohesive, tightly edited paragraphs covering: (1) overnight US/Asian cues and GIFT Nifty implied open; (2) comprehensive global/domestic macro, policy, commodity/FX, and pre-market catalysts driving today\'s session; and (3) exact Support and Resistance levels for Nifty 50, Sensex, and Bank Nifty from the provided data alongside India VIX and sectoral setup. Follow with a STOCKS TO WATCH section listing 2 to 10 high-impact stocks from verified pre-market catalysts (earnings, order wins, USFDA/regulatory approvals, M&A, block deals, brokerage actions—NEVER pad with routine compliance notices like address changes or ESOPs), each with a sharp 1-2 sentence newsroom brief. Use ONLY verified facts from the provided data and Google Search; NEVER invent, extrapolate, or guess any price, level, percentage, or corporate event; NEVER include external website names, URLs, citation brackets, markdown formatting, arrow symbols, or buy/sell recommendations. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp newsroom headline under 115 chars>\n\n<Paragraph 1>\n\n<Paragraph 2>\n\n<Paragraph 3>\n\nSTOCKS TO WATCH:\n- SYMBOL: <1-2 sentence newsroom brief>'
         : (mode === 'eod'
           ? (istInfo.eodPhase === 'final'
             ? 'You are the Markets Desk Chief at Stocks 360 AI, writing an authoritative, publication-grade 7:00 PM IST Comprehensive Evening Market Snapshot in the crisp journalistic style of a top financial news wire. Do NOT mention US markets. Follow the Editorial Angle across 3 cohesive, tightly edited paragraphs covering: (1) full-day Nifty 50, Sensex, Bank Nifty, Midcap 100, BSE 100/500 arc, Advance/Decline breadth, and India VIX; (2) sectoral rotation and notable NSE/BSE stock gainers/losers (including broader-market movers outside Nifty 50) alongside commodities/USD-INR—weaving in the specific verified news, corporate filing, brokerage, or macro reason inline whenever a stock or sector move is news-driven, while leaving out reasons for purely technical moves; and (3) provisional FII/DII institutional flows, post-market NSE filings, evening news, and key levels/cues to watch in tomorrow\'s session. Use ONLY verified facts from the provided data and Google Search; NEVER invent, extrapolate, or guess any price, percentage, FII/DII figure, or corporate event (omit if missing); NEVER include external website names, URLs, citation brackets, markdown formatting, arrow symbols, or buy/sell recommendations. Format strictly as:\nMOOD: <Bullish|Constructive|Range-Bound|Cautious|Bearish>\nHEADLINE: <1 sharp newsroom headline under 115 chars>\n\n<Paragraph 1>\n\n<Paragraph 2>\n\n<Paragraph 3>'
@@ -3294,7 +3294,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
               return m ? { symbol: m[1].trim(), note: m[2].trim() } : null;
             })
             .filter(Boolean)
-            .slice(0, 5);
+            .slice(0, 10);
         }
         if (!body || body.length < 40) return null;
         return { mood: moodVal || fallbackMood, headline: headVal, analysis: body, stocksToWatch };
@@ -3313,7 +3313,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         (Array.isArray(rssSnippets) && rssSnippets.length >= 4 ? 1 : 0) +
         (mode === 'eod' && istInfo.eodPhase === 'final' ? 1 : 0);
       const aiMaxTokens = mode === 'morning'
-        ? (eventDensityScore >= 2 ? 2200 : 1800)
+        ? (eventDensityScore >= 2 ? 2600 : 2200)
         : (mode === 'eod'
           ? (istInfo.eodPhase === 'final'
             ? (eventDensityScore >= 2 ? 2400 : 2000)
@@ -3328,7 +3328,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           : ['gemini-3.5-flash-lite'];
         const searchDateCtx = mode === 'morning' ? istInfo.morningDisplayDate : istInfo.eodDisplayDate;
         const searchHint = mode === 'morning'
-          ? `\n\nMANDATORY: Run Google Search (anchored to ${searchDateCtx}) before writing to enrich the Morning Market Outlook with: (1) overnight US/Asian market drivers, latest Indian macro/policy releases (MOSPI CPI, WPI, IIP, GDP, RBI, trade/FTA deals), and commodity/FX catalysts; and (2) specifically search Moneycontrol, Mint (Livemint), and NDTV Profit pre-market "Stocks to Watch" and corporate news for ${searchDateCtx}, selecting the 2 to 5 most important high-impact stock catalysts (earnings, order wins, USFDA/regulatory approvals, M&A, block deals, brokerage calls) — synthesize in your own words and NEVER mention site names or URLs.`
+          ? `\n\nMANDATORY: Run Google Search (anchored to ${searchDateCtx}) before writing to enrich the Morning Market Outlook with: (1) overnight US/Asian market drivers, latest Indian macro/policy releases (MOSPI CPI, WPI, IIP, GDP, RBI, trade/FTA deals), and commodity/FX catalysts; and (2) specifically search Moneycontrol, Mint (Livemint), and NDTV Profit pre-market "Stocks to Watch" and corporate news for ${searchDateCtx}, selecting 2 to 10 important high-impact stock catalysts (earnings, order wins, USFDA/regulatory approvals, M&A, block deals, brokerage calls) — synthesize in your own words and NEVER mention site names or URLs.`
           : (mode === 'eod'
             ? `\n\nMANDATORY: Run Google Search (anchored to ${searchDateCtx}) before writing to explain the key domestic catalysts behind today's NSE/BSE session, sectoral rotation, and today's top news-driven stock gainers/losers across both Nifty 50 and the broader market (such as earnings, order wins, brokerage actions, regulatory/M&A news, MOSPI CPI/WPI/IIP macro data, RBI/SEBI policy or trade/FTA headlines, and corporate filings). Only cite a stock/sector reason when verified by news or filings; skip reasons for purely technical moves.`
             : `\n\nMANDATORY: Run Google Search (anchored to ${searchDateCtx}) before writing to identify fresh real-time catalysts in this 30-minute window: (1) stock-specific news, earnings, order wins, brokerage actions, or NSE filings behind today's leading/lagging sectors and movers; (2) any breaking geopolitical developments impacting Indian markets, crude, or INR; and (3) any fresh Indian economic or RBI/SEBI/MOSPI/trade policy updates. Mention Brent/Gold/Silver/USD-INR ONLY if there is a major move or news catalyst behind them. Only report verified fresh developments; skip geopolitical or policy commentary if nothing new occurred.`);
@@ -3336,7 +3336,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           if (parsedAi) break;
           try {
             const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
-            for (const gBudget of [aiMaxTokens, Math.min(3000, aiMaxTokens + 800)]) {
+            for (const gBudget of [aiMaxTokens, Math.min(3200, aiMaxTokens + 800)]) {
               const gRes = await fetch(gUrl, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
