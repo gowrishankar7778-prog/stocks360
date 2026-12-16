@@ -5872,6 +5872,9 @@ document.addEventListener("DOMContentLoaded", function () {
       } catch (_) {}
       window._stocks360CompanyAudioEl = null;
     }
+    if (typeof StocksAudioEngine !== "undefined" && typeof StocksAudioEngine.stopSimpleSpeech === "function") {
+      StocksAudioEngine.stopSimpleSpeech();
+    }
     if ("speechSynthesis" in window) {
       try { window.speechSynthesis.cancel(); } catch (_) {}
     }
@@ -5911,6 +5914,27 @@ document.addEventListener("DOMContentLoaded", function () {
   function playBrowserSpeechFallback(narration, sessionId, callbacks) {
     const onStart = (callbacks && callbacks.onStart) || setListenButtonPlayingUI;
     const onEnd = (callbacks && callbacks.onEnd) || resetListenButtonUI;
+    if (typeof StocksAudioEngine !== "undefined" && typeof StocksAudioEngine.speakTextNatural === "function") {
+      return StocksAudioEngine.speakTextNatural(narration, {
+        lang: "en-IN",
+        rate: 0.98,
+        onStart: function () {
+          if (window._stocks360IsSpeakingCompany && window._stocks360SpeechSessionId === sessionId) {
+            onStart();
+          }
+        },
+        onEnd: function () {
+          if (window._stocks360SpeechSessionId === sessionId) {
+            onEnd();
+          }
+        },
+        onError: function () {
+          if (window._stocks360SpeechSessionId === sessionId) {
+            onEnd();
+          }
+        }
+      });
+    }
     const chunks = splitNarrationSentences(narration);
     if (chunks.length === 0 || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
       onEnd();
@@ -5960,24 +5984,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
       speakChunk(0);
 
-      // Desktop Chromium keep-alive to prevent 15-second utterance cutoff without affecting iOS/Android
-      const isMobileUa = typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
-      if (!isMobileUa) {
-        clearSpeechKeepAlive();
-        window._stocks360SpeechKeepAliveId = setInterval(() => {
-          if (!window._stocks360IsSpeakingCompany || window._stocks360SpeechSessionId !== sessionId) {
-            clearSpeechKeepAlive();
-            return;
-          }
-          try {
-            if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
-              window.speechSynthesis.pause();
-              window.speechSynthesis.resume();
-            }
-          } catch (_) {}
-        }, 10000);
-      }
-
       setTimeout(() => {
         if (window._stocks360IsSpeakingCompany && window._stocks360SpeechSessionId === sessionId && window.speechSynthesis.paused) {
           try { window.speechSynthesis.resume(); } catch (_) {}
@@ -5997,14 +6003,19 @@ document.addEventListener("DOMContentLoaded", function () {
   const SILENT_UNLOCK_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
 
   function fetchTtsBlobWithRetry(trimmedText, attempt) {
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 3500) : null;
+    const reqOpts = controller ? { signal: controller.signal } : {};
     const req = trimmedText.length <= 1600
-      ? fetch(`${TTS_ENDPOINT}?voice=${encodeURIComponent(TTS_VOICE)}&rate=${TTS_RATE}&text=${encodeURIComponent(trimmedText)}`)
+      ? fetch(`${TTS_ENDPOINT}?voice=${encodeURIComponent(TTS_VOICE)}&rate=${TTS_RATE}&text=${encodeURIComponent(trimmedText)}`, reqOpts)
       : fetch(TTS_ENDPOINT, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: trimmedText, voice: TTS_VOICE, speakingRate: TTS_RATE })
+          body: JSON.stringify({ text: trimmedText, voice: TTS_VOICE, speakingRate: TTS_RATE }),
+          ...reqOpts
         });
     return req.then((res) => {
+      if (timeoutId) clearTimeout(timeoutId);
       if (!res.ok) {
         const err = new Error("TTS HTTP " + res.status);
         err.status = res.status;
@@ -6013,6 +6024,8 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       return res.blob();
     }).catch((err) => {
+      if (timeoutId) clearTimeout(timeoutId);
+      if (err && err.name === "AbortError") err.noRetry = true;
       if (attempt < 1 && !(err && err.noRetry)) {
         return new Promise((resolve) => setTimeout(resolve, 250)).then(() => fetchTtsBlobWithRetry(trimmedText, attempt + 1));
       }
@@ -6068,7 +6081,15 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     let fallbackTriggered = false;
+    let loadWatchdogId = null;
+    function clearLoadWatchdog() {
+      if (loadWatchdogId) {
+        clearTimeout(loadWatchdogId);
+        loadWatchdogId = null;
+      }
+    }
     function triggerFallback() {
+      clearLoadWatchdog();
       if (fallbackTriggered) return;
       if (!window._stocks360IsSpeakingCompany || window._stocks360SpeechSessionId !== sessionId) return;
       fallbackTriggered = true;
@@ -6091,6 +6112,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
       function attachPlaybackListeners() {
         audio.addEventListener("playing", () => {
+          clearLoadWatchdog();
           if (!window._stocks360IsSpeakingCompany || window._stocks360SpeechSessionId !== sessionId) {
             try { audio.pause(); } catch (_) {}
             return;
@@ -6136,6 +6158,9 @@ document.addEventListener("DOMContentLoaded", function () {
         listenBtn.textContent = "Loading Voice...";
         listenBtn.setAttribute("aria-busy", "true");
       }
+      loadWatchdogId = setTimeout(() => {
+        triggerFallback();
+      }, 4000);
 
       entry.promise
         .then((blobUrl) => {
