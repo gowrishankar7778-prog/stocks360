@@ -493,7 +493,7 @@ export default {
           .map((b) => b.toString(16).padStart(2, '0'))
           .join('')
           .slice(0, 12);
-        const kvKey = `concall:v5:${symbol}:${quarter.replace(/\s+/g, '')}:${urlHash}`;
+        const kvKey = `concall:v6:${symbol}:${quarter.replace(/\s+/g, '')}:${urlHash}`;
 
         if (env && env.TTS_AUDIO_KV) {
           const cached = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
@@ -529,16 +529,16 @@ export default {
         }
 
         const summaryPrompt =
-          `Analyze this official ${quarter} earnings call / investor presentation PDF for ${companyName} (${symbol}) so an investor gets an institutional-grade brief without needing to read the full PDF. ` +
-          `Be proportional to actual substance: if a topic (such as capex or risks) is not discussed, keep it brief or omit padding—never invent numbers or guidance. ` +
+          `Analyze this official ${quarter} earnings call / investor presentation PDF for ${companyName} (${symbol}) at true institutional equity-research standard so an investor gets the complete analytical picture without reading the full PDF. ` +
+          `Be proportional to actual substance: if a topic is not discussed, keep it brief or omit padding—never invent numbers or guidance. ` +
           `Return ONLY compact valid JSON (no markdown fences, no extra text) with these exact keys:\n` +
           `{\n` +
-          `  "headline": "1 sharp executive sentence capturing the quarter's core takeaway",\n` +
+          `  "headline": "1 sharp executive sentence capturing the quarter's core financial and operational takeaway",\n` +
           `  "sentiment": "Positive" | "Neutral" | "Cautious",\n` +
-          `  "keyTakeaways": ["4 to 6 comprehensive factual bullet points with exact revenue/EBITDA/PAT/margin/volume/segment numbers, YoY/QoQ % changes, capex/utilization/net debt-cash/working capital shifts, and any one-off or exceptional items mentioned in the filing"],\n` +
-          `  "guidance": "2 to 3 concise sentences on management outlook, explicitly noting whether previous full-year revenue/margin guidance was raised, maintained, or trimmed (if stated), along with capex and order book",\n` +
-          `  "risks": ["2 to 3 concise factual bullets on headwinds, pricing pressure, or risks flagged on the call (empty array if none stated)"],\n` +
-          `  "qaHighlights": ["4 to 5 sharp points capturing the hardest analyst pushback/questions (e.g. margin pressure, demand slowdown, pricing, delays) and management's exact quantitative responses or presentation highlights"]\n` +
+          `  "keyTakeaways": ["4 to 6 complete, high-signal bullets: always pair Revenue, EBITDA, EBITDA Margin, and PAT with exact YoY/QoQ % or bps changes (when present in the PDF), plus volume/segment growth, capex/utilization/net debt-cash shifts, and any one-off items"],\n` +
+          `  "guidance": "2 to 3 cohesive sentences on management outlook, explicitly noting whether previous full-year revenue/margin guidance was raised, maintained, or trimmed (if stated), alongside capex and order book",\n` +
+          `  "risks": ["2 to 3 complete 1-sentence factual bullets explaining the SPECIFIC headwinds, input costs, currency/region pressures, or capacity/regulatory risks discussed on the call—NEVER write short 2-4 word generic labels like 'Raw material pressure' (empty array if none stated)"],\n` +
+          `  "qaHighlights": ["4 to 5 complete 1-2 sentence Q&A takeaways pairing the hardest analyst questions/concerns (margins, demand, pricing, capex, competition) with management's concrete reasoning and exact figures—NEVER write terse fragments like 'rPET mix: 25%'"]\n` +
           `}`;
 
         const buildConcallSpokenScript = (parsed) => {
