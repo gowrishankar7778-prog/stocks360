@@ -518,7 +518,7 @@ function updateRollingAnnualPnl(profile) {
     }
   }
   const fySort = (lbl) => { const m = String(lbl).match(/(\d{2})$/); return m ? 2000 + parseInt(m[1], 10) : 0; };
-  const fiscalYears = Array.from(byYear.values()).sort((a, b) => fySort(a.year) - fySort(b.year)).slice(-6);
+  const fiscalYears = Array.from(byYear.values()).sort((a, b) => fySort(a.year) - fySort(b.year)).slice(-8);
   const last4 = qr.slice(-4);
   let ts = 0, top = 0, tpat = 0, teps = 0, tve = 0;
   for (const r of last4) {
@@ -997,7 +997,7 @@ async function run() {
             upsertBs(xbrlData.balanceSheetRow);
             if (xbrlData.priorBalanceSheetRow) upsertBs(xbrlData.priorBalanceSheetRow);
             profile.balanceSheet.sort((a, b) => periodSortKey(a.year) - periodSortKey(b.year));
-            if (profile.balanceSheet.length > 6) profile.balanceSheet = profile.balanceSheet.slice(-6);
+            if (profile.balanceSheet.length > 8) profile.balanceSheet = profile.balanceSheet.slice(-8);
             changed = true;
           }
           if (xbrlData.annualPnlRow) {
@@ -1008,7 +1008,7 @@ async function run() {
             if (idxFy >= 0) fyRows[idxFy] = xbrlData.annualPnlRow;
             else fyRows.push(xbrlData.annualPnlRow);
             fyRows.sort((a, b) => periodSortKey(a.year) - periodSortKey(b.year));
-            const trimmedFy = fyRows.length > 6 ? fyRows.slice(-6) : fyRows;
+            const trimmedFy = fyRows.length > 8 ? fyRows.slice(-8) : fyRows;
             profile.annualPnl = ttmRow ? [...trimmedFy, ttmRow] : trimmedFy;
             changed = true;
           }
@@ -1018,7 +1018,7 @@ async function run() {
             if (idxCf >= 0) profile.cashFlows[idxCf] = xbrlData.cashFlowRow;
             else profile.cashFlows.push(xbrlData.cashFlowRow);
             profile.cashFlows.sort((a, b) => periodSortKey(a.year) - periodSortKey(b.year));
-            if (profile.cashFlows.length > 6) profile.cashFlows = profile.cashFlows.slice(-6);
+            if (profile.cashFlows.length > 8) profile.cashFlows = profile.cashFlows.slice(-8);
             changed = true;
           }
           if (xbrlData.debtToEquity !== null) {

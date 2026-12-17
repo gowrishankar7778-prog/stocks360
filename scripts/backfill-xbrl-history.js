@@ -101,21 +101,22 @@ function isValidXbrlUrl(u) {
   return typeof u === "string" && /^https:\/\/nsearchives\.nseindia\.(?:com|in)\/.+\.xml$/i.test(u.trim());
 }
 
-async function collectAnnualXbrlUrls(symbol, maxYears) {
+async function collectAnnualXbrlUrls(symbol, maxYears, targetFy) {
   const byFy = new Map(); // fyKey -> { url, isConsolidated }
 
-  // 1. Recent Integrated Filings (2025-2026+)
-  const corp = await httpGetJson(`https://www.nseindia.com/api/top-corp-info?symbol=${encodeURIComponent(symbol)}&market=equities`);
-  const finRows = (corp && corp.financial_results && Array.isArray(corp.financial_results.data)) ? corp.financial_results.data : [];
-  for (const r of finRows) {
-    if (!r || !isValidXbrlUrl(r.xbrl_attachment)) continue;
-    // Prefer March quarter-end / annual filings
-    if (!/Mar/i.test(String(r.to_date || ""))) continue;
-    const fk = toFyKey(r.to_date);
-    if (!fk) continue;
-    const isCons = /consolidat/i.test(String(r.consolidated || "")) && !/non-consolidat/i.test(String(r.consolidated || ""));
-    if (!byFy.has(fk) || (isCons && !byFy.get(fk).isConsolidated)) {
-      byFy.set(fk, { url: r.xbrl_attachment.trim(), isConsolidated: isCons });
+  if (!targetFy) {
+    // 1. Recent Integrated Filings (2025-2026+)
+    const corp = await httpGetJson(`https://www.nseindia.com/api/top-corp-info?symbol=${encodeURIComponent(symbol)}&market=equities`);
+    const finRows = (corp && corp.financial_results && Array.isArray(corp.financial_results.data)) ? corp.financial_results.data : [];
+    for (const r of finRows) {
+      if (!r || !isValidXbrlUrl(r.xbrl_attachment)) continue;
+      if (!/Mar/i.test(String(r.to_date || ""))) continue;
+      const fk = toFyKey(r.to_date);
+      if (!fk) continue;
+      const isCons = /consolidat/i.test(String(r.consolidated || "")) && !/non-consolidat/i.test(String(r.consolidated || ""));
+      if (!byFy.has(fk) || (isCons && !byFy.get(fk).isConsolidated)) {
+        byFy.set(fk, { url: r.xbrl_attachment.trim(), isConsolidated: isCons });
+      }
     }
   }
 
@@ -126,6 +127,7 @@ async function collectAnnualXbrlUrls(symbol, maxYears) {
       if (!r || !isValidXbrlUrl(r.xbrl)) continue;
       const fk = toFyKey(r.toDate);
       if (!fk) continue;
+      if (targetFy && fk !== targetFy) continue;
       const isCons = /^Consolidated$/i.test(String(r.consolidated || "").trim());
       if (!byFy.has(fk) || (isCons && !byFy.get(fk).isConsolidated)) {
         byFy.set(fk, { url: r.xbrl.trim(), isConsolidated: isCons });
@@ -154,7 +156,7 @@ function mergeXbrlIntoProfile(profile, xbrlData) {
     upsertBs(xbrlData.balanceSheetRow);
     if (xbrlData.priorBalanceSheetRow) upsertBs(xbrlData.priorBalanceSheetRow);
     profile.balanceSheet.sort((a, b) => periodSortKey(a.year) - periodSortKey(b.year));
-    if (profile.balanceSheet.length > 6) profile.balanceSheet = profile.balanceSheet.slice(-6);
+    if (profile.balanceSheet.length > 8) profile.balanceSheet = profile.balanceSheet.slice(-8);
     changed = true;
   }
 
@@ -164,7 +166,7 @@ function mergeXbrlIntoProfile(profile, xbrlData) {
     if (idx >= 0) profile.cashFlows[idx] = { ...profile.cashFlows[idx], ...xbrlData.cashFlowRow };
     else profile.cashFlows.push(xbrlData.cashFlowRow);
     profile.cashFlows.sort((a, b) => periodSortKey(a.year) - periodSortKey(b.year));
-    if (profile.cashFlows.length > 6) profile.cashFlows = profile.cashFlows.slice(-6);
+    if (profile.cashFlows.length > 8) profile.cashFlows = profile.cashFlows.slice(-8);
     changed = true;
   }
 
@@ -176,7 +178,7 @@ function mergeXbrlIntoProfile(profile, xbrlData) {
     if (idx >= 0) fyRows[idx] = xbrlData.annualPnlRow;
     else fyRows.push(xbrlData.annualPnlRow);
     fyRows.sort((a, b) => periodSortKey(a.year) - periodSortKey(b.year));
-    const trimmed = fyRows.length > 6 ? fyRows.slice(-6) : fyRows;
+    const trimmed = fyRows.length > 8 ? fyRows.slice(-8) : fyRows;
     profile.annualPnl = ttmRow ? [...trimmed, ttmRow] : trimmed;
     changed = true;
   }
@@ -190,11 +192,14 @@ async function main() {
   const shardArg = args.find((a) => a.startsWith("--shard="));
   const limitArg = args.find((a) => a.startsWith("--limit="));
   const yearsArg = args.find((a) => a.startsWith("--years="));
+  const targetFyArg = args.find((a) => a.startsWith("--target-fy="));
 
   const targetSymbols = symArg ? new Set(symArg.split("=")[1].split(",").map((s) => s.trim().toUpperCase()).filter(Boolean)) : null;
   const targetShard = shardArg ? shardArg.split("=")[1].trim().toUpperCase() : null;
   const limit = limitArg ? Math.max(1, parseInt(limitArg.split("=")[1], 10)) : Infinity;
-  const maxYears = yearsArg ? Math.max(1, Math.min(6, parseInt(yearsArg.split("=")[1], 10))) : 5;
+  const maxYears = yearsArg ? Math.max(1, Math.min(8, parseInt(yearsArg.split("=")[1], 10))) : 5;
+  const targetFy = targetFyArg ? targetFyArg.split("=")[1].trim() : "";
+  const targetFyLabel = targetFy && /^\d{4}-03$/.test(targetFy) ? `Mar ${targetFy.slice(2, 4)}` : "";
 
   // Warm up NSE session cookies
   await httpGet("https://www.nseindia.com/", 15000);
@@ -217,11 +222,20 @@ async function main() {
       if (processed >= limit) break;
       if (targetSymbols && !targetSymbols.has(sym.toUpperCase())) continue;
 
-      const detailedCount = (Array.isArray(profile.annualPnl) ? profile.annualPnl : []).filter((r) => r && r.xbrlDetailed).length;
-      if (!targetSymbols && (profile.xbrlBackfilledAt || detailedCount >= Math.min(4, maxYears))) continue;
+      const annList = Array.isArray(profile.annualPnl) ? profile.annualPnl : [];
+      const detailedCount = annList.filter((r) => r && r.xbrlDetailed).length;
+      if (targetFy) {
+        if (!targetSymbols) {
+          if (detailedCount === 0) continue;
+          if (profile.xbrl5yCheckedAt) continue;
+          if (targetFyLabel && annList.some((r) => r && r.year === targetFyLabel && r.xbrlDetailed)) continue;
+        }
+      } else if (!targetSymbols && (profile.xbrlBackfilledAt || detailedCount >= Math.min(4, maxYears))) {
+        continue;
+      }
 
       processed++;
-      const urls = await collectAnnualXbrlUrls(sym, maxYears);
+      const urls = await collectAnnualXbrlUrls(sym, targetFy ? 1 : maxYears, targetFy);
       let symChanged = false;
       for (const u of urls) {
         const xml = await httpGet(u, 25000);
@@ -232,7 +246,8 @@ async function main() {
       }
 
       if (!targetSymbols) {
-        profile.xbrlBackfilledAt = new Date().toISOString().slice(0, 10);
+        if (targetFy) profile.xbrl5yCheckedAt = new Date().toISOString().slice(0, 10);
+        else profile.xbrlBackfilledAt = new Date().toISOString().slice(0, 10);
         shardDirty = true;
       }
 

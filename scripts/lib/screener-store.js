@@ -237,6 +237,18 @@ const SCREENER_METRIC_DEFINITIONS = {
     category: 'fundamental',
     description: '3-Year Compounded Annual Net Profit Growth % across annual XBRL statements.'
   },
+  salesCagr5y: {
+    label: '5-Year Sales CAGR %',
+    unit: '%',
+    category: 'fundamental',
+    description: '5-Year Compounded Annual Revenue Growth % across annual XBRL statements.'
+  },
+  profitCagr5y: {
+    label: '5-Year Profit CAGR %',
+    unit: '%',
+    category: 'fundamental',
+    description: '5-Year Compounded Annual Net Profit Growth % across annual XBRL statements.'
+  },
   evToEbitda: {
     label: 'EV / EBITDA (x)',
     unit: 'x',
@@ -843,6 +855,7 @@ function buildCompactIndex(stocks, lastUpdatedLabel) {
       'ttmPatCr', 'bookValue', 'roePct', 'rocePct', 'debtToEquity', 'promoterPct',
       'opmPct', 'npmPct', 'salesGrowthPct', 'profitGrowthPct', 'ocfCr',
       'freeCashFlowCr', 'interestCoverage', 'currentRatio', 'salesCagr3y', 'profitCagr3y',
+      'salesCagr5y', 'profitCagr5y',
       'evToEbitda', 'priceToFcf', 'debtToEbitda',
       'assetTurnover', 'fixedAssetTurnover', 'cfoToPat',
       'debtorDays', 'inventoryDays', 'payableDays', 'cashConversionCycle',

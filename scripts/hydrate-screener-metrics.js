@@ -161,20 +161,33 @@ function main() {
         }
       }
     }
-    if (annualNonTtm.length >= 4) {
-      const baseAnn = annualNonTtm[annualNonTtm.length - 4];
+    const parseFyYear = (lbl) => {
+      const m = String(lbl || "").trim().match(/(\d{2})$/);
+      return m ? 2000 + parseInt(m[1], 10) : null;
+    };
+    const computeExactCagr = (yearsGap, field) => {
+      if (annualNonTtm.length < 2) return;
       const endAnn = annualNonTtm[annualNonTtm.length - 1];
-      const s0 = parseNum(baseAnn && baseAnn.sales);
-      const s1 = parseNum(endAnn && endAnn.sales);
-      if (s0 !== null && s0 > 0 && s1 !== null && s1 > 0) {
-        s.salesCagr3y = Number((((Math.pow(s1 / s0, 1 / 3)) - 1) * 100).toFixed(2));
+      const endYr = parseFyYear(endAnn && endAnn.year);
+      if (!endYr) return null;
+      const targetStartYr = endYr - yearsGap;
+      const baseAnn = annualNonTtm.find((r) => parseFyYear(r && r.year) === targetStartYr);
+      if (!baseAnn) return null;
+      const v0 = parseNum(baseAnn[field]);
+      const v1 = parseNum(endAnn[field]);
+      if (v0 !== null && v0 > 0 && v1 !== null && v1 > 0) {
+        return Number((((Math.pow(v1 / v0, 1 / yearsGap)) - 1) * 100).toFixed(2));
       }
-      const p0 = parseNum(baseAnn && baseAnn.netProfit);
-      const p1 = parseNum(endAnn && endAnn.netProfit);
-      if (p0 !== null && p0 > 0 && p1 !== null && p1 > 0) {
-        s.profitCagr3y = Number((((Math.pow(p1 / p0, 1 / 3)) - 1) * 100).toFixed(2));
-      }
-    }
+      return null;
+    };
+    const s3 = computeExactCagr(3, "sales");
+    if (typeof s3 === "number") s.salesCagr3y = s3;
+    const p3 = computeExactCagr(3, "netProfit");
+    if (typeof p3 === "number") s.profitCagr3y = p3;
+    const s5 = computeExactCagr(5, "sales");
+    if (typeof s5 === "number") s.salesCagr5y = s5;
+    const p5 = computeExactCagr(5, "netProfit");
+    if (typeof p5 === "number") s.profitCagr5y = p5;
     if (latestAnnual && latestBs) {
       const aSales = parseNum(latestAnnual.sales);
       const aExp = parseNum(latestAnnual.expenses);
