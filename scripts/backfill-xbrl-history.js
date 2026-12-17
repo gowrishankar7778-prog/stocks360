@@ -20,6 +20,8 @@
 const fs = require("fs");
 const path = require("path");
 const https = require("https");
+const os = require("os");
+const { execFile } = require("child_process");
 const { parseNseXbrlXml } = require("./update-company-fundamentals");
 
 const ROOT_DIR = path.join(__dirname, "..");
@@ -33,14 +35,45 @@ const NSE_HEADERS = {
 };
 
 let nseCookies = "";
+const CURL_COOKIE_JAR = path.join(os.tmpdir(), `nse_xbrl_${process.pid}.ck`);
+let curlWarmed = false;
+
+function curlExec(args, timeoutMs = 22000) {
+  return new Promise((resolve) => {
+    const bin = process.platform === "win32" ? "curl.exe" : "curl";
+    execFile(bin, args, { maxBuffer: 25 * 1024 * 1024, timeout: timeoutMs }, (err, stdout) => {
+      resolve(err ? "" : (stdout || ""));
+    });
+  });
+}
+
+async function curlGet(url, timeoutMs = 22000) {
+  if (!curlWarmed && url.includes("nseindia.com")) {
+    curlWarmed = true;
+    await curlExec([
+      "-s", "-L", "--compressed", "-c", CURL_COOKIE_JAR,
+      "-A", NSE_HEADERS["User-Agent"],
+      "https://www.nseindia.com/", "-o", process.platform === "win32" ? "NUL" : "/dev/null"
+    ], 15000);
+  }
+  return curlExec([
+    "-s", "-L", "--compressed", "-b", CURL_COOKIE_JAR, "-c", CURL_COOKIE_JAR,
+    "-A", NSE_HEADERS["User-Agent"],
+    "-e", "https://www.nseindia.com/",
+    url
+  ], timeoutMs);
+}
 
 function httpGet(url, timeoutMs = 20000, hops = 0) {
   return new Promise((resolve) => {
     let settled = false;
-    const done = (val) => {
+    const done = async (val) => {
       if (!settled) {
         settled = true;
         clearTimeout(hardTimer);
+        if (!val && hops === 0) {
+          return resolve(await curlGet(url, timeoutMs));
+        }
         resolve(val);
       }
     };
