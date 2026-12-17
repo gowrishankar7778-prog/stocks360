@@ -144,6 +144,36 @@ const SCREENER_METRIC_DEFINITIONS = {
     "category": "fundamental",
     "description": "Quarter-on-quarter change in Promoter shareholding %."
   },
+  "promoterPct": {
+    "label": "Promoter Holding %",
+    "unit": "%",
+    "category": "fundamental",
+    "description": "Promoters and promoter group shareholding % from latest NSE filing."
+  },
+  "ttmSalesCr": {
+    "label": "TTM Sales (₹ Cr)",
+    "unit": "₹ Cr",
+    "category": "fundamental",
+    "description": "Trailing 12-Month Revenue / Sales (₹ Cr) from official NSE filings."
+  },
+  "ttmPatCr": {
+    "label": "TTM Net Profit (₹ Cr)",
+    "unit": "₹ Cr",
+    "category": "fundamental",
+    "description": "Trailing 12-Month Profit After Tax (₹ Cr) from official NSE filings."
+  },
+  "ttmEps": {
+    "label": "TTM EPS",
+    "unit": "₹",
+    "category": "fundamental",
+    "description": "Trailing 12-Month Diluted Earnings Per Share (₹)."
+  },
+  "bookValue": {
+    "label": "Book Value per Share",
+    "unit": "₹",
+    "category": "valuation",
+    "description": "Total Equity divided by diluted shares (₹ per share)."
+  },
   "high52": {
     "label": "52-Week High",
     "unit": "₹",
