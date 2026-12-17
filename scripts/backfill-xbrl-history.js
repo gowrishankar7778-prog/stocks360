@@ -111,9 +111,15 @@ async function httpGet(url, timeoutMs = 20000) {
 }
 
 async function httpGetJson(url) {
-  const txt = await httpGet(url, 18000);
-  if (!txt) return null;
-  try { return JSON.parse(txt); } catch (_) { return null; }
+  const txt = await httpGetRaw(url, 18000, 0);
+  if (txt) {
+    try { return JSON.parse(txt); } catch (_) {}
+  }
+  const cTxt = await curlGet(url, 20000);
+  if (cTxt) {
+    try { return JSON.parse(cTxt); } catch (_) {}
+  }
+  return null;
 }
 
 function periodSortKey(label) {
