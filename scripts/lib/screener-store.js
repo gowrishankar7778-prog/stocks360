@@ -183,6 +183,30 @@ const SCREENER_METRIC_DEFINITIONS = {
     category: 'valuation',
     description: 'Total Equity divided by diluted shares (₹ per share).'
   },
+  priceToSales: {
+    label: 'Price to Sales (P/S)',
+    unit: 'x',
+    category: 'valuation',
+    description: 'Market Capitalization divided by Trailing 12-Month Sales.'
+  },
+  priceToOcf: {
+    label: 'Price to OCF (P/CFO)',
+    unit: 'x',
+    category: 'valuation',
+    description: 'Market Capitalization divided by latest Operating Cash Flow.'
+  },
+  pegRatio: {
+    label: 'PEG Ratio',
+    unit: 'x',
+    category: 'valuation',
+    description: 'Stock P/E divided by YoY Quarterly Profit Growth %.'
+  },
+  pctBelow52wHigh: {
+    label: '% Below 52-Week High',
+    unit: '%',
+    category: 'price',
+    description: 'Percentage distance below the 52-week high price.'
+  },
   high52: {
     label: '52-Week High',
     unit: '₹',
@@ -790,6 +814,18 @@ function buildCompactIndex(stocks, lastUpdatedLabel) {
         out[k] = s[k];
       }
     });
+    if (typeof out.marketCapCr === 'number' && typeof out.ttmSalesCr === 'number' && out.ttmSalesCr > 0) {
+      out.priceToSales = Number((out.marketCapCr / out.ttmSalesCr).toFixed(2));
+    }
+    if (typeof out.marketCapCr === 'number' && typeof out.ocfCr === 'number' && out.ocfCr > 0) {
+      out.priceToOcf = Number((out.marketCapCr / out.ocfCr).toFixed(2));
+    }
+    if (typeof out.pe === 'number' && out.pe > 0 && typeof out.profitGrowthPct === 'number' && out.profitGrowthPct > 0) {
+      out.pegRatio = Number((out.pe / out.profitGrowthPct).toFixed(2));
+    }
+    if (out.high52 > 0 && out.cmp > 0) {
+      out.pctBelow52wHigh = Number(Math.max(0, ((out.high52 - out.cmp) / out.high52) * 100).toFixed(2));
+    }
     if (typeof s.techRating === 'string' && s.techRating) {
       out.techRating = s.techRating;
     }
