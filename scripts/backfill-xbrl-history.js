@@ -121,7 +121,11 @@ async function collectAnnualXbrlUrls(symbol, maxYears, targetFy) {
   }
 
   // 2. Multi-Year Annual Filings (2019-2024)
-  const annRows = await httpGetJson(`https://www.nseindia.com/api/corporates-financial-results?index=equities&symbol=${encodeURIComponent(symbol)}&period=Annual`);
+  let annRows = await httpGetJson(`https://www.nseindia.com/api/corporates-financial-results?index=equities&symbol=${encodeURIComponent(symbol)}&period=Annual`);
+  if (!Array.isArray(annRows)) {
+    await httpGet("https://www.nseindia.com/companies-listing/corporate-filings-financial-results", 15000);
+    annRows = await httpGetJson(`https://www.nseindia.com/api/corporates-financial-results?index=equities&symbol=${encodeURIComponent(symbol)}&period=Annual`);
+  }
   if (Array.isArray(annRows)) {
     for (const r of annRows) {
       if (!r || !isValidXbrlUrl(r.xbrl)) continue;
@@ -203,6 +207,7 @@ async function main() {
 
   // Warm up NSE session cookies
   await httpGet("https://www.nseindia.com/", 15000);
+  await httpGet("https://www.nseindia.com/companies-listing/corporate-filings-financial-results", 15000);
 
   let shardFiles = fs.readdirSync(PROFILES_DIR).filter((f) => f.endsWith(".json")).sort();
   if (targetShard) {
