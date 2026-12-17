@@ -740,6 +740,8 @@ function buildCompactIndex(stocks, lastUpdatedLabel) {
       'sharesCr', 'marketCapCr', 'pe', 'pb', 'ttmEps', 'ttmSalesCr',
       'ttmPatCr', 'bookValue', 'roePct', 'rocePct', 'debtToEquity', 'promoterPct',
       'opmPct', 'npmPct', 'salesGrowthPct', 'profitGrowthPct', 'ocfCr',
+      'assetTurnover', 'fixedAssetTurnover', 'cfoToPat',
+      'debtorDays', 'inventoryDays', 'payableDays', 'cashConversionCycle',
       'fiiPct', 'diiPct', 'promoterChangeQoq',
       'deliveryVolume', 'deliveryPct', 'prevDeliveryPct', 'deliveryChangePct', 'volumeChangePct',
       'volAvg5d', 'volAvg10d', 'volAvg20d', 'deliveryAvg5d', 'deliveryAvg10d', 'deliveryAvg20d',
