@@ -218,7 +218,7 @@ async function main() {
       if (targetSymbols && !targetSymbols.has(sym.toUpperCase())) continue;
 
       const detailedCount = (Array.isArray(profile.annualPnl) ? profile.annualPnl : []).filter((r) => r && r.xbrlDetailed).length;
-      if (!targetSymbols && detailedCount >= Math.min(4, maxYears)) continue;
+      if (!targetSymbols && (profile.xbrlBackfilledAt || detailedCount >= Math.min(4, maxYears))) continue;
 
       processed++;
       const urls = await collectAnnualXbrlUrls(sym, maxYears);
@@ -229,6 +229,11 @@ async function main() {
         if (mergeXbrlIntoProfile(profile, parsed)) {
           symChanged = true;
         }
+      }
+
+      if (!targetSymbols) {
+        profile.xbrlBackfilledAt = new Date().toISOString().slice(0, 10);
+        shardDirty = true;
       }
 
       if (symChanged) {
