@@ -265,14 +265,15 @@ function extractBalanceSheetForCtx(xml, bsCtxs, bsPeriod) {
 function parseNseXbrlXml(xml) {
   if (!xml || xml.length < 1000) return null;
 
-  const oneIMatch = xml.match(/<xbrli:context id="OneI">[\s\S]*?<xbrli:instant>([^<]+)<\/xbrli:instant>/i);
-  const pyIMatch = xml.match(/<xbrli:context id="PY_I">[\s\S]*?<xbrli:instant>([^<]+)<\/xbrli:instant>/i);
-  const fourDMatch = xml.match(/<xbrli:context id="FourD">[\s\S]*?<xbrli:startDate>([^<]+)<\/xbrli:startDate>[\s\S]*?<xbrli:endDate>([^<]+)<\/xbrli:endDate>/i);
-  const oneDMatch = xml.match(/<xbrli:context id="OneD">[\s\S]*?<xbrli:endDate>([^<]+)<\/xbrli:endDate>/i);
+  const oneIMatch = xml.match(/<xbrli:context[^>]*id=["']OneI["'][^>]*>[\s\S]*?<xbrli:instant>([^<]+)<\/xbrli:instant>/i);
+  const pyIMatch = xml.match(/<xbrli:context[^>]*id=["']PY_I["'][^>]*>[\s\S]*?<xbrli:instant>([^<]+)<\/xbrli:instant>/i);
+  const fourDMatch = xml.match(/<xbrli:context[^>]*id=["']FourD["'][^>]*>[\s\S]*?<xbrli:startDate>([^<]+)<\/xbrli:startDate>[\s\S]*?<xbrli:endDate>([^<]+)<\/xbrli:endDate>/i);
+  const oneDMatch = xml.match(/<xbrli:context[^>]*id=["']OneD["'][^>]*>[\s\S]*?<xbrli:endDate>([^<]+)<\/xbrli:endDate>/i);
+  const endReportingMatch = xml.match(/:DateOfEndOfReportingPeriod[^>]*>([^<]+)</i) || xml.match(/<xbrli:endDate>([^<]+)<\/xbrli:endDate>/i);
 
-  const bsPeriod = formatXbrlYearLabel(oneIMatch && oneIMatch[1]);
+  const bsPeriod = formatXbrlYearLabel((oneIMatch && oneIMatch[1]) || (endReportingMatch && endReportingMatch[1]));
   const pyBsPeriod = formatXbrlYearLabel(pyIMatch && pyIMatch[1]);
-  const cfPeriod = formatXbrlYearLabel((fourDMatch && fourDMatch[2]) || (oneDMatch && oneDMatch[1]) || (oneIMatch && oneIMatch[1]));
+  const cfPeriod = formatXbrlYearLabel((fourDMatch && fourDMatch[2]) || (oneDMatch && oneDMatch[1]) || (oneIMatch && oneIMatch[1]) || (endReportingMatch && endReportingMatch[1]));
 
   const reportingQuarterMatch = xml.match(/:ReportingQuarter[^>]*>([^<]+)</i);
   const reportingQuarter = reportingQuarterMatch ? reportingQuarterMatch[1].trim() : '';
