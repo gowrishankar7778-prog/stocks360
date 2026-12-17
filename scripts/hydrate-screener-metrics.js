@@ -109,11 +109,48 @@ function main() {
       }
     }
 
+    for (let i = cf.length - 1; i >= 0; i--) {
+      const fcf = parseNum(cf[i] && cf[i].freeCashFlow);
+      if (fcf !== null) {
+        s.freeCashFlowCr = Number(fcf.toFixed(2));
+        break;
+      }
+    }
+
     // Hydrate capital efficiency & working capital ratios from latest aligned annual statements
     const bsList = Array.isArray(p.balanceSheet) ? p.balanceSheet : [];
     const annualNonTtm = annual.filter((r) => r && r.year && !/^ttm$/i.test(String(r.year).trim()));
     const latestAnnual = annualNonTtm[annualNonTtm.length - 1] || null;
     const latestBs = bsList[bsList.length - 1] || null;
+    if (latestBs) {
+      const curA = parseNum(latestBs.currentAssets);
+      const curL = parseNum(latestBs.currentLiabilities);
+      if (curA !== null && curL !== null && curL > 0) {
+        s.currentRatio = Number((curA / curL).toFixed(2));
+      }
+    }
+    if (latestAnnual) {
+      const opProf = parseNum(latestAnnual.operatingProfit);
+      const depVal = parseNum(latestAnnual.depreciation) || 0;
+      const intVal = parseNum(latestAnnual.interest);
+      if (opProf !== null && intVal !== null && intVal > 0) {
+        s.interestCoverage = Number(((opProf - depVal) / intVal).toFixed(2));
+      }
+    }
+    if (annualNonTtm.length >= 4) {
+      const baseAnn = annualNonTtm[annualNonTtm.length - 4];
+      const endAnn = annualNonTtm[annualNonTtm.length - 1];
+      const s0 = parseNum(baseAnn && baseAnn.sales);
+      const s1 = parseNum(endAnn && endAnn.sales);
+      if (s0 !== null && s0 > 0 && s1 !== null && s1 > 0) {
+        s.salesCagr3y = Number((((Math.pow(s1 / s0, 1 / 3)) - 1) * 100).toFixed(2));
+      }
+      const p0 = parseNum(baseAnn && baseAnn.netProfit);
+      const p1 = parseNum(endAnn && endAnn.netProfit);
+      if (p0 !== null && p0 > 0 && p1 !== null && p1 > 0) {
+        s.profitCagr3y = Number((((Math.pow(p1 / p0, 1 / 3)) - 1) * 100).toFixed(2));
+      }
+    }
     if (latestAnnual && latestBs) {
       const aSales = parseNum(latestAnnual.sales);
       const aExp = parseNum(latestAnnual.expenses);

@@ -1,0 +1,57 @@
+name: Backfill 3-5 Year XBRL Financial History
+
+# Manual-only workflow so it never consumes daily GitHub Actions minutes automatically.
+on:
+  workflow_dispatch:
+    inputs:
+      shard:
+        description: "Optional profile shard letter (e.g. A, T, or leave blank for all)"
+        required: false
+        default: ""
+      limit:
+        description: "Max symbols to backfill in this run (e.g. 250)"
+        required: false
+        default: "250"
+      years:
+        description: "Number of annual XBRL years (3 to 5)"
+        required: false
+        default: "5"
+
+permissions:
+  contents: write
+
+jobs:
+  backfill-xbrl:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run Historical NSE XBRL Backfill
+        run: |
+          ARGS="--years=${{ github.event.inputs.years }} --limit=${{ github.event.inputs.limit }}"
+          if [ -n "${{ github.event.inputs.shard }}" ]; then
+            ARGS="$ARGS --shard=${{ github.event.inputs.shard }}"
+          else
+            ARGS="$ARGS --all"
+          fi
+          node scripts/backfill-xbrl-history.js $ARGS
+          node scripts/hydrate-screener-metrics.js
+
+      - name: Commit & Push Backfilled Profiles
+        run: |
+          git config user.name "Stocks 360 Market Bot"
+          git config user.email "bot@stocks360.local"
+          git add data/profiles/ js/screener-index.js
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Backfill 3-5 year NSE XBRL P&L, Balance Sheet & Cash Flow history"
+            git pull --rebase --autostash origin main
+            git push origin main
+          fi

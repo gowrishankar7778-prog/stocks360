@@ -207,6 +207,36 @@ const SCREENER_METRIC_DEFINITIONS = {
     category: 'price',
     description: 'Percentage distance below the 52-week high price.'
   },
+  freeCashFlowCr: {
+    label: 'Free Cash Flow (₹ Cr)',
+    unit: '₹ Cr',
+    category: 'fundamental',
+    description: 'Operating Cash Flow minus Capital Expenditure from latest annual NSE XBRL Cash Flow.'
+  },
+  interestCoverage: {
+    label: 'Interest Coverage (x)',
+    unit: 'x',
+    category: 'fundamental',
+    description: 'Operating Profit (EBIT) divided by Finance Costs from latest annual NSE XBRL P&L.'
+  },
+  currentRatio: {
+    label: 'Current Ratio (x)',
+    unit: 'x',
+    category: 'fundamental',
+    description: 'Current Assets divided by Current Liabilities from latest NSE XBRL Balance Sheet.'
+  },
+  salesCagr3y: {
+    label: '3-Year Sales CAGR %',
+    unit: '%',
+    category: 'fundamental',
+    description: '3-Year Compounded Annual Revenue Growth % across annual XBRL statements.'
+  },
+  profitCagr3y: {
+    label: '3-Year Profit CAGR %',
+    unit: '%',
+    category: 'fundamental',
+    description: '3-Year Compounded Annual Net Profit Growth % across annual XBRL statements.'
+  },
   high52: {
     label: '52-Week High',
     unit: '₹',
@@ -794,6 +824,7 @@ function buildCompactIndex(stocks, lastUpdatedLabel) {
       'sharesCr', 'marketCapCr', 'pe', 'pb', 'ttmEps', 'ttmSalesCr',
       'ttmPatCr', 'bookValue', 'roePct', 'rocePct', 'debtToEquity', 'promoterPct',
       'opmPct', 'npmPct', 'salesGrowthPct', 'profitGrowthPct', 'ocfCr',
+      'freeCashFlowCr', 'interestCoverage', 'currentRatio', 'salesCagr3y', 'profitCagr3y',
       'assetTurnover', 'fixedAssetTurnover', 'cfoToPat',
       'debtorDays', 'inventoryDays', 'payableDays', 'cashConversionCycle',
       'fiiPct', 'diiPct', 'promoterChangeQoq',

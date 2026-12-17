@@ -764,61 +764,56 @@ document.addEventListener("DOMContentLoaded", function () {
         rowDefs: [
           { label: "Sales / Revenue", field: "sales", prefix: "₹ ", bold: true },
           { label: "Expenses", field: "expenses", prefix: "₹ ", colorFn: () => "#64748b" },
-          { label: "Operating Profit (PBT)", field: "operatingProfit", prefix: "₹ ", bold: true, colorFn: (v) => { const x = parseClientFilingNum(v); return !isNaN(x) && x < 0 ? "#dc2626" : "#0f172a"; } },
+          { label: "Operating Profit", field: "operatingProfit", prefix: "₹ ", bold: true, colorFn: (v) => { const x = parseClientFilingNum(v); return !isNaN(x) && x < 0 ? "#dc2626" : "#0f172a"; } },
           { label: "OPM %", field: "opm", prefix: "" },
+          { label: "Other Income", field: "otherIncome", prefix: "₹ ", colorFn: () => "#64748b" },
+          { label: "Interest", field: "interest", prefix: "₹ ", colorFn: () => "#64748b" },
+          { label: "Depreciation", field: "depreciation", prefix: "₹ ", colorFn: () => "#64748b" },
+          { label: "Profit Before Tax (PBT)", field: "pbt", prefix: "₹ ", bold: true },
+          { label: "Tax %", field: "taxPct", prefix: "" },
           { label: "Net Profit (PAT)", field: "netProfit", prefix: "₹ ", bold: true, highlightBg: "#fafafa", colorFn: (v) => { const x = parseClientFilingNum(v); return !isNaN(x) && x < 0 ? "#dc2626" : "#16a34a"; } },
           { label: "EPS in Rs", field: "eps", prefix: "" }
         ]
       });
     }
-    const cols = annualPnl.slice(-4);
+    const cols = annualPnl.slice(-6);
+    const hasField = (field) => cols.some((a) => a && a[field] !== undefined && a[field] !== null && a[field] !== "");
+    const hasXbrlPnl = hasField("xbrlDetailed") || hasField("depreciation") || hasField("interest");
     const renderACell = (a, field, prefix) => {
       const val = a[field];
       const txt = val !== undefined && val !== null && val !== "" ? `${prefix}${val}` : "--";
       return escapeHtml(String(txt));
     };
+    const rowHtml = (label, field, prefix, opts = {}) => `
+      <tr${opts.bg ? ` style="background:${opts.bg};"` : ""}>
+        <th scope="row" style="padding:10px 14px; border-bottom:1px solid #f1f5f9; text-align:left; font-weight:${opts.bold ? "700" : "500"}; color:${opts.labelColor || "#0f172a"}; white-space:nowrap;">${label}</th>
+        ${cols.map((a) => {
+          const val = a[field];
+          const col = typeof opts.colorFn === "function" ? opts.colorFn(val) : (opts.muted ? "#64748b" : "#0f172a");
+          return `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-weight:${opts.bold ? "700" : "400"}; color:${col}; white-space:nowrap;">${renderACell(a, field, prefix)}</td>`;
+        }).join("")}
+      </tr>`;
     return `
       <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
         <table class="stocks360-data-table" id="company-annual-pnl-table" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:540px;">
           <thead>
             <tr style="background:#f8fafc;">
-              <th style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:170px;">Metric</th>
-              ${cols.map(a => `<th style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${escapeHtml(String(a.year))}</th>`).join('')}
+              <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:170px;">Metric</th>
+              ${cols.map(a => `<th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${escapeHtml(String(a.year))}</th>`).join('')}
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; font-weight:600; white-space:nowrap;">Sales / Revenue</td>
-              ${cols.map(a => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">${renderACell(a, "sales", "₹ ")}</td>`).join('')}
-            </tr>
-            <tr>
-              <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">Expenses</td>
-              ${cols.map(a => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; color:#64748b; white-space:nowrap;">${renderACell(a, "expenses", "₹ ")}</td>`).join('')}
-            </tr>
-            <tr>
-              <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; font-weight:600; white-space:nowrap;">Operating Profit (PBT)</td>
-              ${cols.map(a => {
-                const n = parseClientFilingNum(a.operatingProfit);
-                const col = !isNaN(n) && n < 0 ? "#dc2626" : "#0f172a";
-                return `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-weight:600; color:${col}; white-space:nowrap;">${renderACell(a, "operatingProfit", "₹ ")}</td>`;
-              }).join('')}
-            </tr>
-            <tr>
-              <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">OPM %</td>
-              ${cols.map(a => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">${renderACell(a, "opm", "")}</td>`).join('')}
-            </tr>
-            <tr style="background:#fafafa;">
-              <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; font-weight:700; color:#0f172a; white-space:nowrap;">Net Profit (PAT)</td>
-              ${cols.map(a => {
-                const n = parseClientFilingNum(a.netProfit);
-                const col = !isNaN(n) && n < 0 ? "#dc2626" : "#16a34a";
-                return `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-weight:700; color:${col}; white-space:nowrap;">${renderACell(a, "netProfit", "₹ ")}</td>`;
-              }).join('')}
-            </tr>
-            <tr>
-              <td style="padding:10px 14px; white-space:nowrap;">EPS in Rs</td>
-              ${cols.map(a => `<td style="padding:10px 12px; text-align:right; white-space:nowrap;">${renderACell(a, "eps", "")}</td>`).join('')}
-            </tr>
+            ${rowHtml("Sales / Revenue", "sales", "₹ ", { bold: true })}
+            ${rowHtml("Expenses", "expenses", "₹ ", { muted: true })}
+            ${rowHtml(hasXbrlPnl ? "Operating Profit" : "Operating Profit (PBT)", "operatingProfit", "₹ ", { bold: true, colorFn: (v) => { const n = parseClientFilingNum(v); return !isNaN(n) && n < 0 ? "#dc2626" : "#0f172a"; } })}
+            ${rowHtml("OPM %", "opm", "")}
+            ${hasField("otherIncome") ? rowHtml("Other Income", "otherIncome", "₹ ", { muted: true }) : ""}
+            ${hasField("interest") ? rowHtml("Interest", "interest", "₹ ", { muted: true }) : ""}
+            ${hasField("depreciation") ? rowHtml("Depreciation", "depreciation", "₹ ", { muted: true }) : ""}
+            ${hasField("pbt") ? rowHtml("Profit Before Tax (PBT)", "pbt", "₹ ", { bold: true, colorFn: (v) => { const n = parseClientFilingNum(v); return !isNaN(n) && n < 0 ? "#dc2626" : "#0f172a"; } }) : ""}
+            ${hasField("taxPct") ? rowHtml("Tax %", "taxPct", "", { muted: true }) : ""}
+            ${rowHtml("Net Profit (PAT)", "netProfit", "₹ ", { bold: true, bg: "#fafafa", colorFn: (v) => { const n = parseClientFilingNum(v); return !isNaN(n) && n < 0 ? "#dc2626" : "#16a34a"; } })}
+            ${rowHtml("EPS in Rs", "eps", "")}
           </tbody>
         </table>
       </div>
@@ -857,53 +852,38 @@ document.addEventListener("DOMContentLoaded", function () {
       });
     }
     const cols = balanceSheet.slice(-6);
+    const hasBsField = (field) => cols.some((b) => b && b[field] !== undefined && b[field] !== null && b[field] !== "");
     const renderBsCell = (b, field) => escapeHtml(String(fmtBs(b[field])));
+    const bsRowHtml = (label, field, opts = {}) => `
+      <tr${opts.bg ? ` style="background:${opts.bg};"` : ""}>
+        <th scope="row" style="padding:10px 14px; border-bottom:1px solid ${opts.border || "#f1f5f9"}; text-align:left; font-weight:${opts.bold ? "700" : "500"}; white-space:nowrap;">${label}</th>
+        ${cols.map((b) => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid ${opts.border || "#f1f5f9"}; font-weight:${opts.bold ? "700" : "400"}; color:${typeof opts.colorFn === "function" ? opts.colorFn(b[field]) : (opts.muted ? "#64748b" : "#0f172a")}; white-space:nowrap;">${renderBsCell(b, field)}</td>`).join("")}
+      </tr>`;
     return `
       <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
         <table class="stocks360-data-table" id="company-balancesheet-table" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:620px;">
           <thead>
             <tr style="background:#f8fafc;">
-              <th style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:170px;">Line Item</th>
-              ${cols.map(b => `<th style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${escapeHtml(String(b.year))}</th>`).join('')}
+              <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:170px;">Line Item</th>
+              ${cols.map(b => `<th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${escapeHtml(String(b.year))}</th>`).join('')}
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">Equity Capital</td>
-              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">${renderBsCell(b, "equityCapital")}</td>`).join('')}
-            </tr>
-            <tr>
-              <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">Reserves &amp; Surplus</td>
-              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">${renderBsCell(b, "reserves")}</td>`).join('')}
-            </tr>
-            <tr>
-              <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; font-weight:600; white-space:nowrap;">Borrowings (Debt)</td>
-              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-weight:600; color:${b.borrowings === 'Nil' || b.borrowings === '0' ? '#16a34a' : '#0f172a'}; white-space:nowrap;">${renderBsCell(b, "borrowings")}</td>`).join('')}
-            </tr>
-            <tr>
-              <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">Other Liabilities</td>
-              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; color:#64748b; white-space:nowrap;">${renderBsCell(b, "otherLiabilities")}</td>`).join('')}
-            </tr>
-            <tr style="background:#fafafa;">
-              <td style="padding:10px 14px; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">Total Liabilities</td>
-              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${renderBsCell(b, "totalLiabilities")}</td>`).join('')}
-            </tr>
-            <tr>
-              <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">Fixed Assets</td>
-              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">${renderBsCell(b, "fixedAssets")}</td>`).join('')}
-            </tr>
-            <tr>
-              <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">Investments</td>
-              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">${renderBsCell(b, "investments")}</td>`).join('')}
-            </tr>
-            <tr>
-              <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">Other Assets</td>
-              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; color:#64748b; white-space:nowrap;">${renderBsCell(b, "otherAssets")}</td>`).join('')}
-            </tr>
-            <tr style="background:#fafafa;">
-              <td style="padding:10px 14px; font-weight:700; white-space:nowrap;">Total Assets</td>
-              ${cols.map(b => `<td style="padding:10px 12px; text-align:right; font-weight:700; white-space:nowrap;">${renderBsCell(b, "totalAssets")}</td>`).join('')}
-            </tr>
+            ${bsRowHtml("Equity Capital", "equityCapital")}
+            ${bsRowHtml("Reserves &amp; Surplus", "reserves")}
+            ${bsRowHtml("Borrowings (Debt)", "borrowings", { bold: true, colorFn: (v) => (v === "Nil" || v === "0" ? "#16a34a" : "#0f172a") })}
+            ${hasBsField("currentLiabilities") ? bsRowHtml("Current Liabilities", "currentLiabilities", { muted: true }) : ""}
+            ${hasBsField("payables") ? bsRowHtml("Trade Payables", "payables", { muted: true }) : ""}
+            ${bsRowHtml("Other Liabilities", "otherLiabilities", { muted: true })}
+            ${bsRowHtml("Total Liabilities", "totalLiabilities", { bold: true, bg: "#fafafa", border: "#e2e8f0" })}
+            ${bsRowHtml("Fixed Assets", "fixedAssets")}
+            ${bsRowHtml("Investments", "investments")}
+            ${hasBsField("currentAssets") ? bsRowHtml("Current Assets", "currentAssets", { muted: true }) : ""}
+            ${hasBsField("receivables") ? bsRowHtml("Trade Receivables", "receivables", { muted: true }) : ""}
+            ${hasBsField("inventory") ? bsRowHtml("Inventory", "inventory", { muted: true }) : ""}
+            ${hasBsField("cashAndBank") ? bsRowHtml("Cash &amp; Bank", "cashAndBank", { muted: true }) : ""}
+            ${bsRowHtml("Other Assets", "otherAssets", { muted: true })}
+            ${bsRowHtml("Total Assets", "totalAssets", { bold: true, bg: "#fafafa" })}
           </tbody>
         </table>
       </div>
@@ -1006,46 +986,39 @@ document.addEventListener("DOMContentLoaded", function () {
       });
     }
     const cols = cashFlows.slice(-6);
+    const hasCfField = (field) => cols.some((c) => c && c[field] !== undefined && c[field] !== null && c[field] !== "");
     const renderCfCell = (c, field) => {
       const raw = field === "netCash" ? (c.netCash ?? c.netCashFlow) : c[field];
       const txt = raw !== undefined && raw !== null && raw !== "" ? `₹ ${raw}` : "--";
       return escapeHtml(String(txt));
     };
+    const cfRowHtml = (label, field, opts = {}) => `
+      <tr${opts.bg ? ` style="background:${opts.bg};"` : ""}>
+        <th scope="row" style="padding:10px 14px; border-bottom:1px solid #f1f5f9; text-align:left; font-weight:${opts.bold ? "700" : "500"}; white-space:nowrap;">${label}</th>
+        ${cols.map((c) => {
+          const val = field === "netCash" ? (c.netCash ?? c.netCashFlow ?? "--") : c[field];
+          const col = typeof opts.colorFn === "function" ? opts.colorFn(val) : (opts.muted ? "#64748b" : "#0f172a");
+          return `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-weight:${opts.bold ? "700" : "400"}; color:${col}; white-space:nowrap;">${renderCfCell(c, field)}</td>`;
+        }).join("")}
+      </tr>`;
     return `
       <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
         <table class="stocks360-data-table" id="company-cashflow-table" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:620px;">
           <thead>
             <tr style="background:#f8fafc;">
-              <th style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:210px;">Activity</th>
-              ${cols.map(c => `<th style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${escapeHtml(String(c.year))}</th>`).join('')}
+              <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:210px;">Activity</th>
+              ${cols.map(c => `<th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${escapeHtml(String(c.year))}</th>`).join('')}
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; font-weight:600; color:#0f172a; white-space:nowrap;">Cash from Operating Activity (CFO)</td>
-              ${cols.map(c => {
-                const n = parseClientFilingNum(c.cfo);
-                const col = !isNaN(n) && n < 0 ? "#dc2626" : "#16a34a";
-                return `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-weight:600; color:${col}; white-space:nowrap;">${renderCfCell(c, "cfo")}</td>`;
-              }).join('')}
-            </tr>
-            <tr>
-              <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">Cash from Investing Activity (CFI)</td>
-              ${cols.map(c => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; color:#64748b; white-space:nowrap;">${renderCfCell(c, "cfi")}</td>`).join('')}
-            </tr>
-            <tr>
-              <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">Cash from Financing Activity (CFF)</td>
-              ${cols.map(c => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; color:#64748b; white-space:nowrap;">${renderCfCell(c, "cff")}</td>`).join('')}
-            </tr>
-            <tr style="background:#fafafa;">
-              <td style="padding:10px 14px; font-weight:700; white-space:nowrap;">Net Cash Flow</td>
-              ${cols.map(c => {
-                const val = c.netCash ?? c.netCashFlow ?? '--';
-                const n = parseClientFilingNum(val);
-                const col = !isNaN(n) && n < 0 ? "#dc2626" : "#0f172a";
-                return `<td style="padding:10px 12px; text-align:right; font-weight:700; color:${col}; white-space:nowrap;">${renderCfCell(c, "netCash")}</td>`;
-              }).join('')}
-            </tr>
+            ${cfRowHtml("Cash from Operating Activity (CFO)", "cfo", { bold: true, colorFn: (v) => { const n = parseClientFilingNum(v); return !isNaN(n) && n < 0 ? "#dc2626" : "#16a34a"; } })}
+            ${cfRowHtml("Cash from Investing Activity (CFI)", "cfi", { muted: true })}
+            ${cfRowHtml("Cash from Financing Activity (CFF)", "cff", { muted: true })}
+            ${hasCfField("capex") ? cfRowHtml("Capex (PPE &amp; Intangibles)", "capex", { muted: true }) : ""}
+            ${hasCfField("freeCashFlow") ? cfRowHtml("Free Cash Flow (FCF)", "freeCashFlow", { bold: true, colorFn: (v) => { const n = parseClientFilingNum(v); return !isNaN(n) && n < 0 ? "#dc2626" : "#16a34a"; } }) : ""}
+            ${hasCfField("dividendsPaid") ? cfRowHtml("Dividends Paid", "dividendsPaid", { muted: true }) : ""}
+            ${hasCfField("taxPaid") ? cfRowHtml("Direct Taxes Paid", "taxPaid", { muted: true }) : ""}
+            ${cfRowHtml("Net Cash Flow", "netCash", { bold: true, bg: "#fafafa", colorFn: (v) => { const n = parseClientFilingNum(v); return !isNaN(n) && n < 0 ? "#dc2626" : "#0f172a"; } })}
           </tbody>
         </table>
       </div>

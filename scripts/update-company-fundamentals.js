@@ -154,19 +154,24 @@ function toCrFromInr(val) {
   return isNaN(n) ? null : Math.round(n / 10000000);
 }
 
-function extractXbrlFact(xml, tags, ctxIds) {
+function extractXbrlRawFact(xml, tags, ctxIds) {
   const tagList = Array.isArray(tags) ? tags : [tags];
   for (const tag of tagList) {
     for (const ctx of ctxIds) {
       const re = new RegExp(`<[a-z0-9-]+:${tag}\\s+contextRef="${ctx}"[^>]*>([^<]+)<`, 'i');
       const m = xml.match(re);
       if (m && m[1] !== undefined) {
-        const v = toCrFromInr(m[1].trim());
-        if (v !== null) return v;
+        const n = parseFloat(m[1].trim());
+        if (!isNaN(n) && Number.isFinite(n)) return n;
       }
     }
   }
   return null;
+}
+
+function extractXbrlFact(xml, tags, ctxIds) {
+  const raw = extractXbrlRawFact(xml, tags, ctxIds);
+  return raw === null ? null : Math.round(raw / 10000000);
 }
 
 function formatXbrlYearLabel(isoDate) {
@@ -178,17 +183,8 @@ function formatXbrlYearLabel(isoDate) {
   return `${mo} ${m[1].slice(2)}`;
 }
 
-async function fetchAndParseNseXbrl(xbrlUrl) {
-  if (!xbrlUrl || !/^https:\/\/nsearchives\.nseindia\.(?:com|in)\/.+\.xml$/i.test(xbrlUrl)) return null;
-  const xml = await httpGetText(xbrlUrl, 25000);
-  if (!xml || xml.length < 1000) return null;
-
-  const oneIMatch = xml.match(/<xbrli:context id="OneI">[\s\S]*?<xbrli:instant>([^<]+)<\/xbrli:instant>/i);
-  const fourDMatch = xml.match(/<xbrli:context id="FourD">[\s\S]*?<xbrli:endDate>([^<]+)<\/xbrli:endDate>/i);
-  const bsPeriod = formatXbrlYearLabel(oneIMatch && oneIMatch[1]);
-  const cfPeriod = formatXbrlYearLabel((fourDMatch && fourDMatch[1]) || (oneIMatch && oneIMatch[1]));
-
-  const bsCtxs = ['OneI', 'PY_I', 'OneD', 'FourD'];
+function extractBalanceSheetForCtx(xml, bsCtxs, bsPeriod) {
+  if (!bsPeriod) return { row: null, debtToEquity: null };
   const eqCap = extractXbrlFact(xml, [
     'EquityShareCapital',
     'Capital',
@@ -233,20 +229,18 @@ async function fetchAndParseNseXbrl(xbrlUrl) {
     'TradePayables',
     'SundryCreditors'
   ], bsCtxs);
+  const currentAssets = extractXbrlFact(xml, ['CurrentAssets'], bsCtxs);
+  const currentLiabilities = extractXbrlFact(xml, ['CurrentLiabilities'], bsCtxs);
+  const cashEq = extractXbrlFact(xml, ['CashAndCashEquivalents'], bsCtxs);
+  const bankBal = extractXbrlFact(xml, ['BankBalanceOtherThanCashAndCashEquivalents'], bsCtxs);
+  const cashAndBank = (cashEq !== null || bankBal !== null) ? ((cashEq || 0) + (bankBal || 0)) : null;
 
-  const cfo = extractXbrlFact(xml, 'CashFlowsFromUsedInOperatingActivities', ['FourD', 'OneD']);
-  const cfi = extractXbrlFact(xml, 'CashFlowsFromUsedInInvestingActivities', ['FourD', 'OneD']);
-  const cff = extractXbrlFact(xml, 'CashFlowsFromUsedInFinancingActivities', ['FourD', 'OneD']);
-
-  const bsValid = bsPeriod && (eqCap !== null || totalAssets !== null);
-  const cfValid = cfPeriod && (cfo !== null || cfi !== null || cff !== null);
-  if (!bsValid && !cfValid) return null;
-
+  if (eqCap === null && totalAssets === null) return { row: null, debtToEquity: null };
   const totalEquity = (eqCap || 0) + (reserves || 0);
   const debtToEquity = totalEquity > 0 ? Number((totalBorrowings / totalEquity).toFixed(2)) : null;
 
   return {
-    balanceSheetRow: bsValid ? {
+    row: {
       year: bsPeriod,
       equityCapital: formatInr(eqCap || 0),
       reserves: formatInr(reserves || 0),
@@ -259,17 +253,151 @@ async function fetchAndParseNseXbrl(xbrlUrl) {
       totalAssets: formatInr(totalAssets || 0),
       ...(receivables !== null ? { receivables: formatInr(receivables) } : {}),
       ...(inventory !== null ? { inventory: formatInr(inventory) } : {}),
-      ...(payables !== null ? { payables: formatInr(payables) } : {})
-    } : null,
+      ...(payables !== null ? { payables: formatInr(payables) } : {}),
+      ...(currentAssets !== null ? { currentAssets: formatInr(currentAssets) } : {}),
+      ...(currentLiabilities !== null ? { currentLiabilities: formatInr(currentLiabilities) } : {}),
+      ...(cashAndBank !== null ? { cashAndBank: formatInr(cashAndBank) } : {})
+    },
+    debtToEquity
+  };
+}
+
+function parseNseXbrlXml(xml) {
+  if (!xml || xml.length < 1000) return null;
+
+  const oneIMatch = xml.match(/<xbrli:context id="OneI">[\s\S]*?<xbrli:instant>([^<]+)<\/xbrli:instant>/i);
+  const pyIMatch = xml.match(/<xbrli:context id="PY_I">[\s\S]*?<xbrli:instant>([^<]+)<\/xbrli:instant>/i);
+  const fourDMatch = xml.match(/<xbrli:context id="FourD">[\s\S]*?<xbrli:startDate>([^<]+)<\/xbrli:startDate>[\s\S]*?<xbrli:endDate>([^<]+)<\/xbrli:endDate>/i);
+  const oneDMatch = xml.match(/<xbrli:context id="OneD">[\s\S]*?<xbrli:endDate>([^<]+)<\/xbrli:endDate>/i);
+
+  const bsPeriod = formatXbrlYearLabel(oneIMatch && oneIMatch[1]);
+  const pyBsPeriod = formatXbrlYearLabel(pyIMatch && pyIMatch[1]);
+  const cfPeriod = formatXbrlYearLabel((fourDMatch && fourDMatch[2]) || (oneDMatch && oneDMatch[1]) || (oneIMatch && oneIMatch[1]));
+
+  const reportingQuarterMatch = xml.match(/:ReportingQuarter[^>]*>([^<]+)</i);
+  const reportingQuarter = reportingQuarterMatch ? reportingQuarterMatch[1].trim() : '';
+  let isFullYearFourD = /^Yearly$/i.test(reportingQuarter);
+  if (!isFullYearFourD && fourDMatch && fourDMatch[1] && fourDMatch[2]) {
+    const startMs = Date.parse(fourDMatch[1]);
+    const endMs = Date.parse(fourDMatch[2]);
+    if (Number.isFinite(startMs) && Number.isFinite(endMs)) {
+      isFullYearFourD = ((endMs - startMs) / 86400000) >= 300;
+    }
+  }
+  if (!isFullYearFourD && fourDMatch && fourDMatch[2]) {
+    const r4 = extractXbrlRawFact(xml, ['RevenueFromOperations', 'Income'], ['FourD']);
+    const r1 = extractXbrlRawFact(xml, ['RevenueFromOperations', 'Income'], ['OneD']);
+    if (r4 !== null && r1 !== null && r4 > r1 * 2.2) {
+      isFullYearFourD = true;
+    }
+  }
+
+  const bsCur = extractBalanceSheetForCtx(xml, ['OneI', 'OneD', 'FourD'], bsPeriod);
+  const bsPrior = (pyBsPeriod && pyBsPeriod !== bsPeriod)
+    ? extractBalanceSheetForCtx(xml, ['PY_I'], pyBsPeriod)
+    : { row: null, debtToEquity: null };
+
+  const cfCtxs = ['FourD', 'OneD'];
+  const cfo = extractXbrlFact(xml, 'CashFlowsFromUsedInOperatingActivities', cfCtxs);
+  const cfi = extractXbrlFact(xml, 'CashFlowsFromUsedInInvestingActivities', cfCtxs);
+  const cff = extractXbrlFact(xml, 'CashFlowsFromUsedInFinancingActivities', cfCtxs);
+  const capexPpe = extractXbrlFact(xml, ['PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities', 'PurchaseOfPropertyPlantAndEquipment'], cfCtxs);
+  const capexIntang = extractXbrlFact(xml, ['PurchaseOfIntangibleAssetsClassifiedAsInvestingActivities'], cfCtxs);
+  const capexTotal = (capexPpe !== null || capexIntang !== null) ? (Math.abs(capexPpe || 0) + Math.abs(capexIntang || 0)) : null;
+  const freeCashFlow = (cfo !== null && capexTotal !== null) ? (cfo - capexTotal) : null;
+  const dividendsPaid = extractXbrlFact(xml, ['DividendsPaidClassifiedAsFinancingActivities'], cfCtxs);
+  const taxPaid = extractXbrlFact(xml, ['IncomeTaxesPaidRefundClassifiedAsOperatingActivities'], cfCtxs);
+
+  let annualPnlRow = null;
+  if (isFullYearFourD && cfPeriod) {
+    const pnlCtxs = ['FourD'];
+    const sales = extractXbrlFact(xml, ['RevenueFromOperations', 'Income'], pnlCtxs);
+    const otherIncome = extractXbrlFact(xml, ['OtherIncome'], pnlCtxs);
+    const mat1 = extractXbrlFact(xml, ['CostOfMaterialsConsumed'], pnlCtxs);
+    const mat2 = extractXbrlFact(xml, ['PurchasesOfStockInTrade'], pnlCtxs);
+    const mat3 = extractXbrlFact(xml, ['ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade'], pnlCtxs);
+    const materialCost = (mat1 !== null || mat2 !== null || mat3 !== null) ? ((mat1 || 0) + (mat2 || 0) + (mat3 || 0)) : null;
+    const employeeCost = extractXbrlFact(xml, ['EmployeeBenefitExpense'], pnlCtxs);
+    const otherExpenses = extractXbrlFact(xml, ['OtherExpenses'], pnlCtxs);
+    const depreciation = extractXbrlFact(xml, ['DepreciationDepletionAndAmortisationExpense', 'DepreciationAndAmortisationExpense'], pnlCtxs);
+    const interest = extractXbrlFact(xml, ['FinanceCosts', 'InterestExpense'], pnlCtxs);
+    const totalExpenses = extractXbrlFact(xml, ['Expenses'], pnlCtxs);
+    const exceptional = extractXbrlFact(xml, ['ExceptionalItemsBeforeTax'], pnlCtxs);
+    const pbt = extractXbrlFact(xml, ['ProfitBeforeTax', 'ProfitBeforeExceptionalItemsAndTax'], pnlCtxs);
+    const curTax = extractXbrlFact(xml, ['CurrentTax'], pnlCtxs);
+    const defTax = extractXbrlFact(xml, ['DeferredTax'], pnlCtxs);
+    const tax = extractXbrlFact(xml, ['TaxExpense'], pnlCtxs) ?? ((curTax !== null || defTax !== null) ? ((curTax || 0) + (defTax || 0)) : null);
+    const netProfit = extractXbrlFact(xml, ['ProfitLossForPeriod', 'ProfitLossForPeriodFromContinuingOperations'], pnlCtxs);
+    const epsRaw = extractXbrlRawFact(xml, [
+      'DilutedEarningsLossPerShareFromContinuingAndDiscontinuedOperations',
+      'DilutedEarningsLossPerShareFromContinuingOperations',
+      'BasicEarningsLossPerShareFromContinuingAndDiscontinuedOperations',
+      'BasicEarningsLossPerShareFromContinuingOperations'
+    ], pnlCtxs);
+
+    if (sales !== null && sales > 0 && netProfit !== null) {
+      let opExpenses = null;
+      if (totalExpenses !== null) {
+        opExpenses = totalExpenses - (interest || 0) - (depreciation || 0);
+      } else if (materialCost !== null || employeeCost !== null || otherExpenses !== null) {
+        opExpenses = (materialCost || 0) + (employeeCost || 0) + (otherExpenses || 0);
+      }
+      const operatingProfit = opExpenses !== null
+        ? (sales - opExpenses)
+        : (pbt !== null ? (pbt + (interest || 0) + (depreciation || 0) - (otherIncome || 0)) : netProfit);
+      const opm = sales > 0 ? `${((operatingProfit / sales) * 100).toFixed(1)}%` : '0.0%';
+      const taxPct = (pbt !== null && pbt > 0 && tax !== null) ? `${((tax / pbt) * 100).toFixed(1)}%` : null;
+
+      annualPnlRow = {
+        year: cfPeriod,
+        sales: formatInr(sales),
+        expenses: formatInr(opExpenses !== null ? opExpenses : Math.max(0, sales - operatingProfit)),
+        operatingProfit: formatInr(operatingProfit),
+        opm,
+        ...(otherIncome !== null ? { otherIncome: formatInr(otherIncome) } : {}),
+        ...(materialCost !== null ? { materialCost: formatInr(materialCost) } : {}),
+        ...(employeeCost !== null ? { employeeCost: formatInr(employeeCost) } : {}),
+        ...(otherExpenses !== null ? { otherExpenses: formatInr(otherExpenses) } : {}),
+        ...(depreciation !== null ? { depreciation: formatInr(depreciation) } : {}),
+        ...(interest !== null ? { interest: formatInr(interest) } : {}),
+        ...(exceptional !== null && exceptional !== 0 ? { exceptionalItems: formatInr(exceptional) } : {}),
+        ...(pbt !== null ? { pbt: formatInr(pbt) } : {}),
+        ...(tax !== null ? { tax: formatInr(tax) } : {}),
+        ...(taxPct !== null ? { taxPct } : {}),
+        netProfit: formatInr(netProfit),
+        eps: epsRaw !== null ? `₹${Number(epsRaw.toFixed(2))}` : '--',
+        xbrlDetailed: true
+      };
+    }
+  }
+
+  const bsValid = Boolean(bsCur.row);
+  const cfValid = cfPeriod && (cfo !== null || cfi !== null || cff !== null);
+  if (!bsValid && !cfValid && !annualPnlRow) return null;
+
+  return {
+    balanceSheetRow: bsCur.row,
+    priorBalanceSheetRow: bsPrior.row,
     cashFlowRow: cfValid ? {
       year: cfPeriod,
       cfo: formatInr(cfo || 0),
       cfi: formatInr(cfi || 0),
       cff: formatInr(cff || 0),
-      netCash: formatInr((cfo || 0) + (cfi || 0) + (cff || 0))
+      netCash: formatInr((cfo || 0) + (cfi || 0) + (cff || 0)),
+      ...(capexTotal !== null ? { capex: formatInr(-capexTotal) } : {}),
+      ...(freeCashFlow !== null ? { freeCashFlow: formatInr(freeCashFlow) } : {}),
+      ...(dividendsPaid !== null ? { dividendsPaid: formatInr(dividendsPaid) } : {}),
+      ...(taxPaid !== null ? { taxPaid: formatInr(taxPaid) } : {})
     } : null,
-    debtToEquity
+    annualPnlRow,
+    debtToEquity: bsCur.debtToEquity
   };
+}
+
+async function fetchAndParseNseXbrl(xbrlUrl) {
+  if (!xbrlUrl || !/^https:\/\/nsearchives\.nseindia\.(?:com|in)\/.+\.xml$/i.test(xbrlUrl)) return null;
+  const xml = await httpGetText(xbrlUrl, 25000);
+  return parseNseXbrlXml(xml);
 }
 
 async function fetchNseCorpInfo(symbol) {
@@ -376,7 +504,8 @@ function updateRollingAnnualPnl(profile) {
       const e = parseFilingNumber(r.eps);
       if (Number.isFinite(e)) { eps += e; validEps++; }
     }
-    if (s > 0) {
+    const existingFy = byYear.get(fyLabel);
+    if (s > 0 && !(existingFy && existingFy.xbrlDetailed)) {
       byYear.set(fyLabel, {
         year: fyLabel,
         sales: formatInr(Math.round(s)),
@@ -389,7 +518,7 @@ function updateRollingAnnualPnl(profile) {
     }
   }
   const fySort = (lbl) => { const m = String(lbl).match(/(\d{2})$/); return m ? 2000 + parseInt(m[1], 10) : 0; };
-  const fiscalYears = Array.from(byYear.values()).sort((a, b) => fySort(a.year) - fySort(b.year)).slice(-3);
+  const fiscalYears = Array.from(byYear.values()).sort((a, b) => fySort(a.year) - fySort(b.year)).slice(-6);
   const last4 = qr.slice(-4);
   let ts = 0, top = 0, tpat = 0, teps = 0, tve = 0;
   for (const r of last4) {
@@ -859,11 +988,28 @@ async function run() {
         if (xbrlData) {
           if (xbrlData.balanceSheetRow) {
             if (!Array.isArray(profile.balanceSheet)) profile.balanceSheet = [];
-            const idxBs = profile.balanceSheet.findIndex((r) => r.year === xbrlData.balanceSheetRow.year);
-            if (idxBs >= 0) profile.balanceSheet[idxBs] = xbrlData.balanceSheetRow;
-            else profile.balanceSheet.push(xbrlData.balanceSheetRow);
+            const upsertBs = (bsRow) => {
+              if (!bsRow) return;
+              const idxBs = profile.balanceSheet.findIndex((r) => r.year === bsRow.year);
+              if (idxBs >= 0) profile.balanceSheet[idxBs] = bsRow;
+              else profile.balanceSheet.push(bsRow);
+            };
+            upsertBs(xbrlData.balanceSheetRow);
+            if (xbrlData.priorBalanceSheetRow) upsertBs(xbrlData.priorBalanceSheetRow);
             profile.balanceSheet.sort((a, b) => periodSortKey(a.year) - periodSortKey(b.year));
             if (profile.balanceSheet.length > 6) profile.balanceSheet = profile.balanceSheet.slice(-6);
+            changed = true;
+          }
+          if (xbrlData.annualPnlRow) {
+            if (!Array.isArray(profile.annualPnl)) profile.annualPnl = [];
+            const ttmRow = profile.annualPnl.find((r) => r && r.year === 'TTM') || null;
+            const fyRows = profile.annualPnl.filter((r) => r && r.year && r.year !== 'TTM');
+            const idxFy = fyRows.findIndex((r) => r.year === xbrlData.annualPnlRow.year);
+            if (idxFy >= 0) fyRows[idxFy] = xbrlData.annualPnlRow;
+            else fyRows.push(xbrlData.annualPnlRow);
+            fyRows.sort((a, b) => periodSortKey(a.year) - periodSortKey(b.year));
+            const trimmedFy = fyRows.length > 6 ? fyRows.slice(-6) : fyRows;
+            profile.annualPnl = ttmRow ? [...trimmedFy, ttmRow] : trimmedFy;
             changed = true;
           }
           if (xbrlData.cashFlowRow) {
@@ -960,7 +1106,15 @@ async function run() {
   console.log(`======================================================`);
 }
 
-run().catch((err) => {
-  console.error('NSE fundamentals sync notice:', err.message);
-  process.exit(0);
-});
+if (require.main === module) {
+  run().catch((err) => {
+    console.error('NSE fundamentals sync notice:', err.message);
+    process.exit(0);
+  });
+}
+
+module.exports = {
+  parseNseXbrlXml,
+  fetchAndParseNseXbrl,
+  updateRollingAnnualPnl
+};
