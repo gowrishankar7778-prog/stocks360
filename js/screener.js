@@ -1050,6 +1050,8 @@ const StocksScreener = (function () {
     currentratio: "currentRatio",
     sales3y: "salesCagr3y", salescagr3y: "salesCagr3y",
     profit3y: "profitCagr3y", profitcagr3y: "profitCagr3y",
+    evebitda: "evToEbitda", pfcf: "priceToFcf", pricetofcf: "priceToFcf",
+    debtebitda: "debtToEbitda", debttoebitda: "debtToEbitda",
     debt: "debtToEquity", debtequity: "debtToEquity", de: "debtToEquity",
     rsi: "rsi14", adx: "adx14", macd: "macdHist", atr: "atrPct",
     stoch: "stochK", roc: "roc14", bb: "bbPct",

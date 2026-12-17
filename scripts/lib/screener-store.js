@@ -237,6 +237,24 @@ const SCREENER_METRIC_DEFINITIONS = {
     category: 'fundamental',
     description: '3-Year Compounded Annual Net Profit Growth % across annual XBRL statements.'
   },
+  evToEbitda: {
+    label: 'EV / EBITDA (x)',
+    unit: 'x',
+    category: 'valuation',
+    description: 'Enterprise Value (Market Cap + Borrowings - Cash & Bank) divided by Operating Profit (EBITDA).'
+  },
+  priceToFcf: {
+    label: 'Price to FCF (P/FCF)',
+    unit: 'x',
+    category: 'valuation',
+    description: 'Market Capitalization divided by Free Cash Flow.'
+  },
+  debtToEbitda: {
+    label: 'Debt / EBITDA (x)',
+    unit: 'x',
+    category: 'fundamental',
+    description: 'Total Borrowings divided by annual Operating Profit (EBITDA) from NSE XBRL.'
+  },
   high52: {
     label: '52-Week High',
     unit: '₹',
@@ -825,6 +843,7 @@ function buildCompactIndex(stocks, lastUpdatedLabel) {
       'ttmPatCr', 'bookValue', 'roePct', 'rocePct', 'debtToEquity', 'promoterPct',
       'opmPct', 'npmPct', 'salesGrowthPct', 'profitGrowthPct', 'ocfCr',
       'freeCashFlowCr', 'interestCoverage', 'currentRatio', 'salesCagr3y', 'profitCagr3y',
+      'evToEbitda', 'priceToFcf', 'debtToEbitda',
       'assetTurnover', 'fixedAssetTurnover', 'cfoToPat',
       'debtorDays', 'inventoryDays', 'payableDays', 'cashConversionCycle',
       'fiiPct', 'diiPct', 'promoterChangeQoq',
@@ -850,6 +869,9 @@ function buildCompactIndex(stocks, lastUpdatedLabel) {
     }
     if (typeof out.marketCapCr === 'number' && typeof out.ocfCr === 'number' && out.ocfCr > 0) {
       out.priceToOcf = Number((out.marketCapCr / out.ocfCr).toFixed(2));
+    }
+    if (typeof out.marketCapCr === 'number' && typeof out.freeCashFlowCr === 'number' && out.freeCashFlowCr > 0) {
+      out.priceToFcf = Number((out.marketCapCr / out.freeCashFlowCr).toFixed(2));
     }
     if (typeof out.pe === 'number' && out.pe > 0 && typeof out.profitGrowthPct === 'number' && out.profitGrowthPct > 0) {
       out.pegRatio = Number((out.pe / out.profitGrowthPct).toFixed(2));

@@ -122,11 +122,26 @@ function main() {
     const annualNonTtm = annual.filter((r) => r && r.year && !/^ttm$/i.test(String(r.year).trim()));
     const latestAnnual = annualNonTtm[annualNonTtm.length - 1] || null;
     const latestBs = bsList[bsList.length - 1] || null;
-    if (latestBs) {
-      const curA = parseNum(latestBs.currentAssets);
-      const curL = parseNum(latestBs.currentLiabilities);
+    let bsCurRow = null;
+    for (let i = bsList.length - 1; i >= 0; i--) {
+      const r = bsList[i];
+      if (r && r.currentAssets !== undefined && r.currentLiabilities !== undefined) {
+        bsCurRow = r;
+        break;
+      }
+    }
+    if (bsCurRow) {
+      const curA = parseNum(bsCurRow.currentAssets);
+      const curL = parseNum(bsCurRow.currentLiabilities);
       if (curA !== null && curL !== null && curL > 0) {
         s.currentRatio = Number((curA / curL).toFixed(2));
+      }
+    }
+    let bsCashRow = null;
+    for (let i = bsList.length - 1; i >= 0; i--) {
+      if (bsList[i] && bsList[i].cashAndBank !== undefined) {
+        bsCashRow = bsList[i];
+        break;
       }
     }
     if (latestAnnual) {
@@ -135,6 +150,15 @@ function main() {
       const intVal = parseNum(latestAnnual.interest);
       if (opProf !== null && intVal !== null && intVal > 0) {
         s.interestCoverage = Number(((opProf - depVal) / intVal).toFixed(2));
+      }
+      if (latestAnnual.xbrlDetailed && opProf !== null && opProf > 0) {
+        const debtVal = parseNum((bsCashRow || latestBs) && (bsCashRow || latestBs).borrowings) || 0;
+        const cashVal = parseNum(bsCashRow && bsCashRow.cashAndBank) || 0;
+        s.debtToEbitda = Number((debtVal / opProf).toFixed(2));
+        if (typeof s.marketCapCr === "number" && s.marketCapCr > 0) {
+          const ev = s.marketCapCr + debtVal - cashVal;
+          s.evToEbitda = Number((ev / opProf).toFixed(2));
+        }
       }
     }
     if (annualNonTtm.length >= 4) {
