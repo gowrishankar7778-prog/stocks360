@@ -398,7 +398,7 @@
     const rowsHtml = mine.map((s) => `
       <tr style="border-bottom:1px solid #e2e8f0;">
         <td style="padding:11px 12px;">
-          <a href="screener.html?screenId=${encodeURIComponent(s.id)}" style="color:#1d4ed8; font-weight:700; text-decoration:none;">
+          <a href="screener.html?screenId=${encodeURIComponent(s.id)}&from=profile" style="color:#1d4ed8; font-weight:700; text-decoration:none;">
             ${esc(s.name || "Untitled Screener")}
           </a>
         </td>
@@ -409,7 +409,7 @@
           </span>
         </td>
         <td style="padding:11px 12px; text-align:right; white-space:nowrap;">
-          <a href="screener.html?screenId=${encodeURIComponent(s.id)}" style="color:#1d4ed8; font-weight:700; font-size:0.82rem; text-decoration:none; margin-right:10px;">Run</a>
+          <a href="screener.html?screenId=${encodeURIComponent(s.id)}&from=profile" style="color:#1d4ed8; font-weight:700; font-size:0.82rem; text-decoration:none; margin-right:10px;">Run</a>
           <button type="button" class="profile-delete-screener" data-screen-id="${esc(s.id)}" aria-label="Delete ${esc(s.name || "screener")}" style="background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; border-radius:6px; padding:4px 10px; font-size:0.78rem; font-weight:700; cursor:pointer;">Delete</button>
         </td>
       </tr>

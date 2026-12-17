@@ -145,7 +145,33 @@ const StocksScreener = (function () {
 
     const params = new URLSearchParams(window.location.search);
     const screenIdParam = params.get("screenId");
+    const fromProfileParam = params.get("from") === "profile";
+
+    const enterCleanSavedScreenMode = () => {
+      const intro = document.querySelector(".screener-header-intro");
+      const tabsBar = document.querySelector(".screener-tabs-bar");
+      if (intro) {
+        intro.hidden = true;
+        intro.setAttribute("hidden", "");
+      }
+      if (tabsBar) {
+        tabsBar.hidden = true;
+        tabsBar.setAttribute("hidden", "");
+      }
+      document.querySelectorAll(".screener-panel").forEach((panel) => {
+        panel.hidden = true;
+        panel.setAttribute("hidden", "");
+      });
+      const backLink = document.getElementById("screener-back-home");
+      if (backLink && (fromProfileParam || (document.referrer && document.referrer.includes("profile.html")))) {
+        backLink.href = "profile.html";
+        backLink.textContent = "Go Back to Profile";
+        backLink.setAttribute("aria-label", "Go back to your profile");
+      }
+    };
+
     if (screenIdParam) {
+      enterCleanSavedScreenMode();
       let ranParamScreen = false;
       const tryRunParamScreen = () => {
         if (ranParamScreen) return true;
@@ -155,6 +181,11 @@ const StocksScreener = (function () {
         if (found) {
           ranParamScreen = true;
           renderScreenerResults(found);
+          const titleEl = document.getElementById("screener-results-title");
+          if (titleEl) {
+            titleEl.setAttribute("tabindex", "-1");
+            setTimeout(() => { try { titleEl.focus(); } catch (_) {} }, 50);
+          }
           return true;
         }
         return false;
@@ -181,6 +212,10 @@ const StocksScreener = (function () {
     // Check hash for direct tab navigation
     const handleHashNavigation = () => {
       const hash = window.location.hash;
+      if (screenIdParam && !hash) {
+        enterCleanSavedScreenMode();
+        return;
+      }
       if (hash === "#tab-manual") {
         switchTab("manual");
       } else if (hash === "#tab-explore" || hash === "#tab-saved" || hash === "#my-screens") {
@@ -861,17 +896,28 @@ const StocksScreener = (function () {
       )
       .join("");
 
+    const urlParams = new URLSearchParams(window.location.search);
+    const openedFromProfile = urlParams.get("from") === "profile";
+    const curAuthUser = (typeof StocksAuth !== "undefined" && typeof StocksAuth.getCurrentUser === "function") ? StocksAuth.getCurrentUser() : null;
+    const isAlreadySavedByMe = Boolean(
+      screenObj &&
+      screenObj.id &&
+      savedScreenersCache.some((s) => s && s.id === screenObj.id && (!curAuthUser || !s.userId || s.userId === curAuthUser.uid))
+    );
+    const hideSaveAndCommunityBadge = openedFromProfile || isAlreadySavedByMe;
+
     resultsContainer.innerHTML = `
       <div class="results-header-box" style="margin-bottom: 18px; padding: 18px; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
         <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
           <div>
+            ${hideSaveAndCommunityBadge ? "" : `
             <div style="display:flex; align-items:center; gap:8px;">
               <span class="badge ${screenObj.isPublic ? "badge-success" : "badge-neutral"}" style="font-size:0.75rem;">
                 ${screenObj.isPublic ? "Public Community Screen" : "Private Screen"}
               </span>
               <span style="font-size:0.82rem; color:#64748b;">Created by <strong>${escapeHtml(screenObj.author || "Learner")}</strong></span>
-            </div>
-            <h2 id="screener-results-title" style="margin-top:6px; font-size:1.45rem; color:#0f172a;">${escapeHtml(screenObj.name)}</h2>
+            </div>`}
+            <h2 id="screener-results-title" style="margin-top:${hideSaveAndCommunityBadge ? "0" : "6px"}; font-size:1.45rem; color:#0f172a;">${escapeHtml(screenObj.name)}</h2>
             ${screenObj.description ? `<p style="color:#475569; font-size:0.95rem; margin-top:4px;">${escapeHtml(screenObj.description)}</p>` : ""}
           </div>
           
@@ -882,9 +928,10 @@ const StocksScreener = (function () {
             <button type="button" class="btn-secondary" id="btn-audio-read-results" aria-label="Listen to screener results summary">
               Read Results Aloud
             </button>
+            ${hideSaveAndCommunityBadge ? "" : `
             <button type="button" class="btn-primary" id="btn-save-as-mine">
               Save to My Screens
-            </button>
+            </button>`}
           </div>
         </div>
 
