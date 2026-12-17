@@ -53,7 +53,7 @@ async function curlGet(url, timeoutMs = 22000) {
     await curlExec([
       "-s", "-L", "--compressed", "-c", CURL_COOKIE_JAR,
       "-A", NSE_HEADERS["User-Agent"],
-      "https://www.nseindia.com/", "-o", process.platform === "win32" ? "NUL" : "/dev/null"
+      "https://www.nseindia.com/"
     ], 15000);
   }
   return curlExec([
@@ -64,16 +64,13 @@ async function curlGet(url, timeoutMs = 22000) {
   ], timeoutMs);
 }
 
-function httpGet(url, timeoutMs = 20000, hops = 0) {
+function httpGetRaw(url, timeoutMs = 20000, hops = 0) {
   return new Promise((resolve) => {
     let settled = false;
-    const done = async (val) => {
+    const done = (val) => {
       if (!settled) {
         settled = true;
         clearTimeout(hardTimer);
-        if (!val && hops === 0) {
-          return resolve(await curlGet(url, timeoutMs));
-        }
         resolve(val);
       }
     };
@@ -95,7 +92,7 @@ function httpGet(url, timeoutMs = 20000, hops = 0) {
         res.resume();
         clearTimeout(hardTimer);
         settled = true;
-        return resolve(httpGet(new URL(res.headers.location, url).toString(), timeoutMs, hops + 1));
+        return resolve(httpGetRaw(new URL(res.headers.location, url).toString(), timeoutMs, hops + 1));
       }
       let body = "";
       res.on("data", (c) => { body += c; });
@@ -105,6 +102,12 @@ function httpGet(url, timeoutMs = 20000, hops = 0) {
     req.on("error", () => done(""));
     req.on("timeout", () => { req.destroy(); done(""); });
   });
+}
+
+async function httpGet(url, timeoutMs = 20000) {
+  const txt = await httpGetRaw(url, timeoutMs, 0);
+  if (txt) return txt;
+  return curlGet(url, timeoutMs);
 }
 
 async function httpGetJson(url) {
