@@ -25,22 +25,6 @@
     return val.toLocaleString("en-IN");
   }
 
-  function fmtQoqBadge(h) {
-    const q = h && typeof h.qoqChange === "number" ? h.qoqChange : null;
-    if (q !== null) {
-      const color = q > 0 ? "#15803d" : (q < 0 ? "#b91c1c" : "#64748b");
-      const sign = q > 0 ? "+" : "";
-      return `<span style="color:${color}; font-weight:700;">${sign}${q.toFixed(2)}%</span>`;
-    }
-    if (h && h.activeInLatest && h.isNewEntry) {
-      return `<span style="display:inline-block; padding:1px 6px; border-radius:4px; background:#eff6ff; color:#1d4ed8; font-size:0.74rem; font-weight:700;">New</span>`;
-    }
-    if (h && h.activeInLatest) {
-      return `<span style="color:#64748b; font-weight:600;" title="Prior quarter shareholding history unavailable" aria-label="Prior quarter history unavailable">--</span>`;
-    }
-    return `<span style="display:inline-block; padding:1px 6px; border-radius:4px; background:#fef3c7; color:#92400e; font-size:0.74rem; font-weight:700;">&lt;1%</span>`;
-  }
-
   let dataset = null;
   let activeInvestorId = null;
   let showAllInvestors = false;
@@ -88,24 +72,19 @@
         </div>
 
         <div class="table-responsive-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
-          <table class="stocks360-data-table" aria-label="${escapeHtml(inv.name)} disclosed equity holdings" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:760px;">
+          <table class="stocks360-data-table" aria-label="${escapeHtml(inv.name)} disclosed equity holdings" style="width:100%; border-collapse:collapse; font-size:0.86rem; min-width:620px;">
             <thead>
               <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-size:0.75rem; text-transform:uppercase;">
                 <th scope="col" style="padding:10px 12px; text-align:left;">Stock Name</th>
                 <th scope="col" style="padding:10px 12px; text-align:right;">Latest Stake %</th>
-                <th scope="col" style="padding:10px 12px; text-align:right;">QoQ Change</th>
                 <th scope="col" style="padding:10px 12px; text-align:right;">Approx. Shares</th>
                 <th scope="col" style="padding:10px 12px; text-align:right;">Est. Value (&#8377; Cr)</th>
                 <th scope="col" style="padding:10px 12px; text-align:right;">Last Trading Day CMP (&#8377;)</th>
-                <th scope="col" style="padding:10px 12px; text-align:center;">10Q History</th>
               </tr>
             </thead>
             <tbody>
               ${holdings.map((h, idx) => {
                 const bg = idx % 2 === 0 ? "#ffffff" : "#f8fafc";
-                const rowId = `si-10q-${escapeHtml(inv.id)}-${escapeHtml(h.symbol)}`;
-                const qs = Array.isArray(h.quarters) ? h.quarters : [];
-                const hist = Array.isArray(h.history) ? h.history : [];
                 return `
                   <tr style="background:${bg}; border-bottom:1px solid #f1f5f9;">
                     <td style="padding:10px 12px; font-weight:700;">
@@ -122,36 +101,9 @@
                         ? `<div style="font-size:0.7rem; color:#64748b; font-weight:500;">Last &ge;1%: ${escapeHtml(h.asOfQuarter)}${typeof h.lastDisclosedPct === "number" ? ` (${h.lastDisclosedPct.toFixed(2)}%)` : ""}</div>`
                         : ""}
                     </td>
-                    <td style="padding:10px 12px; text-align:right; white-space:nowrap;">${fmtQoqBadge(h)}</td>
                     <td style="padding:10px 12px; text-align:right; color:#334155; font-weight:600; white-space:nowrap;">${fmtInt(h.approxShares)}</td>
                     <td style="padding:10px 12px; text-align:right; color:#0f172a; font-weight:700; white-space:nowrap;">${h.estValueCr !== null ? `&#8377; ${fmtInr(h.estValueCr)}` : "--"}</td>
                     <td style="padding:10px 12px; text-align:right; color:#0f172a; font-weight:700; white-space:nowrap;">${h.cmp !== null ? `&#8377; ${fmtInr(h.cmp)}` : "--"}</td>
-                    <td style="padding:10px 12px; text-align:center; white-space:nowrap;">
-                      <button type="button" class="si-10q-toggle-btn" data-target="${rowId}" data-stock-name="${escapeHtml(h.name)}" aria-label="View 10-quarter history for ${escapeHtml(h.name)}" aria-expanded="false" aria-controls="${rowId}" style="padding:5px 10px; font-size:0.76rem; font-weight:700; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; cursor:pointer;">
-                        View 10Q
-                      </button>
-                    </td>
-                  </tr>
-                  <tr id="${rowId}" hidden style="background:#f8fafc; border-bottom:1px solid #e2e8f0;">
-                    <td colspan="7" style="padding:12px 14px;">
-                      <div style="font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:8px;">
-                        Rolling ${qs.length}-Quarter Stake History &mdash; ${escapeHtml(h.name)} (${escapeHtml(h.symbol)})
-                      </div>
-                      <div style="overflow-x:auto;">
-                        <table aria-label="Rolling ${qs.length}-Quarter Stake History for ${escapeHtml(h.name)} (${escapeHtml(h.symbol)})" style="width:100%; border-collapse:collapse; font-size:0.8rem; background:#ffffff; border:1px solid #e2e8f0; border-radius:6px;">
-                          <thead>
-                            <tr style="background:#f1f5f9;">
-                              ${qs.map((q) => `<th scope="col" style="padding:6px 10px; text-align:right; color:#475569; font-weight:700; white-space:nowrap;">${escapeHtml(q)}</th>`).join("")}
-                            </tr>
-                          </thead>
-                          <tbody>
-                            <tr>
-                              ${hist.map((val) => `<td style="padding:7px 10px; text-align:right; font-weight:700; color:${val !== null && val >= 1 ? "#0f172a" : "#94a3b8"}; white-space:nowrap;">${val !== null ? `${val.toFixed(2)}%` : "--"}</td>`).join("")}
-                            </tr>
-                          </tbody>
-                        </table>
-                      </div>
-                    </td>
                   </tr>
                 `;
               }).join("")}
@@ -226,21 +178,6 @@
       : null;
 
     portEl.innerHTML = activeInv ? renderInvestorPortfolio(activeInv) : "";
-
-    portEl.querySelectorAll(".si-10q-toggle-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const targetId = btn.getAttribute("data-target");
-        const stockName = btn.getAttribute("data-stock-name") || "this stock";
-        const row = targetId ? document.getElementById(targetId) : null;
-        if (!row) return;
-        const expanded = btn.getAttribute("aria-expanded") === "true";
-        const nextExpanded = !expanded;
-        btn.setAttribute("aria-expanded", nextExpanded ? "true" : "false");
-        btn.setAttribute("aria-label", `${nextExpanded ? "Hide" : "View"} 10-quarter history for ${stockName}`);
-        btn.textContent = nextExpanded ? "Hide 10Q" : "View 10Q";
-        row.hidden = !nextExpanded;
-      });
-    });
 
     if (focusHeading) {
       const heading = document.getElementById("investor-detail-heading");
