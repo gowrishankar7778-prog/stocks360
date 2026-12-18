@@ -3093,7 +3093,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
     }
 
     if (url.pathname === '/api/market-ai-pulse') {
-      const nowMs = Date.now();
+      const nowParam = Number(url.searchParams.get('now'));
+      const nowMs = (Number.isFinite(nowParam) && nowParam > 1e12) ? nowParam : Date.now();
       const getIstSlotStart = (tsMs, isIntradayMode) => {
         if (!isIntradayMode) {
           const s15 = 15 * 60 * 1000;
@@ -4028,15 +4029,22 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
               if (!adminChatId) return;
 
               const label = mode === 'morning' ? 'Morning Market Outlook' : 'Market Snapshot';
-              const cleanSummary = String(finalOut.analysis || '')
-                .replace(/\s+/g, ' ')
-                .trim();
-              const summarySnippet = cleanSummary.length > 650
-                ? cleanSummary.slice(0, 647).replace(/\s+\S*$/, '') + '...'
-                : cleanSummary;
               const topIdx = (indexRows || [])
-                .filter((r) => r && (r.name === 'NIFTY 50' || r.name === 'SENSEX'))
+                .filter((r) => r && (r.name === 'NIFTY 50' || r.name === 'SENSEX' || r.name === 'NIFTY BANK'))
                 .map((r) => `• ${r.name}: ${fmtNum(r.price)} (${fmtPct(r.changePct)})`)
+                .join('\n');
+
+              const rawText = String(finalOut.analysis || '')
+                .replace(/\r/g, '\n')
+                .replace(/[•\-–]\s+/g, '\n')
+                .trim();
+              const candidateSentences = rawText
+                .split(/(?:\n+|(?<=[.!?])\s+(?=[A-Z0-9]))/)
+                .map((s) => s.replace(/\s+/g, ' ').trim())
+                .filter((s) => s.length >= 25);
+              const keyPoints = candidateSentences
+                .slice(0, 4)
+                .map((s) => `• ${s.length > 180 ? s.slice(0, 177).replace(/\s+\S*$/, '') + '...' : s}`)
                 .join('\n');
 
               const lines = [
@@ -4044,8 +4052,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
                 finalOut.headline ? `\n${finalOut.headline}` : '',
                 finalOut.mood ? `Mood: ${finalOut.mood}` : '',
                 topIdx ? `\n${topIdx}` : '',
-                summarySnippet ? `\n${summarySnippet}` : '',
-                `\nRead full report & listen on Stocks 360:\nhttps://stocks360.web.app/`
+                keyPoints ? `\nKey Points:\n${keyPoints}` : '',
+                `\nRead full ${label} & listen on Stocks 360:\nhttps://stocks360.web.app/market-mood.html#mm-dispatch`
               ].filter(Boolean);
 
               const tgResp = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN.trim()}/sendMessage`, {
@@ -4551,27 +4559,36 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
     } catch (_) {}
 
-    if (warmList.length === 0 && !(!isWeekend && totalMins >= 555 && totalMins <= 1050)) return;
+    const shouldWarmIpo = !isWeekend && totalMins >= 585 && totalMins <= 1050;
+    const isLive30mTick = totalMins >= 552 && totalMins <= 950 && ((min >= 12 && min <= 22) || (min >= 42 && min <= 52));
+    const shouldWarmAiPulse = !isWeekend && ((totalMins >= 390 && totalMins <= 405) || isLive30mTick || (totalMins >= 960 && totalMins <= 975) || (totalMins >= 1140 && totalMins <= 1155));
+
+    if (warmList.length === 0 && !shouldWarmIpo && !shouldWarmAiPulse) return;
 
     const warmFetches = warmList.map((item) =>
-      fetch(
-        `https://stocks360-quotes.stocks360-app.workers.dev/quote?symbol=${encodeURIComponent(item.symbol)}&exchange=${item.exchange}&slot=${slot}`
+      this.fetch(
+        new Request(`https://stocks360-quotes.stocks360-app.workers.dev/quote?symbol=${encodeURIComponent(item.symbol)}&exchange=${item.exchange}&slot=${slot}`),
+        env,
+        ctx
       ).catch(() => {})
     );
 
     // Warm live NSE IPO subscription during Indian IPO bidding hours (09:45 - 17:30 IST, Mon-Fri)
-    if (!isWeekend && totalMins >= 585 && totalMins <= 1050) {
+    if (shouldWarmIpo) {
       warmFetches.push(
-        fetch(`https://stocks360-quotes.stocks360-app.workers.dev/api/ipo-live?slot=${slot}`).catch(() => {})
+        this.fetch(new Request(`https://stocks360-quotes.stocks360-app.workers.dev/api/ipo-live?slot=${slot}`), env, ctx).catch(() => {})
       );
     }
 
-    // Warm Market Live (strictly 30m ticks: 09:15-15:45 IST around :15/:45 with jitter window), Morning Outlook (06:30), EOD Snapshot (16:00 & 19:00)
-    const isLive30mTick = totalMins >= 552 && totalMins <= 950 && ((min >= 12 && min <= 22) || (min >= 42 && min <= 52));
-    if (!isWeekend && ((totalMins >= 390 && totalMins <= 405) || isLive30mTick || (totalMins >= 960 && totalMins <= 975) || (totalMins >= 1140 && totalMins <= 1155))) {
+    // Warm Market Live (strictly 30m ticks: 09:15-15:45 IST), Morning Outlook (06:30), EOD Snapshot (16:00 & 19:00) in-process so it runs even when zero users visit
+    if (shouldWarmAiPulse) {
       const pulseSlotParam = isLive30mTick ? roundedNow : slot;
       warmFetches.push(
-        fetch(`https://stocks360-quotes.stocks360-app.workers.dev/api/market-ai-pulse?slot=${pulseSlotParam}`).catch(() => {})
+        this.fetch(
+          new Request(`https://stocks360-quotes.stocks360-app.workers.dev/api/market-ai-pulse?slot=${pulseSlotParam}&now=${roundedNow}`),
+          env,
+          ctx
+        ).catch(() => {})
       );
     }
 
