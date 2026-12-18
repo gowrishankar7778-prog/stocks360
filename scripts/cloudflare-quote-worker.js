@@ -3530,11 +3530,11 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         (Array.isArray(rssSnippets) && rssSnippets.length >= 4 ? 1 : 0) +
         (mode === 'eod' && istInfo.eodPhase === 'final' ? 1 : 0);
       const aiMaxTokens = mode === 'morning'
-        ? (eventDensityScore >= 2 ? 2800 : 2400)
+        ? (eventDensityScore >= 2 ? 4000 : 3600)
         : (mode === 'eod'
           ? (istInfo.eodPhase === 'final'
-            ? (eventDensityScore >= 2 ? 2400 : 2000)
-            : (eventDensityScore >= 2 ? 1700 : 1400))
+            ? (eventDensityScore >= 2 ? 3600 : 3200)
+            : (eventDensityScore >= 2 ? 2800 : 2400))
           : (eventDensityScore >= 2 ? 1000 : 800));
       const proportionalRule = '\nBe proportional to actual substance: keep quiet sessions tight and concise, and expand naturally only when multiple verified catalysts or filings warrant it.';
 
@@ -3553,7 +3553,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           if (parsedAi) break;
           try {
             const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
-            for (const gBudget of [aiMaxTokens, Math.min(3400, aiMaxTokens + 800)]) {
+            for (const gBudget of [aiMaxTokens, Math.min(4800, aiMaxTokens + 800)]) {
               const gRes = await fetch(gUrl, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -3564,7 +3564,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
                   generationConfig: {
                     temperature: aiTemp,
                     maxOutputTokens: gBudget,
-                    thinkingConfig: { thinkingLevel: (mode === 'morning' || mode === 'eod') ? 'LOW' : 'MINIMAL' }
+                    thinkingConfig: { thinkingLevel: (mode === 'morning' || mode === 'eod') ? 'MEDIUM' : 'MINIMAL' }
                   }
                 })
               });
