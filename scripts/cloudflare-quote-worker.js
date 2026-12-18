@@ -263,7 +263,7 @@ export default {
     }
 
     // Block cross-site browser POSTs from unauthorized origins to AI/TTS endpoints
-    const protectedPostRoutes = new Set(['/api/chat', '/api/parse-screen', '/api/concall-summary', '/api/tts', '/api/deals-summary', '/api/ipo-summary']);
+    const protectedPostRoutes = new Set(['/api/chat', '/api/parse-screen', '/api/concall-summary', '/api/tts', '/api/deals-summary', '/api/ipo-summary', '/api/telegram-link-token', '/api/telegram-disconnect', '/api/telegram-test']);
     if (request.method === 'POST' && protectedPostRoutes.has(url.pathname) && reqOrigin && !isAllowedOrigin(reqOrigin)) {
       return new Response(JSON.stringify({ error: 'Forbidden origin' }), {
         status: 403,
@@ -301,6 +301,319 @@ export default {
           headers: { ...headers, 'Content-Type': 'application/json' }
         });
       }
+    }
+
+    // -------------------------------------------------------------
+    // TELEGRAM BOT INTEGRATION (Admin-only for testing)
+    // -------------------------------------------------------------
+    const ADMIN_EMAIL = 'gowrishankar7778@gmail.com';
+    const TELEGRAM_BOT_USERNAME = 'stocks360alertsbot';
+
+    async function verifyFirebaseUser(req) {
+      const authHeader = req.headers.get('Authorization') || '';
+      const match = authHeader.match(/^Bearer\s+(.+)$/i);
+      if (!match) return null;
+      const idToken = match[1].trim();
+      if (!idToken) return null;
+
+      try {
+        const cfgResp = await fetch('https://stocks360.web.app/__/firebase/init.json');
+        if (!cfgResp.ok) return null;
+        const cfg = await cfgResp.json();
+        if (!cfg || !cfg.apiKey) return null;
+
+        const lookupResp = await fetch(
+          `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(cfg.apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ idToken })
+          }
+        );
+        if (!lookupResp.ok) return null;
+        const lookupData = await lookupResp.json();
+        const user = lookupData && Array.isArray(lookupData.users) ? lookupData.users[0] : null;
+        if (!user || !user.localId) return null;
+        return {
+          uid: String(user.localId),
+          email: String(user.email || '').toLowerCase()
+        };
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function sendTelegramMessage(botToken, chatId, text) {
+      const resp = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text,
+          disable_web_page_preview: true
+        })
+      });
+      const data = await resp.json().catch(() => ({}));
+      return { ok: resp.ok && Boolean(data && data.ok), data };
+    }
+
+    if (url.pathname === '/api/telegram-link-token' && request.method === 'POST') {
+      const user = await verifyFirebaseUser(request);
+      if (!user) {
+        return new Response(JSON.stringify({ error: 'Authentication required' }), {
+          status: 401,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      if (user.email !== ADMIN_EMAIL) {
+        return new Response(JSON.stringify({ error: 'Telegram alerts are currently enabled for Admin testing only' }), {
+          status: 403,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      const kv = env && env.TTS_AUDIO_KV;
+      if (!kv) {
+        return new Response(JSON.stringify({ error: 'KV storage is not configured' }), {
+          status: 500,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      const botToken = env && env.TELEGRAM_BOT_TOKEN ? env.TELEGRAM_BOT_TOKEN.trim() : '';
+      if (botToken) {
+        const webhookUrl = `${url.origin}/api/telegram-webhook`;
+        const registeredUrl = await kv.get('tg:webhook_url');
+        if (registeredUrl !== webhookUrl) {
+          try {
+            const whResp = await fetch(`https://api.telegram.org/bot${botToken}/setWebhook`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ url: webhookUrl, allowed_updates: ['message'] })
+            });
+            const whData = await whResp.json().catch(() => ({}));
+            if (whResp.ok && whData && whData.ok) {
+              await kv.put('tg:webhook_url', webhookUrl);
+            }
+          } catch (_) {}
+        }
+      }
+      const bytes = new Uint8Array(8);
+      crypto.getRandomValues(bytes);
+      const token = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+      await kv.put(`tg:link:${token}`, JSON.stringify({ uid: user.uid, email: user.email, createdAt: Date.now() }), {
+        expirationTtl: 600
+      });
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          token,
+          deepLink: `https://t.me/${TELEGRAM_BOT_USERNAME}?start=${token}`,
+          expiresInSeconds: 600
+        }),
+        { status: 200, headers: { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
+      );
+    }
+
+    if (url.pathname === '/api/telegram-status' && request.method === 'GET') {
+      const user = await verifyFirebaseUser(request);
+      if (!user) {
+        return new Response(JSON.stringify({ connected: false, error: 'Authentication required' }), {
+          status: 200,
+          headers: { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+        });
+      }
+      if (user.email !== ADMIN_EMAIL) {
+        return new Response(JSON.stringify({ connected: false, adminOnly: true }), {
+          status: 200,
+          headers: { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+        });
+      }
+      const kv = env && env.TTS_AUDIO_KV;
+      const raw = kv ? await kv.get(`tg:user:${user.uid}`) : null;
+      if (!raw) {
+        return new Response(JSON.stringify({ connected: false }), {
+          status: 200,
+          headers: { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+        });
+      }
+      try {
+        const info = JSON.parse(raw);
+        return new Response(
+          JSON.stringify({
+            connected: true,
+            username: info.username || null,
+            firstName: info.firstName || null,
+            connectedAt: info.connectedAt || null
+          }),
+          { status: 200, headers: { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
+        );
+      } catch (_) {
+        return new Response(JSON.stringify({ connected: false }), {
+          status: 200,
+          headers: { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+        });
+      }
+    }
+
+    if (url.pathname === '/api/telegram-disconnect' && request.method === 'POST') {
+      const user = await verifyFirebaseUser(request);
+      if (!user) {
+        return new Response(JSON.stringify({ error: 'Authentication required' }), {
+          status: 401,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      if (user.email !== ADMIN_EMAIL) {
+        return new Response(JSON.stringify({ error: 'Admin only' }), {
+          status: 403,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      const kv = env && env.TTS_AUDIO_KV;
+      if (kv) {
+        const raw = await kv.get(`tg:user:${user.uid}`);
+        if (raw) {
+          try {
+            const info = JSON.parse(raw);
+            if (info && info.chatId) {
+              await kv.delete(`tg:chat:${info.chatId}`);
+            }
+          } catch (_) {}
+        }
+        await kv.delete(`tg:user:${user.uid}`);
+      }
+      return new Response(JSON.stringify({ ok: true, connected: false }), {
+        status: 200,
+        headers: { ...headers, 'Content-Type': 'application/json' }
+      });
+    }
+
+    if (url.pathname === '/api/telegram-test' && request.method === 'POST') {
+      const user = await verifyFirebaseUser(request);
+      if (!user) {
+        return new Response(JSON.stringify({ error: 'Authentication required' }), {
+          status: 401,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      if (user.email !== ADMIN_EMAIL) {
+        return new Response(JSON.stringify({ error: 'Admin only' }), {
+          status: 403,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      const botToken = env && env.TELEGRAM_BOT_TOKEN ? env.TELEGRAM_BOT_TOKEN.trim() : '';
+      const kv = env && env.TTS_AUDIO_KV;
+      if (!botToken || !kv) {
+        return new Response(JSON.stringify({ error: 'Telegram bot is not configured' }), {
+          status: 500,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      const raw = await kv.get(`tg:user:${user.uid}`);
+      if (!raw) {
+        return new Response(JSON.stringify({ error: 'Telegram is not connected yet' }), {
+          status: 400,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      const info = JSON.parse(raw);
+      const sent = await sendTelegramMessage(
+        botToken,
+        info.chatId,
+        'Stocks 360 Test Alert: Your Telegram connection is active and ready for Market Outlook, Snapshot, IPO & Watchlist alerts.'
+      );
+      if (!sent.ok) {
+        return new Response(JSON.stringify({ error: (sent.data && sent.data.description) || 'Failed to send Telegram message' }), {
+          status: 502,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { ...headers, 'Content-Type': 'application/json' }
+      });
+    }
+
+    if (url.pathname === '/api/telegram-webhook' && request.method === 'POST') {
+      const botToken = env && env.TELEGRAM_BOT_TOKEN ? env.TELEGRAM_BOT_TOKEN.trim() : '';
+      const kv = env && env.TTS_AUDIO_KV;
+      if (!botToken || !kv) {
+        return new Response('OK', { status: 200 });
+      }
+      let update = null;
+      try {
+        update = await request.json();
+      } catch (_) {
+        return new Response('OK', { status: 200 });
+      }
+      const msg = update && (update.message || update.edited_message);
+      if (!msg || !msg.chat || !msg.chat.id) {
+        return new Response('OK', { status: 200 });
+      }
+      const chatId = String(msg.chat.id);
+      const text = String(msg.text || '').trim();
+      const from = msg.from || {};
+
+      if (text.startsWith('/start')) {
+        const parts = text.split(/\s+/);
+        const token = parts[1] ? parts[1].trim() : '';
+        if (token && /^[a-f0-9]{16}$/i.test(token)) {
+          const linkRaw = await kv.get(`tg:link:${token}`);
+          if (!linkRaw) {
+            await sendTelegramMessage(
+              botToken,
+              chatId,
+              'This Stocks 360 link code has expired. Please go back to your Stocks 360 Profile page and click Connect Telegram again.'
+            );
+            return new Response('OK', { status: 200 });
+          }
+          const linkData = JSON.parse(linkRaw);
+          await kv.delete(`tg:link:${token}`);
+          const record = {
+            uid: linkData.uid,
+            email: linkData.email,
+            chatId,
+            username: from.username || null,
+            firstName: from.first_name || null,
+            connectedAt: new Date().toISOString()
+          };
+          await kv.put(`tg:user:${linkData.uid}`, JSON.stringify(record));
+          await kv.put(`tg:chat:${chatId}`, JSON.stringify({ uid: linkData.uid, email: linkData.email }));
+          await sendTelegramMessage(
+            botToken,
+            chatId,
+            `Connected! Your Stocks 360 account (${linkData.email}) is now linked to @${TELEGRAM_BOT_USERNAME}. Return to your Profile page to send a test alert or manage alerts.`
+          );
+          return new Response('OK', { status: 200 });
+        }
+        await sendTelegramMessage(
+          botToken,
+          chatId,
+          'Welcome to Stocks 360 Alerts! To link your account, open your Profile page on stocks360.web.app and click "Connect Telegram".'
+        );
+        return new Response('OK', { status: 200 });
+      }
+
+      if (text === '/stop' || text === '/disconnect') {
+        const chatRaw = await kv.get(`tg:chat:${chatId}`);
+        if (chatRaw) {
+          try {
+            const chatInfo = JSON.parse(chatRaw);
+            if (chatInfo && chatInfo.uid) {
+              await kv.delete(`tg:user:${chatInfo.uid}`);
+            }
+          } catch (_) {}
+          await kv.delete(`tg:chat:${chatId}`);
+        }
+        await sendTelegramMessage(
+          botToken,
+          chatId,
+          'Disconnected. You will no longer receive Stocks 360 Telegram alerts. You can reconnect anytime from your Profile page.'
+        );
+        return new Response('OK', { status: 200 });
+      }
+
+      return new Response('OK', { status: 200 });
     }
 
     // -------------------------------------------------------------

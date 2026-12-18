@@ -70,10 +70,19 @@
                   Receive 7–8 PM pre-open IPO Deep Summaries and material Watchlist alerts.
                 </div>
               </div>
-              <button type="button" id="btn-enable-notifications" class="btn-primary" aria-pressed="false">
-                Enable Notifications
-              </button>
+              <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                <button type="button" id="btn-enable-notifications" class="btn-primary" aria-pressed="false">
+                  Enable Notifications
+                </button>
+                <button type="button" id="btn-connect-telegram" class="btn-secondary" aria-pressed="false">
+                  Connect Telegram
+                </button>
+                <button type="button" id="btn-test-telegram" class="btn-secondary" hidden>
+                  Send Test Telegram Alert
+                </button>
+              </div>
             </div>
+            <div id="profile-telegram-status" aria-live="polite" style="font-size:0.84rem; color:#475569; margin-top:6px;"></div>
           </div>
 
           <div id="profile-tabs" class="company-tabs-bar" role="tablist" aria-label="User profile sections" style="margin-bottom:18px;">

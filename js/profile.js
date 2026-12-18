@@ -555,6 +555,123 @@
         ? "Notifications are enabled for pre-open IPO Deep Summaries (7–8 PM IST) and material Watchlist alerts."
         : "Receive 7–8 PM pre-open IPO Deep Summaries and material Watchlist alerts.";
     }
+    refreshTelegramStatus(user);
+  }
+
+  const WORKER_ORIGIN = "https://stocks360-quotes.stocks360-app.workers.dev";
+  let telegramConnectedState = false;
+
+  async function getFirebaseIdToken() {
+    if (typeof firebase === "undefined" || !firebase.auth) return "";
+    const cur = firebase.auth().currentUser;
+    if (!cur || typeof cur.getIdToken !== "function") return "";
+    try {
+      return await cur.getIdToken();
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function applyTelegramUiState(connected, username, customMsg) {
+    telegramConnectedState = Boolean(connected);
+    const connBtn = document.getElementById("btn-connect-telegram");
+    const testBtn = document.getElementById("btn-test-telegram");
+    const tgStatus = document.getElementById("profile-telegram-status");
+    if (connBtn) {
+      connBtn.setAttribute("aria-pressed", connected ? "true" : "false");
+      connBtn.textContent = connected ? "Telegram Connected (Disconnect)" : "Connect Telegram";
+    }
+    if (testBtn) {
+      testBtn.hidden = !connected;
+      if (connected) testBtn.removeAttribute("hidden");
+      else testBtn.setAttribute("hidden", "");
+    }
+    if (tgStatus) {
+      if (customMsg) {
+        tgStatus.textContent = customMsg;
+      } else {
+        tgStatus.textContent = connected
+          ? `Connected to @stocks360alertsbot${username ? ` (@${username})` : ""}.`
+          : "Connect @stocks360alertsbot on Telegram for instant mobile & desktop alerts.";
+      }
+    }
+  }
+
+  async function refreshTelegramStatus(user) {
+    const isAdmin = typeof StocksAuth !== "undefined" && typeof StocksAuth.isAdminUser === "function" && StocksAuth.isAdminUser();
+    if (!user || !user.uid || !isAdmin) return;
+    const idToken = await getFirebaseIdToken();
+    if (!idToken) return;
+    try {
+      const res = await fetch(`${WORKER_ORIGIN}/api/telegram-status`, {
+        headers: { Authorization: `Bearer ${idToken}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        applyTelegramUiState(Boolean(data && data.connected), (data && data.username) || "");
+      }
+    } catch (_) {}
+  }
+
+  async function handleConnectTelegramClick() {
+    const user = typeof StocksAuth !== "undefined" ? StocksAuth.getCurrentUser() : null;
+    const isAdmin = typeof StocksAuth !== "undefined" && typeof StocksAuth.isAdminUser === "function" && StocksAuth.isAdminUser();
+    if (!user || !user.uid || !isAdmin) return;
+    const idToken = await getFirebaseIdToken();
+    if (!idToken) return;
+
+    const tgStatus = document.getElementById("profile-telegram-status");
+    if (telegramConnectedState) {
+      if (tgStatus) tgStatus.textContent = "Disconnecting Telegram...";
+      const res = await fetch(`${WORKER_ORIGIN}/api/telegram-disconnect`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${idToken}` }
+      }).catch(() => null);
+      if (res && res.ok) {
+        applyTelegramUiState(false, "", "Telegram disconnected.");
+      }
+      return;
+    }
+
+    if (tgStatus) tgStatus.textContent = "Generating one-time Telegram link...";
+    try {
+      const res = await fetch(`${WORKER_ORIGIN}/api/telegram-link-token`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${idToken}` }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data && data.linkUrl) {
+        window.open(data.linkUrl, "_blank", "noopener");
+        if (tgStatus) {
+          tgStatus.textContent = "Telegram opened — tap Start in @stocks360alertsbot, then return here.";
+        }
+      } else if (tgStatus) {
+        tgStatus.textContent = data.error || "Could not generate Telegram link.";
+      }
+    } catch (_) {
+      if (tgStatus) tgStatus.textContent = "Network error generating Telegram link.";
+    }
+  }
+
+  async function handleTestTelegramClick() {
+    const idToken = await getFirebaseIdToken();
+    if (!idToken) return;
+    const tgStatus = document.getElementById("profile-telegram-status");
+    if (tgStatus) tgStatus.textContent = "Sending test alert to Telegram...";
+    try {
+      const res = await fetch(`${WORKER_ORIGIN}/api/telegram-test`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${idToken}` }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (tgStatus) {
+        tgStatus.textContent = (res.ok && data.ok)
+          ? "Test alert sent! Check @stocks360alertsbot in Telegram."
+          : (data.error || "Failed to send test alert.");
+      }
+    } catch (_) {
+      if (tgStatus) tgStatus.textContent = "Network error sending test alert.";
+    }
   }
 
   async function handleEnableNotificationsClick() {
@@ -678,6 +795,18 @@
     if (notifBtn) {
       notifBtn.addEventListener("click", handleEnableNotificationsClick);
     }
+    const tgBtn = document.getElementById("btn-connect-telegram");
+    if (tgBtn) {
+      tgBtn.addEventListener("click", handleConnectTelegramClick);
+    }
+    const tgTestBtn = document.getElementById("btn-test-telegram");
+    if (tgTestBtn) {
+      tgTestBtn.addEventListener("click", handleTestTelegramClick);
+    }
+    window.addEventListener("focus", () => {
+      const cur = typeof StocksAuth !== "undefined" ? StocksAuth.getCurrentUser() : null;
+      if (cur) refreshTelegramStatus(cur);
+    });
     renderAllSections();
     if (typeof StocksAuth !== "undefined" && typeof StocksAuth.onAuthStateChanged === "function") {
       StocksAuth.onAuthStateChanged(() => renderAllSections());
