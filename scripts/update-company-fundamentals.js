@@ -309,72 +309,75 @@ function parseNseXbrlXml(xml) {
   const dividendsPaid = extractXbrlFact(xml, ['DividendsPaidClassifiedAsFinancingActivities'], cfCtxs);
   const taxPaid = extractXbrlFact(xml, ['IncomeTaxesPaidRefundClassifiedAsOperatingActivities'], cfCtxs);
 
-  let annualPnlRow = null;
-  if (isFullYearFourD && cfPeriod) {
-    const pnlCtxs = ['FourD'];
-    const sales = extractXbrlFact(xml, ['RevenueFromOperations', 'Income'], pnlCtxs);
-    const otherIncome = extractXbrlFact(xml, ['OtherIncome'], pnlCtxs);
-    const mat1 = extractXbrlFact(xml, ['CostOfMaterialsConsumed'], pnlCtxs);
-    const mat2 = extractXbrlFact(xml, ['PurchasesOfStockInTrade'], pnlCtxs);
-    const mat3 = extractXbrlFact(xml, ['ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade'], pnlCtxs);
-    const materialCost = (mat1 !== null || mat2 !== null || mat3 !== null) ? ((mat1 || 0) + (mat2 || 0) + (mat3 || 0)) : null;
-    const employeeCost = extractXbrlFact(xml, ['EmployeeBenefitExpense'], pnlCtxs);
-    const otherExpenses = extractXbrlFact(xml, ['OtherExpenses'], pnlCtxs);
-    const depreciation = extractXbrlFact(xml, ['DepreciationDepletionAndAmortisationExpense', 'DepreciationAndAmortisationExpense'], pnlCtxs);
-    const interest = extractXbrlFact(xml, ['FinanceCosts', 'InterestExpense'], pnlCtxs);
-    const totalExpenses = extractXbrlFact(xml, ['Expenses'], pnlCtxs);
-    const exceptional = extractXbrlFact(xml, ['ExceptionalItemsBeforeTax'], pnlCtxs);
-    const pbt = extractXbrlFact(xml, ['ProfitBeforeTax', 'ProfitBeforeExceptionalItemsAndTax'], pnlCtxs);
-    const curTax = extractXbrlFact(xml, ['CurrentTax'], pnlCtxs);
-    const defTax = extractXbrlFact(xml, ['DeferredTax'], pnlCtxs);
-    const tax = extractXbrlFact(xml, ['TaxExpense'], pnlCtxs) ?? ((curTax !== null || defTax !== null) ? ((curTax || 0) + (defTax || 0)) : null);
-    const netProfit = extractXbrlFact(xml, ['ProfitLossForPeriod', 'ProfitLossForPeriodFromContinuingOperations'], pnlCtxs);
-    const epsRaw = extractXbrlRawFact(xml, [
-      'DilutedEarningsLossPerShareFromContinuingAndDiscontinuedOperations',
-      'DilutedEarningsLossPerShareFromContinuingOperations',
-      'BasicEarningsLossPerShareFromContinuingAndDiscontinuedOperations',
-      'BasicEarningsLossPerShareFromContinuingOperations'
-    ], pnlCtxs);
+function extractXbrlPnlForCtx(xml, pnlCtxs, periodKey, periodLabel) {
+  if (!periodLabel) return null;
+  const sales = extractXbrlFact(xml, ['RevenueFromOperations', 'Income'], pnlCtxs);
+  const otherIncome = extractXbrlFact(xml, ['OtherIncome'], pnlCtxs);
+  const mat1 = extractXbrlFact(xml, ['CostOfMaterialsConsumed'], pnlCtxs);
+  const mat2 = extractXbrlFact(xml, ['PurchasesOfStockInTrade'], pnlCtxs);
+  const mat3 = extractXbrlFact(xml, ['ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade'], pnlCtxs);
+  const materialCost = (mat1 !== null || mat2 !== null || mat3 !== null) ? ((mat1 || 0) + (mat2 || 0) + (mat3 || 0)) : null;
+  const employeeCost = extractXbrlFact(xml, ['EmployeeBenefitExpense'], pnlCtxs);
+  const otherExpenses = extractXbrlFact(xml, ['OtherExpenses'], pnlCtxs);
+  const depreciation = extractXbrlFact(xml, ['DepreciationDepletionAndAmortisationExpense', 'DepreciationAndAmortisationExpense'], pnlCtxs);
+  const interest = extractXbrlFact(xml, ['FinanceCosts', 'InterestExpense'], pnlCtxs);
+  const totalExpenses = extractXbrlFact(xml, ['Expenses'], pnlCtxs);
+  const exceptional = extractXbrlFact(xml, ['ExceptionalItemsBeforeTax'], pnlCtxs);
+  const pbt = extractXbrlFact(xml, ['ProfitBeforeTax', 'ProfitBeforeExceptionalItemsAndTax'], pnlCtxs);
+  const curTax = extractXbrlFact(xml, ['CurrentTax'], pnlCtxs);
+  const defTax = extractXbrlFact(xml, ['DeferredTax'], pnlCtxs);
+  const tax = extractXbrlFact(xml, ['TaxExpense'], pnlCtxs) ?? ((curTax !== null || defTax !== null) ? ((curTax || 0) + (defTax || 0)) : null);
+  const netProfit = extractXbrlFact(xml, ['ProfitLossForPeriod', 'ProfitLossForPeriodFromContinuingOperations'], pnlCtxs);
+  const epsRaw = extractXbrlRawFact(xml, [
+    'DilutedEarningsLossPerShareFromContinuingAndDiscontinuedOperations',
+    'DilutedEarningsLossPerShareFromContinuingOperations',
+    'BasicEarningsLossPerShareFromContinuingAndDiscontinuedOperations',
+    'BasicEarningsLossPerShareFromContinuingOperations'
+  ], pnlCtxs);
 
-    if (sales !== null && sales > 0 && netProfit !== null) {
-      let opExpenses = null;
-      if (totalExpenses !== null) {
-        opExpenses = totalExpenses - (interest || 0) - (depreciation || 0);
-      } else if (materialCost !== null || employeeCost !== null || otherExpenses !== null) {
-        opExpenses = (materialCost || 0) + (employeeCost || 0) + (otherExpenses || 0);
-      }
-      const operatingProfit = opExpenses !== null
-        ? (sales - opExpenses)
-        : (pbt !== null ? (pbt + (interest || 0) + (depreciation || 0) - (otherIncome || 0)) : netProfit);
-      const opm = sales > 0 ? `${((operatingProfit / sales) * 100).toFixed(1)}%` : '0.0%';
-      const taxPct = (pbt !== null && pbt > 0 && tax !== null) ? `${((tax / pbt) * 100).toFixed(1)}%` : null;
+  if (sales === null || sales <= 0 || netProfit === null) return null;
 
-      annualPnlRow = {
-        year: cfPeriod,
-        sales: formatInr(sales),
-        expenses: formatInr(opExpenses !== null ? opExpenses : Math.max(0, sales - operatingProfit)),
-        operatingProfit: formatInr(operatingProfit),
-        opm,
-        ...(otherIncome !== null ? { otherIncome: formatInr(otherIncome) } : {}),
-        ...(materialCost !== null ? { materialCost: formatInr(materialCost) } : {}),
-        ...(employeeCost !== null ? { employeeCost: formatInr(employeeCost) } : {}),
-        ...(otherExpenses !== null ? { otherExpenses: formatInr(otherExpenses) } : {}),
-        ...(depreciation !== null ? { depreciation: formatInr(depreciation) } : {}),
-        ...(interest !== null ? { interest: formatInr(interest) } : {}),
-        ...(exceptional !== null && exceptional !== 0 ? { exceptionalItems: formatInr(exceptional) } : {}),
-        ...(pbt !== null ? { pbt: formatInr(pbt) } : {}),
-        ...(tax !== null ? { tax: formatInr(tax) } : {}),
-        ...(taxPct !== null ? { taxPct } : {}),
-        netProfit: formatInr(netProfit),
-        eps: epsRaw !== null ? `₹${Number(epsRaw.toFixed(2))}` : '--',
-        xbrlDetailed: true
-      };
-    }
+  let opExpenses = null;
+  if (totalExpenses !== null) {
+    opExpenses = totalExpenses - (interest || 0) - (depreciation || 0);
+  } else if (materialCost !== null || employeeCost !== null || otherExpenses !== null) {
+    opExpenses = (materialCost || 0) + (employeeCost || 0) + (otherExpenses || 0);
   }
+  const operatingProfit = opExpenses !== null
+    ? (sales - opExpenses)
+    : (pbt !== null ? (pbt + (interest || 0) + (depreciation || 0) - (otherIncome || 0)) : netProfit);
+  const opm = sales > 0 ? `${((operatingProfit / sales) * 100).toFixed(1)}%` : '0.0%';
+  const taxPct = (pbt !== null && pbt > 0 && tax !== null) ? `${((tax / pbt) * 100).toFixed(1)}%` : null;
+
+  return {
+    [periodKey]: periodLabel,
+    sales: formatInr(sales),
+    expenses: formatInr(opExpenses !== null ? opExpenses : Math.max(0, sales - operatingProfit)),
+    operatingProfit: formatInr(operatingProfit),
+    opm,
+    ...(otherIncome !== null ? { otherIncome: formatInr(otherIncome) } : {}),
+    ...(materialCost !== null ? { materialCost: formatInr(materialCost) } : {}),
+    ...(employeeCost !== null ? { employeeCost: formatInr(employeeCost) } : {}),
+    ...(otherExpenses !== null ? { otherExpenses: formatInr(otherExpenses) } : {}),
+    ...(depreciation !== null ? { depreciation: formatInr(depreciation) } : {}),
+    ...(interest !== null ? { interest: formatInr(interest) } : {}),
+    ...(exceptional !== null && exceptional !== 0 ? { exceptionalItems: formatInr(exceptional) } : {}),
+    ...(pbt !== null ? { pbt: formatInr(pbt) } : {}),
+    ...(tax !== null ? { tax: formatInr(tax) } : {}),
+    ...(taxPct !== null ? { taxPct } : {}),
+    netProfit: formatInr(netProfit),
+    eps: epsRaw !== null ? `₹${Number(epsRaw.toFixed(2))}` : '--',
+    xbrlDetailed: true
+  };
+}
+
+  const annualPnlRow = isFullYearFourD ? extractXbrlPnlForCtx(xml, ['FourD'], 'year', cfPeriod) : null;
+  const oneDPeriod = formatXbrlYearLabel((oneDMatch && oneDMatch[1]) || (endReportingMatch && endReportingMatch[1]));
+  const quarterlyPnlRow = oneDPeriod ? extractXbrlPnlForCtx(xml, ['OneD'], 'period', oneDPeriod) : null;
 
   const bsValid = Boolean(bsCur.row);
   const cfValid = cfPeriod && (cfo !== null || cfi !== null || cff !== null);
-  if (!bsValid && !cfValid && !annualPnlRow) return null;
+  if (!bsValid && !cfValid && !annualPnlRow && !quarterlyPnlRow) return null;
 
   return {
     balanceSheetRow: bsCur.row,
@@ -391,6 +394,7 @@ function parseNseXbrlXml(xml) {
       ...(taxPaid !== null ? { taxPaid: formatInr(taxPaid) } : {})
     } : null,
     annualPnlRow,
+    quarterlyPnlRow,
     debtToEquity: bsCur.debtToEquity
   };
 }
@@ -452,7 +456,7 @@ async function fetchNseCorpInfo(symbol) {
       netProfit: formatInr(netProfitCr),
       eps: !isNaN(eps) ? `₹${eps}` : '--'
     });
-    if (quarterlyResults.length >= 10) break;
+    if (quarterlyResults.length >= 12) break;
   }
 
   if (promoterPct === null && quarterlyResults.length === 0) {
@@ -555,12 +559,14 @@ function mergeRolling10Quarters(...quarterArrays) {
       const p = formatNseQuarterPeriod(q.period) || String(q.period).trim();
       const sk = periodSortKey(p);
       if (!sk) continue;
+      const prev = byPeriod.get(p);
+      if (prev && prev.xbrlDetailed && !q.xbrlDetailed) continue;
       byPeriod.set(p, { ...q, period: p, _sk: sk });
     }
   }
   return Array.from(byPeriod.values())
     .sort((a, b) => a._sk - b._sk)
-    .slice(-10)
+    .slice(-12)
     .map(({ _sk, ...rest }) => rest);
 }
 
@@ -1011,6 +1017,10 @@ async function run() {
             fyRows.sort((a, b) => periodSortKey(a.year) - periodSortKey(b.year));
             const trimmedFy = fyRows.length > 8 ? fyRows.slice(-8) : fyRows;
             profile.annualPnl = ttmRow ? [...trimmedFy, ttmRow] : trimmedFy;
+            changed = true;
+          }
+          if (xbrlData.quarterlyPnlRow) {
+            profile.quarterlyResults = mergeRolling10Quarters(profile.quarterlyResults, [xbrlData.quarterlyPnlRow]);
             changed = true;
           }
           if (xbrlData.cashFlowRow) {

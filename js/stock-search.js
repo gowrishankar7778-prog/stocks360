@@ -685,59 +685,53 @@ document.addEventListener("DOMContentLoaded", function () {
           { label: "Expenses", field: "expenses", prefix: "₹ ", colorFn: () => "#64748b" },
           { label: "Operating Profit", field: "operatingProfit", prefix: "₹ ", bold: true, colorFn: (v) => { const x = parseClientFilingNum(v); return !isNaN(x) && x < 0 ? "#dc2626" : "#0f172a"; } },
           { label: "OPM %", field: "opm", prefix: "" },
+          { label: "Other Income", field: "otherIncome", prefix: "₹ ", colorFn: () => "#64748b" },
+          { label: "Interest", field: "interest", prefix: "₹ ", colorFn: () => "#64748b" },
+          { label: "Depreciation", field: "depreciation", prefix: "₹ ", colorFn: () => "#64748b" },
+          { label: "Profit Before Tax (PBT)", field: "pbt", prefix: "₹ ", bold: true },
+          { label: "Tax %", field: "taxPct", prefix: "" },
           { label: "Net Profit (PAT)", field: "netProfit", prefix: "₹ ", bold: true, highlightBg: "#fafafa", colorFn: (v) => { const x = parseClientFilingNum(v); return !isNaN(x) && x < 0 ? "#dc2626" : "#16a34a"; } },
           { label: "EPS in Rs", field: "eps", prefix: "" }
         ]
       });
     }
-    const cols = quarterlyResults.slice(-10);
+    const cols = quarterlyResults.slice(-12);
+    const hasQField = (field) => cols.some((q) => q && q[field] !== undefined && q[field] !== null && q[field] !== "");
     const renderQCell = (q, field, prefix) => {
       const val = q[field];
       const txt = val !== undefined && val !== null && val !== "" ? `${prefix}${val}` : "--";
       return escapeHtml(String(txt));
     };
+    const qRowHtml = (label, field, prefix, opts = {}) => `
+      <tr${opts.bg ? ` style="background:${opts.bg};"` : ""}>
+        <th scope="row" style="padding:10px 14px; border-bottom:1px solid #f1f5f9; text-align:left; font-weight:${opts.bold ? "700" : "500"}; color:#0f172a; white-space:nowrap;">${label}</th>
+        ${cols.map((q) => {
+          const val = q[field];
+          const col = typeof opts.colorFn === "function" ? opts.colorFn(val) : (opts.muted ? "#64748b" : "#0f172a");
+          return `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-weight:${opts.bold ? "700" : "400"}; color:${col}; white-space:nowrap;">${renderQCell(q, field, prefix)}</td>`;
+        }).join("")}
+      </tr>`;
     return `
       <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
         <table class="stocks360-data-table" id="company-quarterly-table" style="font-size:0.88rem; width:100%; border-collapse:collapse; min-width:720px;">
           <thead>
             <tr style="background:#f8fafc;">
-              <th style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:170px;">Metric</th>
-              ${cols.map(q => `<th style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${escapeHtml(String(q.period))}</th>`).join('')}
+              <th scope="col" style="padding:10px 14px; text-align:left; border-bottom:1px solid #e2e8f0; font-weight:700; min-width:170px;">Metric</th>
+              ${cols.map(q => `<th scope="col" style="padding:10px 12px; text-align:right; border-bottom:1px solid #e2e8f0; font-weight:700; white-space:nowrap;">${escapeHtml(String(q.period))}</th>`).join('')}
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; font-weight:600; white-space:nowrap;">Sales / Revenue</td>
-              ${cols.map(q => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">${renderQCell(q, "sales", "₹ ")}</td>`).join('')}
-            </tr>
-            <tr>
-              <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">Expenses</td>
-              ${cols.map(q => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; color:#64748b; white-space:nowrap;">${renderQCell(q, "expenses", "₹ ")}</td>`).join('')}
-            </tr>
-            <tr>
-              <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; font-weight:600; white-space:nowrap;">Operating Profit</td>
-              ${cols.map(q => {
-                const n = parseClientFilingNum(q.operatingProfit);
-                const col = !isNaN(n) && n < 0 ? "#dc2626" : "#0f172a";
-                return `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-weight:600; color:${col}; white-space:nowrap;">${renderQCell(q, "operatingProfit", "₹ ")}</td>`;
-              }).join('')}
-            </tr>
-            <tr>
-              <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; white-space:nowrap;">OPM %</td>
-              ${cols.map(q => `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; white-space:nowrap;">${renderQCell(q, "opm", "")}</td>`).join('')}
-            </tr>
-            <tr style="background:#fafafa;">
-              <td style="padding:10px 14px; border-bottom:1px solid #f1f5f9; font-weight:700; color:#0f172a; white-space:nowrap;">Net Profit (PAT)</td>
-              ${cols.map(q => {
-                const n = parseClientFilingNum(q.netProfit);
-                const col = !isNaN(n) && n < 0 ? "#dc2626" : "#16a34a";
-                return `<td style="padding:10px 12px; text-align:right; border-bottom:1px solid #f1f5f9; font-weight:700; color:${col}; white-space:nowrap;">${renderQCell(q, "netProfit", "₹ ")}</td>`;
-              }).join('')}
-            </tr>
-            <tr>
-              <td style="padding:10px 14px; white-space:nowrap;">EPS in Rs</td>
-              ${cols.map(q => `<td style="padding:10px 12px; text-align:right; white-space:nowrap;">${renderQCell(q, "eps", "")}</td>`).join('')}
-            </tr>
+            ${qRowHtml("Sales / Revenue", "sales", "₹ ", { bold: true })}
+            ${qRowHtml("Expenses", "expenses", "₹ ", { muted: true })}
+            ${qRowHtml("Operating Profit", "operatingProfit", "₹ ", { bold: true, colorFn: (v) => { const n = parseClientFilingNum(v); return !isNaN(n) && n < 0 ? "#dc2626" : "#0f172a"; } })}
+            ${qRowHtml("OPM %", "opm", "")}
+            ${hasQField("otherIncome") ? qRowHtml("Other Income", "otherIncome", "₹ ", { muted: true }) : ""}
+            ${hasQField("interest") ? qRowHtml("Interest", "interest", "₹ ", { muted: true }) : ""}
+            ${hasQField("depreciation") ? qRowHtml("Depreciation", "depreciation", "₹ ", { muted: true }) : ""}
+            ${hasQField("pbt") ? qRowHtml("Profit Before Tax (PBT)", "pbt", "₹ ", { bold: true, colorFn: (v) => { const n = parseClientFilingNum(v); return !isNaN(n) && n < 0 ? "#dc2626" : "#0f172a"; } }) : ""}
+            ${hasQField("taxPct") ? qRowHtml("Tax %", "taxPct", "", { muted: true }) : ""}
+            ${qRowHtml("Net Profit (PAT)", "netProfit", "₹ ", { bold: true, bg: "#fafafa", colorFn: (v) => { const n = parseClientFilingNum(v); return !isNaN(n) && n < 0 ? "#dc2626" : "#16a34a"; } })}
+            ${qRowHtml("EPS in Rs", "eps", "")}
           </tbody>
         </table>
       </div>
