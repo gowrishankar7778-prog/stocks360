@@ -772,6 +772,12 @@ const StocksAuth = (function () {
         box.setAttribute("hidden", "");
       });
     }
+    const adminPayAllowed = isAdminUser();
+    document.querySelectorAll(".admin-only-payment-nav").forEach((el) => {
+      el.hidden = !adminPayAllowed;
+      if (adminPayAllowed) el.removeAttribute("hidden");
+      else el.setAttribute("hidden", "");
+    });
   }
 
   function escapeHtml(str) {
@@ -806,7 +812,8 @@ const StocksAuth = (function () {
     isMfWatched: isMfWatched,
     toggleStockWatchlist: toggleStockWatchlist,
     toggleMfWatchlist: toggleMfWatchlist,
-    getSubscription: getSubscription
+    getSubscription: getSubscription,
+    isAdminUser: isAdminUser
   };
 })();
 

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Stocks 360 Pro Pricing</title>
+  <meta name="description" content="Stocks 360 Pro annual research software plan pricing and included tools.">
+  <link rel="icon" type="image/svg+xml" href="assets/stocks360-mark.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="stylesheet" href="css/styles.css?v=99">
+</head>
+<body>
+  <a class="skip-link" href="#page-heading">Skip to main content</a>
+  <header class="top-bar">
+    <div class="container top-bar-flex">
+      <div class="top-controls">
+        <button id="accessibility-toggle" aria-pressed="false" class="a11y-toggle-btn">Turn On Special Accessibility</button>
+      </div>
+      <div id="nav-auth-container" class="top-auth-box"></div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <div class="container">
+      <div class="detail-container">
+        <div class="focused-nav-bar" role="navigation" aria-label="Pricing navigation">
+          <div class="focused-nav-group">
+            <a href="index.html" class="nav-back-btn" aria-label="Go back to Stocks 360 homepage"><span aria-hidden="true">&#8592;</span> Go Back to Home</a>
+          </div>
+        </div>
+
+        <h1 id="page-heading" tabindex="-1">Stocks 360 Pro Plan</h1>
+        <p class="subtitle">Educational &amp; Accessible Stock Market Research Software</p>
+
+        <div class="article-main-body" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; padding:24px; max-width:680px;">
+          <h2 style="margin-top:0;">Annual Pro Plan — ₹963 / Year</h2>
+          <p style="color:#475569;">All-inclusive annual access to Stocks 360's AI-assisted research &amp; screening tools (for educational and research purposes only).</p>
+          <ul class="styled-bullet-list">
+            <li><strong>78-Metric Stock Screener:</strong> Full fundamental, XBRL, technical, delivery, and QVT filters with CSV export.</li>
+            <li><strong>Concall AI Summaries:</strong> Institutional-grade earnings conference call takeaways, risks, and Q&amp;A highlights.</li>
+            <li><strong>IPO &amp; Deals AI Briefs:</strong> Daily Bulk/Block/Insider flow summaries and IPO deep-dive summaries.</li>
+            <li><strong>Ask 360 AI &amp; Watchlist Summaries:</strong> Search-grounded AI queries (within fair-use daily/monthly limits) and watchlist briefings.</li>
+            <li><strong>Full Accessibility:</strong> Screen-reader optimized tables and voice readout support.</li>
+          </ul>
+
+          <div id="admin-pro-checkout-box" class="admin-only-payment-nav" hidden style="margin-top:20px; padding-top:16px; border-top:1px solid #e2e8f0;">
+            <p style="font-size:0.9rem; color:#1e40af; font-weight:600;">Admin Preview Mode: Razorpay Checkout integration will be wired here in Phase 2 &amp; 3.</p>
+            <button type="button" id="btn-admin-upgrade-pro" class="btn-primary" disabled style="opacity:0.7; cursor:not-allowed;">Upgrade to Pro — ₹963/year (Pending Razorpay Keys)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p class="footer-disclaimer" role="note"><strong>Disclaimer:</strong> Any article, market data, or AI summary published on Stocks 360 is purely for educational and research purposes only and does not constitute investment advice.</p>
+    </div>
+  </footer>
+
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="js/firebase-config.js?v=101"></script>
+  <script src="js/auth.js?v=108"></script>
+  <script src="js/accessibility.js?v=102"></script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Privacy Policy - Stocks 360</title>
+  <meta name="description" content="Privacy Policy for Stocks 360 — how we handle account, watchlist, and payment information.">
+  <link rel="icon" type="image/svg+xml" href="assets/stocks360-mark.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="stylesheet" href="css/styles.css?v=99">
+</head>
+<body>
+  <a class="skip-link" href="#page-heading">Skip to main content</a>
+  <header class="top-bar">
+    <div class="container top-bar-flex">
+      <div class="top-controls">
+        <button id="accessibility-toggle" aria-pressed="false" class="a11y-toggle-btn">Turn On Special Accessibility</button>
+      </div>
+      <div id="nav-auth-container" class="top-auth-box"></div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <div class="container">
+      <div class="detail-container">
+        <div class="focused-nav-bar" role="navigation" aria-label="Privacy policy navigation">
+          <div class="focused-nav-group">
+            <a href="index.html" class="nav-back-btn" aria-label="Go back to Stocks 360 homepage"><span aria-hidden="true">&#8592;</span> Go Back to Home</a>
+          </div>
+        </div>
+
+        <h1 id="page-heading" tabindex="-1">Privacy Policy</h1>
+        <p class="subtitle">Last updated: 18 December 2026</p>
+
+        <div class="article-main-body">
+          <h2>1. Information We Collect</h2>
+          <p>When you sign in to Stocks 360 (via Google Sign-In or email), we store your name, email address, saved stock/mutual-fund watchlists, and saved custom screeners using Google Firebase Authentication and Cloud Firestore.</p>
+
+          <h2>2. Payment Processing</h2>
+          <p>Paid subscription transactions on Stocks 360 are processed securely through <strong>Razorpay</strong>. Stocks 360 does <strong>not</strong> store your card numbers, CVV, bank login credentials, or UPI PINs on our servers. We only store your subscription status, Razorpay order ID, payment ID, and validity period.</p>
+
+          <h2>3. How We Use Information</h2>
+          <ul class="styled-bullet-list">
+            <li>To authenticate your account and sync your personal watchlists and saved screeners across devices.</li>
+            <li>To activate and verify Pro Plan subscription access and respond to support requests.</li>
+            <li>To maintain website security, prevent abuse, and improve accessibility features.</li>
+          </ul>
+
+          <h2>4. Cookies &amp; Local Storage</h2>
+          <p>We use browser local storage to remember your accessibility preferences, voice readout settings, and cached session state for faster loading.</p>
+
+          <h2>5. Data Deletion &amp; Contact</h2>
+          <p>You may request deletion of your account data anytime by writing to <a href="mailto:gowrishankar7778@gmail.com">gowrishankar7778@gmail.com</a>.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p class="footer-disclaimer" role="note"><strong>Disclaimer:</strong> Any article, market data, or AI summary published on Stocks 360 is purely for educational and research purposes only and does not constitute investment advice.</p>
+    </div>
+  </footer>
+
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="js/firebase-config.js?v=101"></script>
+  <script src="js/auth.js?v=108"></script>
+  <script src="js/accessibility.js?v=102"></script>
+</body>
+</html>
