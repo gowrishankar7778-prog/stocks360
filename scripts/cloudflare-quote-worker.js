@@ -4005,6 +4005,65 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         if (mode === 'intraday' && liveFeed.length > 0) {
           kvWrites.push(env.TTS_AUDIO_KV.put(liveFeedKvKey, JSON.stringify(liveFeed), { expirationTtl: 86400 }));
         }
+        if ((mode === 'morning' || mode === 'eod') && env.TELEGRAM_BOT_TOKEN) {
+          kvWrites.push((async () => {
+            try {
+              const sentKey = `tg:sent:${kvKey}`;
+              const alreadySent = await env.TTS_AUDIO_KV.get(sentKey);
+              if (alreadySent) return;
+
+              const listed = await env.TTS_AUDIO_KV.list({ prefix: 'tg:user:', limit: 50 });
+              let adminChatId = null;
+              for (const k of (listed && listed.keys ? listed.keys : [])) {
+                const raw = await env.TTS_AUDIO_KV.get(k.name);
+                if (!raw) continue;
+                try {
+                  const info = JSON.parse(raw);
+                  if (info && String(info.email || '').toLowerCase() === 'gowrishankar7778@gmail.com' && info.chatId) {
+                    adminChatId = info.chatId;
+                    break;
+                  }
+                } catch (_) {}
+              }
+              if (!adminChatId) return;
+
+              const label = mode === 'morning' ? 'Morning Market Outlook' : 'Market Snapshot';
+              const cleanSummary = String(finalOut.analysis || '')
+                .replace(/\s+/g, ' ')
+                .trim();
+              const summarySnippet = cleanSummary.length > 650
+                ? cleanSummary.slice(0, 647).replace(/\s+\S*$/, '') + '...'
+                : cleanSummary;
+              const topIdx = (indexRows || [])
+                .filter((r) => r && (r.name === 'NIFTY 50' || r.name === 'SENSEX'))
+                .map((r) => `• ${r.name}: ${fmtNum(r.price)} (${fmtPct(r.changePct)})`)
+                .join('\n');
+
+              const lines = [
+                `Stocks 360 AI — ${label}`,
+                finalOut.headline ? `\n${finalOut.headline}` : '',
+                finalOut.mood ? `Mood: ${finalOut.mood}` : '',
+                topIdx ? `\n${topIdx}` : '',
+                summarySnippet ? `\n${summarySnippet}` : '',
+                `\nRead full report & listen on Stocks 360:\nhttps://stocks360.web.app/`
+              ].filter(Boolean);
+
+              const tgResp = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN.trim()}/sendMessage`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  chat_id: adminChatId,
+                  text: lines.join('\n'),
+                  disable_web_page_preview: true
+                })
+              });
+              const tgData = await tgResp.json().catch(() => ({}));
+              if (tgResp.ok && tgData && tgData.ok) {
+                await env.TTS_AUDIO_KV.put(sentKey, new Date().toISOString(), { expirationTtl: 172800 });
+              }
+            } catch (_) {}
+          })());
+        }
         ctx.waitUntil(Promise.all(kvWrites));
       }
 
