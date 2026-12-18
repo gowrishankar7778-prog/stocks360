@@ -13,9 +13,9 @@ on:
         required: false
         default: ""
       limit:
-        description: "Max symbols to backfill in this run (e.g. 500)"
+        description: "Max symbols to backfill in this run (e.g. 300)"
         required: false
-        default: "500"
+        default: "300"
       years:
         description: "Number of annual XBRL years (3 to 8)"
         required: false
@@ -44,7 +44,7 @@ jobs:
         run: |
           ARGS="--years=${{ github.event.inputs.years }} --limit=${{ github.event.inputs.limit }}"
           if [ "${{ github.event.inputs.mode }}" = "quarterly" ]; then
-            ARGS="$ARGS --quarterly --quarters=16"
+            ARGS="$ARGS --quarterly --quarters=12"
           elif [ -n "${{ github.event.inputs.target_fy }}" ]; then
             ARGS="$ARGS --target-fy=${{ github.event.inputs.target_fy }}"
           fi
