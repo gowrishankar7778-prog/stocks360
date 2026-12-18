@@ -640,8 +640,9 @@
         headers: { Authorization: `Bearer ${idToken}` }
       });
       const data = await res.json().catch(() => ({}));
-      if (res.ok && data && data.linkUrl) {
-        window.open(data.linkUrl, "_blank", "noopener");
+      const linkUrl = data && (data.linkUrl || data.deepLink);
+      if (res.ok && linkUrl) {
+        window.open(linkUrl, "_blank", "noopener");
         if (tgStatus) {
           tgStatus.textContent = "Telegram opened — tap Start in @stocks360alertsbot, then return here.";
         }
