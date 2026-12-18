@@ -275,10 +275,9 @@ function applyScaleSanityCheck(profile, xbrlData) {
 
 function mergeXbrlIntoProfile(profile, xbrlData, options = {}) {
   if (!xbrlData) return false;
-  applyScaleSanityCheck(profile, xbrlData);
   let changed = false;
 
-  if (xbrlData.balanceSheetRow) {
+  if (xbrlData.balanceSheetRow && !options.quarterlyOnly) {
     if (!Array.isArray(profile.balanceSheet)) profile.balanceSheet = [];
     const upsertBs = (row) => {
       if (!row || !row.year) return;
@@ -293,7 +292,7 @@ function mergeXbrlIntoProfile(profile, xbrlData, options = {}) {
     changed = true;
   }
 
-  if (xbrlData.cashFlowRow) {
+  if (xbrlData.cashFlowRow && !options.quarterlyOnly) {
     if (!Array.isArray(profile.cashFlows)) profile.cashFlows = [];
     const idx = profile.cashFlows.findIndex((r) => r && r.year === xbrlData.cashFlowRow.year);
     if (idx >= 0) profile.cashFlows[idx] = { ...profile.cashFlows[idx], ...xbrlData.cashFlowRow };
