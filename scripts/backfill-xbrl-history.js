@@ -187,8 +187,95 @@ async function collectAnnualXbrlUrls(symbol, maxYears, targetFy) {
     .map(([, v]) => v.url);
 }
 
-function mergeXbrlIntoProfile(profile, xbrlData) {
+async function collectQuarterlyXbrlUrls(symbol, maxQuarters) {
+  const byQ = new Map(); // periodKey (YYYY-MM) -> { url, isConsolidated }
+
+  const corp = await httpGetJson(`https://www.nseindia.com/api/top-corp-info?symbol=${encodeURIComponent(symbol)}&market=equities`);
+  const finRows = (corp && corp.financial_results && Array.isArray(corp.financial_results.data)) ? corp.financial_results.data : [];
+  for (const r of finRows) {
+    if (!r || !isValidXbrlUrl(r.xbrl_attachment)) continue;
+    const fk = toFyKey(r.to_date);
+    if (!fk) continue;
+    const isCons = /consolidat/i.test(String(r.consolidated || "")) && !/non-consolidat/i.test(String(r.consolidated || ""));
+    if (!byQ.has(fk) || (isCons && !byQ.get(fk).isConsolidated)) {
+      byQ.set(fk, { url: r.xbrl_attachment.trim(), isConsolidated: isCons });
+    }
+  }
+
+  let qRows = await httpGetJson(`https://www.nseindia.com/api/corporates-financial-results?index=equities&symbol=${encodeURIComponent(symbol)}&period=Quarterly`);
+  if (!Array.isArray(qRows)) {
+    await httpGet("https://www.nseindia.com/companies-listing/corporate-filings-financial-results", 15000);
+    qRows = await httpGetJson(`https://www.nseindia.com/api/corporates-financial-results?index=equities&symbol=${encodeURIComponent(symbol)}&period=Quarterly`);
+  }
+  if (Array.isArray(qRows)) {
+    for (const r of qRows) {
+      if (!r || !isValidXbrlUrl(r.xbrl)) continue;
+      const fk = toFyKey(r.toDate);
+      if (!fk) continue;
+      const isCons = /^Consolidated$/i.test(String(r.consolidated || "").trim());
+      if (!byQ.has(fk) || (isCons && !byQ.get(fk).isConsolidated)) {
+        byQ.set(fk, { url: r.xbrl.trim(), isConsolidated: isCons });
+      }
+    }
+  }
+
+  return Array.from(byQ.entries())
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .slice(0, maxQuarters)
+    .map(([, v]) => v.url);
+}
+
+function scaleMoneyRowBy100(row, skipKeys) {
+  if (!row || typeof row !== "object") return;
+  for (const k of Object.keys(row)) {
+    if (skipKeys.has(k)) continue;
+    const raw = row[k];
+    if (typeof raw !== "string") continue;
+    const num = Number(raw.replace(/,/g, ""));
+    if (Number.isFinite(num)) {
+      row[k] = Math.round(num * 100).toLocaleString("en-IN");
+    }
+  }
+}
+
+function applyScaleSanityCheck(profile, xbrlData) {
+  if (!xbrlData) return;
+  const pNum = (v) => Number(String(v || "").replace(/[₹,%Cr,\s]/g, ""));
+  const refAnnual = (Array.isArray(profile.annualPnl) ? profile.annualPnl : [])
+    .filter((r) => r && r.year !== "TTM" && pNum(r.sales) > 200);
+  const refQ = (Array.isArray(profile.quarterlyResults) ? profile.quarterlyResults : [])
+    .filter((r) => r && pNum(r.sales) > 50);
+
+  let needs100x = false;
+  if (xbrlData.annualPnlRow && refAnnual.length > 0) {
+    const curS = pNum(xbrlData.annualPnlRow.sales);
+    const medRef = refAnnual.map((r) => pNum(r.sales)).sort((a, b) => a - b)[Math.floor(refAnnual.length / 2)];
+    if (curS > 0 && medRef / curS > 40 && medRef / curS < 250) {
+      needs100x = true;
+    }
+  } else if (xbrlData.quarterlyPnlRow && refQ.length > 0) {
+    const curS = pNum(xbrlData.quarterlyPnlRow.sales);
+    const medRef = refQ.map((r) => pNum(r.sales)).sort((a, b) => a - b)[Math.floor(refQ.length / 2)];
+    if (curS > 0 && medRef / curS > 40 && medRef / curS < 250) {
+      needs100x = true;
+    }
+  }
+
+  if (needs100x) {
+    const pnlSkip = new Set(["year", "period", "opm", "taxPct", "eps", "xbrlDetailed"]);
+    const bsSkip = new Set(["year"]);
+    const cfSkip = new Set(["year"]);
+    scaleMoneyRowBy100(xbrlData.annualPnlRow, pnlSkip);
+    scaleMoneyRowBy100(xbrlData.quarterlyPnlRow, pnlSkip);
+    scaleMoneyRowBy100(xbrlData.balanceSheetRow, bsSkip);
+    scaleMoneyRowBy100(xbrlData.priorBalanceSheetRow, bsSkip);
+    scaleMoneyRowBy100(xbrlData.cashFlowRow, cfSkip);
+  }
+}
+
+function mergeXbrlIntoProfile(profile, xbrlData, options = {}) {
   if (!xbrlData) return false;
+  applyScaleSanityCheck(profile, xbrlData);
   let changed = false;
 
   if (xbrlData.balanceSheetRow) {
@@ -216,7 +303,7 @@ function mergeXbrlIntoProfile(profile, xbrlData) {
     changed = true;
   }
 
-  if (xbrlData.annualPnlRow) {
+  if (xbrlData.annualPnlRow && !options.quarterlyOnly) {
     if (!Array.isArray(profile.annualPnl)) profile.annualPnl = [];
     const ttmRow = profile.annualPnl.find((r) => r && r.year === "TTM") || null;
     const fyRows = profile.annualPnl.filter((r) => r && r.year && r.year !== "TTM");
@@ -226,6 +313,18 @@ function mergeXbrlIntoProfile(profile, xbrlData) {
     fyRows.sort((a, b) => periodSortKey(a.year) - periodSortKey(b.year));
     const trimmed = fyRows.length > 8 ? fyRows.slice(-8) : fyRows;
     profile.annualPnl = ttmRow ? [...trimmed, ttmRow] : trimmed;
+    changed = true;
+  }
+
+  if (xbrlData.quarterlyPnlRow && options.includeQuarterly) {
+    if (!Array.isArray(profile.quarterlyResults)) profile.quarterlyResults = [];
+    const qIdx = profile.quarterlyResults.findIndex((r) => r && r.period === xbrlData.quarterlyPnlRow.period);
+    if (qIdx >= 0) profile.quarterlyResults[qIdx] = xbrlData.quarterlyPnlRow;
+    else profile.quarterlyResults.push(xbrlData.quarterlyPnlRow);
+    profile.quarterlyResults.sort((a, b) => periodSortKey(a.period) - periodSortKey(b.period));
+    if (profile.quarterlyResults.length > 16) {
+      profile.quarterlyResults = profile.quarterlyResults.slice(-16);
+    }
     changed = true;
   }
 
@@ -239,11 +338,14 @@ async function main() {
   const limitArg = args.find((a) => a.startsWith("--limit="));
   const yearsArg = args.find((a) => a.startsWith("--years="));
   const targetFyArg = args.find((a) => a.startsWith("--target-fy="));
+  const isQuarterly = args.includes("--quarterly");
+  const quartersArg = args.find((a) => a.startsWith("--quarters="));
 
   const targetSymbols = symArg ? new Set(symArg.split("=")[1].split(",").map((s) => s.trim().toUpperCase()).filter(Boolean)) : null;
   const targetShard = shardArg ? shardArg.split("=")[1].trim().toUpperCase() : null;
   const limit = limitArg ? Math.max(1, parseInt(limitArg.split("=")[1], 10)) : Infinity;
   const maxYears = yearsArg ? Math.max(1, Math.min(8, parseInt(yearsArg.split("=")[1], 10))) : 5;
+  const maxQuarters = quartersArg ? Math.max(4, Math.min(20, parseInt(quartersArg.split("=")[1], 10))) : 16;
   const targetFy = targetFyArg ? targetFyArg.split("=")[1].trim() : "";
   const targetFyLabel = targetFy && /^\d{4}-03$/.test(targetFy) ? `Mar ${targetFy.slice(2, 4)}` : "";
 
@@ -271,7 +373,9 @@ async function main() {
 
       const annList = Array.isArray(profile.annualPnl) ? profile.annualPnl : [];
       const detailedCount = annList.filter((r) => r && r.xbrlDetailed).length;
-      if (targetFy) {
+      if (isQuarterly) {
+        if (!targetSymbols && profile.xbrlQuarterlyCheckedAt) continue;
+      } else if (targetFy) {
         if (!targetSymbols) {
           if (detailedCount === 0) continue;
           if (profile.xbrl5yCheckedAt) continue;
@@ -282,18 +386,21 @@ async function main() {
       }
 
       processed++;
-      const urls = await collectAnnualXbrlUrls(sym, targetFy ? 1 : maxYears, targetFy);
+      const urls = isQuarterly
+        ? await collectQuarterlyXbrlUrls(sym, maxQuarters)
+        : await collectAnnualXbrlUrls(sym, targetFy ? 1 : maxYears, targetFy);
       let symChanged = false;
       for (const u of urls) {
         const xml = await httpGet(u, 25000);
         const parsed = parseNseXbrlXml(xml);
-        if (mergeXbrlIntoProfile(profile, parsed)) {
+        if (mergeXbrlIntoProfile(profile, parsed, { includeQuarterly: isQuarterly, quarterlyOnly: isQuarterly })) {
           symChanged = true;
         }
       }
 
       if (!targetSymbols) {
-        if (targetFy) profile.xbrl5yCheckedAt = new Date().toISOString().slice(0, 10);
+        if (isQuarterly) profile.xbrlQuarterlyCheckedAt = new Date().toISOString().slice(0, 10);
+        else if (targetFy) profile.xbrl5yCheckedAt = new Date().toISOString().slice(0, 10);
         else profile.xbrlBackfilledAt = new Date().toISOString().slice(0, 10);
         shardDirty = true;
       }
@@ -301,10 +408,12 @@ async function main() {
       if (symChanged) {
         shardDirty = true;
         updated++;
-        const yearsList = (profile.annualPnl || []).map((r) => r.year).join(", ");
-        console.log(`[${updated}] ${sym}: backfilled XBRL (${yearsList})`);
+        const listLabel = isQuarterly
+          ? (profile.quarterlyResults || []).map((r) => r.period).join(", ")
+          : (profile.annualPnl || []).map((r) => r.year).join(", ");
+        console.log(`[${updated}] ${sym}: backfilled ${isQuarterly ? "Quarterly" : "Annual"} XBRL (${listLabel})`);
       } else {
-        console.log(`[skip] ${sym}: no annual XBRL URLs found`);
+        console.log(`[skip] ${sym}: no ${isQuarterly ? "quarterly" : "annual"} XBRL URLs found`);
       }
       await new Promise((r) => setTimeout(r, 120));
     }

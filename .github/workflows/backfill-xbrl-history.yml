@@ -4,22 +4,26 @@ name: Backfill 3-5 Year XBRL Financial History
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: "Backfill mode: quarterly (default) or annual"
+        required: false
+        default: "quarterly"
       shard:
         description: "Optional profile shard letter (e.g. A, T, or leave blank for all)"
         required: false
         default: ""
       limit:
-        description: "Max symbols to backfill in this run (e.g. 250)"
+        description: "Max symbols to backfill in this run (e.g. 500)"
         required: false
-        default: "250"
+        default: "500"
       years:
         description: "Number of annual XBRL years (3 to 8)"
         required: false
         default: "5"
       target_fy:
-        description: "Optional targeted FY only (e.g. 2021-03 for fast 5Y CAGR backfill, or blank for normal)"
+        description: "Optional targeted FY only for annual mode (e.g. 2021-03, or leave blank)"
         required: false
-        default: "2021-03"
+        default: ""
 
 permissions:
   contents: write
@@ -39,7 +43,9 @@ jobs:
       - name: Run Historical NSE XBRL Backfill
         run: |
           ARGS="--years=${{ github.event.inputs.years }} --limit=${{ github.event.inputs.limit }}"
-          if [ -n "${{ github.event.inputs.target_fy }}" ]; then
+          if [ "${{ github.event.inputs.mode }}" = "quarterly" ]; then
+            ARGS="$ARGS --quarterly --quarters=16"
+          elif [ -n "${{ github.event.inputs.target_fy }}" ]; then
             ARGS="$ARGS --target-fy=${{ github.event.inputs.target_fy }}"
           fi
           if [ -n "${{ github.event.inputs.shard }}" ]; then

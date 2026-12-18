@@ -427,10 +427,12 @@ async function fetchNseCorpInfo(symbol) {
     }
   }
 
-  // 2. Parse Quarterly Financial Results (NSE reports values in ₹ Lakhs -> divide by 100 for ₹ Cr)
-  const finRows = (data.financial_results && Array.isArray(data.financial_results.data))
+  // 2. Parse Quarterly Financial Results (prefer Consolidated rows first; NSE reports values in ₹ Lakhs -> divide by 100 for ₹ Cr)
+  const rawFinRows = (data.financial_results && Array.isArray(data.financial_results.data))
     ? data.financial_results.data
     : [];
+  const isConsFinRow = (r) => /consolidat/i.test(String((r && r.consolidated) || '')) && !/non-consolidat/i.test(String((r && r.consolidated) || ''));
+  const finRows = [...rawFinRows].sort((a, b) => (isConsFinRow(b) ? 1 : 0) - (isConsFinRow(a) ? 1 : 0));
 
   const quarterlyResults = [];
   const seenPeriods = new Set();
