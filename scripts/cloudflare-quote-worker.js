@@ -604,7 +604,7 @@ export default {
               bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
             }
             const base64Pdf = btoa(bin);
-            for (const gemBudget of [2800, 3600]) {
+            for (const gemBudget of [4400, 5200]) {
               const gemRes = await fetch(
                 `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
                 {
@@ -626,7 +626,7 @@ export default {
                     generationConfig: {
                       temperature: 0.12,
                       maxOutputTokens: gemBudget,
-                      thinkingConfig: { thinkingLevel: 'MINIMAL' }
+                      thinkingConfig: { thinkingLevel: 'HIGH' }
                     }
                   })
                 }
@@ -915,8 +915,8 @@ export default {
                 tools: [{ google_search: {} }],
                 generationConfig: {
                   temperature: 0.1,
-                  maxOutputTokens: 900,
-                  thinkingConfig: { thinkingLevel: 'MINIMAL' }
+                  maxOutputTokens: 1100,
+                  thinkingConfig: { thinkingLevel: 'LOW' }
                 }
               })
             });
@@ -1056,8 +1056,8 @@ export default {
                   }],
                   generationConfig: {
                     temperature: 0.3,
-                    maxOutputTokens: 2000,
-                    thinkingConfig: { thinkingLevel: 'MINIMAL' }
+                    maxOutputTokens: 2600,
+                    thinkingConfig: { thinkingLevel: 'LOW' }
                   }
                 })
               });
@@ -1196,8 +1196,8 @@ export default {
                 tools: [{ google_search: {} }],
                 generationConfig: {
                   temperature: 0.1,
-                  maxOutputTokens: 1200,
-                  thinkingConfig: { thinkingLevel: 'MINIMAL' }
+                  maxOutputTokens: 1400,
+                  thinkingConfig: { thinkingLevel: 'LOW' }
                 }
               })
             });
@@ -1336,8 +1336,8 @@ export default {
                   }],
                   generationConfig: {
                     temperature: 0.3,
-                    maxOutputTokens: 2400,
-                    thinkingConfig: { thinkingLevel: 'MINIMAL' }
+                    maxOutputTokens: 3000,
+                    thinkingConfig: { thinkingLevel: 'LOW' }
                   }
                 })
               });
