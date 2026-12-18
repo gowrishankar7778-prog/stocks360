@@ -44,7 +44,7 @@ jobs:
         run: |
           ARGS="--years=${{ github.event.inputs.years }} --limit=${{ github.event.inputs.limit }}"
           if [ "${{ github.event.inputs.mode }}" = "quarterly" ]; then
-            ARGS="$ARGS --quarterly --quarters=12"
+            ARGS="$ARGS --quarterly --quarters=16"
           elif [ -n "${{ github.event.inputs.target_fy }}" ]; then
             ARGS="$ARGS --target-fy=${{ github.event.inputs.target_fy }}"
           fi

@@ -390,14 +390,11 @@ async function main() {
         ? await collectQuarterlyXbrlUrls(sym, maxQuarters)
         : await collectAnnualXbrlUrls(sym, targetFy ? 1 : maxYears, targetFy);
       let symChanged = false;
-      for (let i = 0; i < urls.length; i += 4) {
-        const chunk = urls.slice(i, i + 4);
-        const xmlList = await Promise.all(chunk.map((u) => httpGet(u, 20000)));
-        for (const xml of xmlList) {
-          const parsed = parseNseXbrlXml(xml);
-          if (mergeXbrlIntoProfile(profile, parsed, { includeQuarterly: isQuarterly, quarterlyOnly: isQuarterly })) {
-            symChanged = true;
-          }
+      for (const u of urls) {
+        const xml = await httpGet(u, 25000);
+        const parsed = parseNseXbrlXml(xml);
+        if (mergeXbrlIntoProfile(profile, parsed, { includeQuarterly: isQuarterly, quarterlyOnly: isQuarterly })) {
+          symChanged = true;
         }
       }
 
