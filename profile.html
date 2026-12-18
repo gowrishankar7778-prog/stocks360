@@ -61,6 +61,21 @@
 
         <!-- PROFILE TABS CONTAINER -->
         <section id="profile-content-root" hidden>
+          <!-- ADMIN/PRO NOTIFICATIONS BAR (ADMIN-ONLY FOR NOW) -->
+          <div id="profile-notifications-bar" hidden style="margin-bottom:16px; padding:12px 16px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+              <div>
+                <strong style="font-size:0.95rem; color:#0f172a;">IPO &amp; Watchlist Notifications</strong>
+                <div id="profile-notifications-status" aria-live="polite" style="font-size:0.86rem; color:#475569; margin-top:2px;">
+                  Receive 7–8 PM pre-open IPO Deep Summaries and material Watchlist alerts.
+                </div>
+              </div>
+              <button type="button" id="btn-enable-notifications" class="btn-primary" aria-pressed="false">
+                Enable Notifications
+              </button>
+            </div>
+          </div>
+
           <div id="profile-tabs" class="company-tabs-bar" role="tablist" aria-label="User profile sections" style="margin-bottom:18px;">
             <div class="company-tabs-track">
               <button type="button" role="tab" id="profile-tab-watchlist" class="company-tab-btn active" data-tab="watchlist" aria-selected="true" aria-controls="profile-panel-watchlist" tabindex="0">Watchlist</button>

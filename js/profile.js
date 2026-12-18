@@ -514,6 +514,105 @@
     `;
   }
 
+  function getNotifStorageKey(uid) {
+    return `stocks360_notifications_${uid || "guest"}`;
+  }
+
+  function isNotifEnabled(user) {
+    if (!user || !user.uid) return false;
+    try {
+      const saved = JSON.parse(localStorage.getItem(getNotifStorageKey(user.uid)) || "null");
+      const permOk = typeof Notification === "undefined" || Notification.permission === "granted";
+      return Boolean(saved && saved.enabled && permOk);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function updateNotificationsBar(user) {
+    const bar = document.getElementById("profile-notifications-bar");
+    const btn = document.getElementById("btn-enable-notifications");
+    const statusEl = document.getElementById("profile-notifications-status");
+    if (!bar || !btn) return;
+
+    const isAdmin = typeof StocksAuth !== "undefined" && typeof StocksAuth.isAdminUser === "function" && StocksAuth.isAdminUser();
+    if (!user || !user.uid || !isAdmin) {
+      bar.hidden = true;
+      bar.setAttribute("hidden", "");
+      return;
+    }
+
+    bar.hidden = false;
+    bar.removeAttribute("hidden");
+
+    const enabled = isNotifEnabled(user);
+    btn.setAttribute("aria-pressed", enabled ? "true" : "false");
+    btn.textContent = enabled ? "Notifications Enabled" : "Enable Notifications";
+    btn.style.background = enabled ? "#166534" : "";
+    btn.style.borderColor = enabled ? "#166534" : "";
+    if (statusEl) {
+      statusEl.textContent = enabled
+        ? "Notifications are enabled for pre-open IPO Deep Summaries (7–8 PM IST) and material Watchlist alerts."
+        : "Receive 7–8 PM pre-open IPO Deep Summaries and material Watchlist alerts.";
+    }
+  }
+
+  async function handleEnableNotificationsClick() {
+    const user = typeof StocksAuth !== "undefined" ? StocksAuth.getCurrentUser() : null;
+    const isAdmin = typeof StocksAuth !== "undefined" && typeof StocksAuth.isAdminUser === "function" && StocksAuth.isAdminUser();
+    if (!user || !user.uid || !isAdmin) return;
+
+    const statusEl = document.getElementById("profile-notifications-status");
+    const currentlyEnabled = isNotifEnabled(user);
+
+    if (currentlyEnabled) {
+      try {
+        localStorage.setItem(getNotifStorageKey(user.uid), JSON.stringify({ enabled: false, updatedAt: Date.now() }));
+      } catch (_) {}
+      if (typeof StocksFirebase !== "undefined" && StocksFirebase.isReady()) {
+        try {
+          await StocksFirebase.getDb().collection("users").doc(user.uid).set(
+            { notificationPrefs: { enabled: false, updatedAt: Date.now() } },
+            { merge: true }
+          );
+        } catch (_) {}
+      }
+      updateNotificationsBar(user);
+      return;
+    }
+
+    if (typeof Notification !== "undefined" && Notification.permission !== "granted") {
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") {
+          if (statusEl) {
+            statusEl.textContent = "Browser notification permission was blocked. Please allow notifications in your browser site settings.";
+          }
+          return;
+        }
+      } catch (_) {}
+    }
+
+    const prefs = {
+      enabled: true,
+      ipoPreOpenAlerts: true,
+      watchlistAlerts: true,
+      updatedAt: Date.now()
+    };
+    try {
+      localStorage.setItem(getNotifStorageKey(user.uid), JSON.stringify(prefs));
+    } catch (_) {}
+    if (typeof StocksFirebase !== "undefined" && StocksFirebase.isReady()) {
+      try {
+        await StocksFirebase.getDb().collection("users").doc(user.uid).set(
+          { notificationPrefs: prefs },
+          { merge: true }
+        );
+      } catch (_) {}
+    }
+    updateNotificationsBar(user);
+  }
+
   function renderAllSections() {
     const user = typeof StocksAuth !== "undefined" ? StocksAuth.getCurrentUser() : null;
     const heading = document.getElementById("page-heading");
@@ -553,6 +652,7 @@
     if (!allowSub && activeProfileTab === "subscription") {
       activateProfileTab("watchlist");
     }
+    updateNotificationsBar(user);
 
     const wl = StocksAuth.getWatchlist();
     renderWatchedStocks(wl.stocks);
@@ -573,6 +673,10 @@
       signInBtn.addEventListener("click", () => {
         if (typeof StocksAuth !== "undefined") StocksAuth.showAuthModal("signin");
       });
+    }
+    const notifBtn = document.getElementById("btn-enable-notifications");
+    if (notifBtn) {
+      notifBtn.addEventListener("click", handleEnableNotificationsClick);
     }
     renderAllSections();
     if (typeof StocksAuth !== "undefined" && typeof StocksAuth.onAuthStateChanged === "function") {
