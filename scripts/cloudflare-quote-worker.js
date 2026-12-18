@@ -4194,8 +4194,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       );
     }
 
-    // Warm Market Live (30m: 09:15-15:45 IST at :15/:45), Morning Outlook (06:30), EOD Snapshot (16:00 & 19:00) on non-holiday weekdays
-    const isLive30mTick = totalMins >= 555 && totalMins <= 945 && (min === 15 || min === 45);
+    // Warm Market Live (strictly 30m ticks: 09:15-15:45 IST around :15/:45 with jitter window), Morning Outlook (06:30), EOD Snapshot (16:00 & 19:00)
+    const isLive30mTick = totalMins >= 552 && totalMins <= 950 && ((min >= 12 && min <= 22) || (min >= 42 && min <= 52));
     if (!isWeekend && ((totalMins >= 390 && totalMins <= 405) || isLive30mTick || (totalMins >= 960 && totalMins <= 975) || (totalMins >= 1140 && totalMins <= 1155))) {
       const pulseSlotParam = isLive30mTick ? roundedNow : slot;
       warmFetches.push(
