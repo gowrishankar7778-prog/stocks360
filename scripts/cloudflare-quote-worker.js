@@ -3077,9 +3077,37 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           return '';
         }
       };
-      const [nseIdxRes, bseIdxSparkRes, nseAnnRes, sensexRes, niftyFallbackRes, bankNiftyFallbackRes, vixFallbackRes, giftRes, sp500Res, nasdaqRes, dowRes, nikkeiRes, hangSengRes, brentRes, goldRes, silverRes, usdinrRes, rssSnippets, fiiDiiLatest, morningMacroContext] = await Promise.all([
+      const fetchMorningStocksToWatch = async () => {
+        if (!isMorningMode || !(env && env.GEMINI_API_KEY)) return '';
+        try {
+          const stwPrompt = `Search Moneycontrol, Mint (Livemint), NDTV Profit, and NSE corporate announcements for "${istInfo.morningDisplayDate} stocks to watch" and overnight corporate news after market close on ${istInfo.eodDisplayDate}.\nList 5 to 10 specific NSE/BSE listed stocks with real pre-market catalysts for today's session (${istInfo.morningDisplayDate}) such as Q2/Q3 earnings, major order wins, USFDA/regulatory approvals, M&A/stake sales, block/bulk deals, dividends/buybacks, or brokerage upgrades/downgrades.\nDo NOT list stocks solely because they gained or fell yesterday without a fresh corporate catalyst.\nFormat each on one line as: SYMBOL: <exact verified catalyst with figures if any>. NEVER include website names, URLs, or citation brackets.`;
+          const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
+          const res = await fetch(gUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: stwPrompt }] }],
+              tools: [{ google_search: {} }],
+              generationConfig: {
+                temperature: 0.2,
+                maxOutputTokens: 700,
+                thinkingConfig: { thinkingLevel: 'LOW' }
+              }
+            }),
+            signal: AbortSignal.timeout(7500)
+          });
+          if (!res.ok) return '';
+          const data = await res.json();
+          const parts = data && data.candidates?.[0]?.content?.parts;
+          const txt = Array.isArray(parts) ? parts.map((p) => (p && p.text ? p.text : '')).join('\n').trim() : '';
+          return txt.replace(/\[(?:\d+(?:\s*,\s*\d+)*)\]/g, '').replace(/https?:\/\/\S+/gi, '').trim();
+        } catch (_) {
+          return '';
+        }
+      };
+      const [nseIdxRes, bseIdxSparkRes, nseAnnRes, sensexRes, niftyFallbackRes, bankNiftyFallbackRes, vixFallbackRes, giftRes, sp500Res, nasdaqRes, dowRes, nikkeiRes, hangSengRes, brentRes, goldRes, silverRes, usdinrRes, rssSnippets, fiiDiiLatest, morningMacroContext, morningStocksToWatchCtx] = await Promise.all([
         fetch('https://www.nseindia.com/api/allIndices', { headers: nseHeaders }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-        fetch('https://query1.finance.yahoo.com/v8/finance/spark?symbols=BSE-100.BO,BSE-500.BO,BSE-BANK.BO&range=5d&interval=1d', {
+        fetch('https://query1.finance.yahoo.com/v8/finance/spark?symbols=%5EBSESN,BSE-100.BO,BSE-500.BO,BSE-BANK.BO&range=5d&interval=1d', {
           headers: { 'User-Agent': nseHeaders['User-Agent'], 'Accept': 'application/json' }
         }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch('https://www.nseindia.com/api/corporate-announcements?index=equities', { headers: nseHeaders }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
@@ -3099,7 +3127,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         resolveQuotePayload('INR=X', 'CURRENCY', '').catch(() => ({ ok: false })),
         fetchRssSnippets().catch(() => []),
         fetchFiiDiiContext().catch(() => null),
-        fetchMorningMacroContext().catch(() => '')
+        fetchMorningMacroContext().catch(() => ''),
+        fetchMorningStocksToWatch().catch(() => '')
       ]);
 
       const idxList = nseIdxRes && Array.isArray(nseIdxRes.data) ? nseIdxRes.data : [];
@@ -3120,8 +3149,18 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const midPct = midcap && typeof midcap.percentChange === 'number' ? midcap.percentChange : null;
       const smlVal = smallcap && typeof smallcap.last === 'number' ? smallcap.last : null;
       const smlPct = smallcap && typeof smallcap.percentChange === 'number' ? smallcap.percentChange : null;
-      const sensexVal = sensexRes.ok ? sensexRes.payload.cmp : null;
-      const sensexPct = sensexRes.ok ? sensexRes.payload.dayChangePct : null;
+      const bseSpark = bseIdxSparkRes && typeof bseIdxSparkRes === 'object' ? bseIdxSparkRes['^BSESN'] : null;
+      const bseSparkCloses = bseSpark && Array.isArray(bseSpark.close) ? bseSpark.close.filter((v) => typeof v === 'number' && Number.isFinite(v)) : [];
+      const bseSparkPrice = bseSpark && typeof bseSpark.fulldayPrice === 'number'
+        ? bseSpark.fulldayPrice
+        : (bseSparkCloses.length > 0 ? bseSparkCloses[bseSparkCloses.length - 1] : null);
+      const bseSparkPct = bseSpark && typeof bseSpark.fulldayChangePercent === 'number'
+        ? bseSpark.fulldayChangePercent
+        : (bseSparkCloses.length >= 2 && bseSparkCloses[bseSparkCloses.length - 2] > 0
+          ? ((bseSparkCloses[bseSparkCloses.length - 1] - bseSparkCloses[bseSparkCloses.length - 2]) / bseSparkCloses[bseSparkCloses.length - 2]) * 100
+          : null);
+      const sensexVal = bseSparkPrice !== null ? bseSparkPrice : (sensexRes.ok ? sensexRes.payload.cmp : null);
+      const sensexPct = bseSparkPct !== null ? bseSparkPct : (sensexRes.ok ? sensexRes.payload.dayChangePct : null);
 
       const sectorNames = ['NIFTY IT', 'NIFTY AUTO', 'NIFTY PHARMA', 'NIFTY PSU BANK', 'NIFTY METAL', 'NIFTY ENERGY', 'NIFTY FMCG', 'NIFTY REALTY', 'NIFTY MEDIA', 'NIFTY FIN SERVICE'];
       const sectors = sectorNames
@@ -3422,8 +3461,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         adv !== null && dec !== null ? `Nifty 50 Breadth: ${adv} Advances, ${dec} Declines` : '',
         topGainers.length ? `Leading Sectors: ${topGainers.join(', ')}` : '',
         topLaggards.length ? `Lagging Sectors: ${topLaggards.join(', ')}` : '',
-        topStockGainers.length ? `Top Nifty 50 Gainers: ${topStockGainers.join(', ')}` : '',
-        topStockLosers.length ? `Top Nifty 50 Losers: ${topStockLosers.join(', ')}` : '',
+        (mode !== 'morning' && topStockGainers.length) ? `Top Nifty 50 Gainers: ${topStockGainers.join(', ')}` : '',
+        (mode !== 'morning' && topStockLosers.length) ? `Top Nifty 50 Losers: ${topStockLosers.join(', ')}` : '',
+        (mode === 'morning' && morningStocksToWatchCtx) ? `Pre-Market Stocks to Watch Catalysts (${istInfo.morningDisplayDate}):\n${morningStocksToWatchCtx}` : '',
         (mode !== 'morning' && annList.length) ? `Recent NSE Filings:\n- ${annList.join('\n- ')}` : '',
         (mode === 'morning' && morningMacroContext) ? `Landmark India Macro, Trade & Policy Context (${istInfo.eodDisplayDate} - ${istInfo.morningDisplayDate}):\n${morningMacroContext}` : '',
         Array.isArray(rssSnippets) && rssSnippets.length ? `Market News Context (synthesize in your own words; NEVER include external site names, URLs, or publish times):\n- ${rssSnippets.join('\n- ')}` : ''
@@ -3524,7 +3564,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
                   generationConfig: {
                     temperature: aiTemp,
                     maxOutputTokens: gBudget,
-                    thinkingConfig: { thinkingLevel: 'MINIMAL' }
+                    thinkingConfig: { thinkingLevel: (mode === 'morning' || mode === 'eod') ? 'LOW' : 'MINIMAL' }
                   }
                 })
               });
