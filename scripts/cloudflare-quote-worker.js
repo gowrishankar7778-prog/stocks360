@@ -1489,6 +1489,50 @@ export default {
           if (!out.issueSizeCr && Number(out.issueShares) > 0 && upper > 0) {
             out.issueSizeCr = Number(((Number(out.issueShares) * upper) / 1e7).toFixed(2));
           }
+          // Parse Fresh Issue / OFS / Anchor deterministically in ₹ Cr so Gross Issue Size matches Fresh + OFS
+          const structTxt = String(out.issueStructure || '');
+          const parsePartCr = (segment) => {
+            if (!segment) return null;
+            const rsMil = segment.match(/Rs\.?\s*([\d,]+(?:\.\d+)?)\s*(million|mn|crore|cr|lakh|lakhs)/i);
+            if (rsMil) {
+              const val = Number(rsMil[1].replace(/,/g, ''));
+              const unit = rsMil[2].toLowerCase();
+              if (Number.isFinite(val) && val > 0) {
+                if (unit.startsWith('mil') || unit === 'mn') return Number((val / 10).toFixed(2));
+                if (unit.startsWith('lakh')) return Number((val / 100).toFixed(2));
+                return Number(val.toFixed(2));
+              }
+            }
+            const shMatch = segment.match(/([\d,]+)\s*(?:equity\s*)?shares/i);
+            if (shMatch && upper > 0) {
+              const shares = Number(shMatch[1].replace(/,/g, ''));
+              if (Number.isFinite(shares) && shares > 0) {
+                return Number(((shares * upper) / 1e7).toFixed(2));
+              }
+            }
+            return null;
+          };
+          if (structTxt) {
+            const freshSeg = (structTxt.match(/Fresh\s*issue[^;()]+?(?=and\s+Offer|Offer\s+for\s+sale|\(|$)/i) || [])[0] || '';
+            const ofsSeg = (structTxt.match(/Offer\s*for\s*sale[^;()]+?(?=\(|$)/i) || [])[0] || '';
+            const anchorSeg = (structTxt.match(/Anchor[^;()]+?(?=\)|$)/i) || [])[0] || '';
+            const freshCr = parsePartCr(freshSeg);
+            const ofsCr = parsePartCr(ofsSeg);
+            const anchorCr = parsePartCr(anchorSeg);
+            if (freshCr !== null) out.freshIssueCr = freshCr;
+            if (ofsCr !== null) out.ofsCr = ofsCr;
+            if (anchorCr !== null) out.anchorCr = anchorCr;
+            if (freshCr !== null || ofsCr !== null) {
+              const gross = Number(((freshCr || 0) + (ofsCr || 0)).toFixed(2));
+              if (gross > 0) {
+                out.grossIssueSizeCr = gross;
+                if (out.issueSizeCr && Math.abs(gross - out.issueSizeCr) > Math.max(5, gross * 0.08)) {
+                  out.netPublicIssueExAnchorCr = out.issueSizeCr;
+                  out.issueSizeCr = gross;
+                }
+              }
+            }
+          }
           if (!out.minInvestment && Number(out.lotSize) > 0 && upper > 0) {
             out.minInvestment = Math.round(Number(out.lotSize) * upper);
           }
@@ -1604,7 +1648,9 @@ export default {
         const ipoStyleHint = ipoStyleAngles[ipoDaySeed % ipoStyleAngles.length];
         const ipoPrompt =
           `Write an analytical, publication-grade summary of today's official NSE Mainboard & SME IPO activity (${eodDateKey}) using ONLY the VERIFIED IPO METRICS${hasVerifiedNews ? ' and VERIFIED IPO CONTEXT' : ''} below. ` +
-          `Editorial style for today: ${ipoStyleHint} Present each IPO as a cohesive, readable analytical paragraph (NOT terse bullet fragments) and vary your sentence openings across companies. Never mention Grey Market Premium (GMP), never invent numbers or Objects of the Issue, and never give apply/avoid advice. ` +
+          `Editorial style for today: ${ipoStyleHint} Present each IPO as a cohesive, readable analytical paragraph (NOT terse bullet fragments) and vary your sentence openings across companies. ` +
+          `CRITICAL MATH RULE: Use ONLY the pre-computed ₹ Cr fields (issueSizeCr / grossIssueSizeCr, freshIssueCr, ofsCr, netPublicIssueExAnchorCr) — never copy raw share counts like "23,500,000" or "Rs. 2,558 million" verbatim, and ensure Fresh Issue + OFS always reconciles cleanly with Gross Issue Size (noting netPublicIssueExAnchorCr if anchor portion is separate). ` +
+          `Never mention Grey Market Premium (GMP), never invent numbers or Objects of the Issue, and never give apply/avoid advice. ` +
           `${hasVerifiedNews ? 'Weave the verified business overview, Objects of the Issue / use of proceeds (only when verified in VERIFIED IPO CONTEXT), and anchor investor details naturally into each IPO\'s paragraph. ' : ''}` +
           `Return ONLY valid JSON (no markdown fences) with these exact keys:\n` +
           `{\n` +
