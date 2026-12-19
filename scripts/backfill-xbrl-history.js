@@ -146,6 +146,27 @@ function isValidXbrlUrl(u) {
 async function collectAnnualXbrlUrls(symbol, maxYears, targetFy) {
   const byFy = new Map(); // fyKey -> { url, isConsolidated }
 
+  if (!targetFy || targetFy === "2026-03" || targetFy === "2025-03") {
+    // 0. NSE Integrated Filing Results (covers 2025-2026+ Integrated XBRLs)
+    const intResp = await httpGetJson(`https://www.nseindia.com/api/integrated-filing-results?index=equities&symbol=${encodeURIComponent(symbol)}`);
+    const intRows = Array.isArray(intResp) ? intResp : (intResp && Array.isArray(intResp.data) ? intResp.data : []);
+    for (const r of intRows) {
+      if (!r) continue;
+      const rawUrl = r.xbrl || r.xbrl_attachment || r.xbrlFile || "";
+      if (!isValidXbrlUrl(rawUrl)) continue;
+      const dtStr = String(r.toDate || r.to_date || r.qe_Date || r.periodEnd || "");
+      if (!/Mar|20\d{2}-03/i.test(dtStr)) continue;
+      const fk = toFyKey(dtStr);
+      if (!fk) continue;
+      if (targetFy && fk !== targetFy) continue;
+      const consStr = String(r.consolidated || r.nature || r.resultType || "");
+      const isCons = /consolidat/i.test(consStr) && !/non-consolidat/i.test(consStr);
+      if (!byFy.has(fk) || (isCons && !byFy.get(fk).isConsolidated)) {
+        byFy.set(fk, { url: rawUrl.trim(), isConsolidated: isCons });
+      }
+    }
+  }
+
   if (!targetFy || targetFy === "2026-03") {
     // 1. Recent Integrated Filings (2025-2026+)
     const corp = await httpGetJson(`https://www.nseindia.com/api/top-corp-info?symbol=${encodeURIComponent(symbol)}&market=equities`);

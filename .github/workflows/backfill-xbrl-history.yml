@@ -12,6 +12,10 @@ on:
         description: "Optional profile shard letter (e.g. A, T, or leave blank for all)"
         required: false
         default: ""
+      symbols:
+        description: "Optional comma-separated symbols (e.g. TCS,COROMANDEL,COALINDIA,BAJAJFINSV)"
+        required: false
+        default: ""
       limit:
         description: "Max symbols to backfill in this run (e.g. 300)"
         required: false
@@ -52,7 +56,9 @@ jobs:
           elif [ -n "${{ github.event.inputs.target_fy }}" ]; then
             ARGS="$ARGS --target-fy=${{ github.event.inputs.target_fy }}"
           fi
-          if [ -n "${{ github.event.inputs.shard }}" ]; then
+          if [ -n "${{ github.event.inputs.symbols }}" ]; then
+            ARGS="$ARGS --symbols=${{ github.event.inputs.symbols }}"
+          elif [ -n "${{ github.event.inputs.shard }}" ]; then
             ARGS="$ARGS --shard=${{ github.event.inputs.shard }}"
           else
             ARGS="$ARGS --all"
