@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "Backfill mode: fix_mar26 (default), gap_2025, quarterly, or annual"
+        description: "Backfill mode: gap_2025 (default), fix_mar26, quarterly, or annual"
         required: false
-        default: "fix_mar26"
+        default: "gap_2025"
       shard:
         description: "Optional profile shard letter (e.g. A, T, or leave blank for all)"
         required: false
@@ -17,9 +17,9 @@ on:
         required: false
         default: ""
       limit:
-        description: "Max symbols to backfill in this run (e.g. 300)"
+        description: "Max symbols to backfill in this run (e.g. 500)"
         required: false
-        default: "300"
+        default: "500"
       years:
         description: "Number of annual XBRL years (3 to 8)"
         required: false

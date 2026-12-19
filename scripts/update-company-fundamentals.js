@@ -288,13 +288,6 @@ function parseNseXbrlXml(xml) {
       isFullYearFourD = ((endMs - startMs) / 86400000) >= 300;
     }
   }
-  if (!isFullYearFourD && fourDMatch && fourDMatch[2]) {
-    const r4 = extractXbrlRawFact(xml, ['RevenueFromOperations', 'Income'], ['FourD']);
-    const r1 = extractXbrlRawFact(xml, ['RevenueFromOperations', 'Income'], ['OneD']);
-    if (r4 !== null && r1 !== null && r4 > r1 * 2.2) {
-      isFullYearFourD = true;
-    }
-  }
 
   const bsCur = extractBalanceSheetForCtx(xml, ['OneI', 'OneD', 'FourD'], bsPeriod);
   const bsPrior = (pyBsPeriod && pyBsPeriod !== bsPeriod)

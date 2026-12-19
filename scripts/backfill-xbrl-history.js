@@ -268,6 +268,23 @@ async function collectQuarterlyXbrlUrls(symbol, maxQuarters, only2025Gap = false
     }
   }
 
+  // 4. Annual XBRLs also contain Q4 (OneD) for March quarter-end (fills missing Mar 25 Q4)
+  if (!only2025Gap || !byQ.has("2025-03")) {
+    const annRows = await httpGetJson(`https://www.nseindia.com/api/corporates-financial-results?index=equities&symbol=${encodeURIComponent(symbol)}&period=Annual`);
+    if (Array.isArray(annRows)) {
+      for (const r of annRows) {
+        if (!r || !isValidXbrlUrl(r.xbrl)) continue;
+        const fk = toFyKey(r.toDate);
+        if (!fk) continue;
+        if (only2025Gap && fk !== "2025-03") continue;
+        const isCons = /^Consolidated$/i.test(String(r.consolidated || "").trim());
+        if (!byQ.has(fk) || (isCons && !byQ.get(fk).isConsolidated)) {
+          byQ.set(fk, { url: r.xbrl.trim(), isConsolidated: isCons });
+        }
+      }
+    }
+  }
+
   return Array.from(byQ.entries())
     .sort((a, b) => b[0].localeCompare(a[0]))
     .slice(0, maxQuarters)
