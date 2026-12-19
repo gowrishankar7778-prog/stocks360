@@ -143,13 +143,19 @@ function isValidXbrlUrl(u) {
   return typeof u === "string" && /^https:\/\/nsearchives\.nseindia\.(?:com|in)\/.+\.xml$/i.test(u.trim());
 }
 
-async function collectAnnualXbrlUrls(symbol, maxYears, targetFy) {
-  const byFy = new Map(); // fyKey -> { url, isConsolidated }
+async function collectAnnualXbrlUrls(symbol, maxYears, targetFy, debugLog = false) {
+  const byFy = new Map(); // fyKey -> [{ url, isConsolidated }]
+  const addCandidate = (fk, url, isCons) => {
+    if (!byFy.has(fk)) byFy.set(fk, []);
+    const arr = byFy.get(fk);
+    if (!arr.some((x) => x.url === url)) arr.push({ url, isConsolidated: isCons });
+  };
 
   if (!targetFy || targetFy === "2026-03" || targetFy === "2025-03") {
     // 0. NSE Integrated Filing Results (covers 2025-2026+ Integrated XBRLs)
     const intResp = await httpGetJson(`https://www.nseindia.com/api/integrated-filing-results?index=equities&symbol=${encodeURIComponent(symbol)}`);
     const intRows = Array.isArray(intResp) ? intResp : (intResp && Array.isArray(intResp.data) ? intResp.data : []);
+    if (debugLog) console.log(`[debug] ${symbol} integrated-filing-results count=${intRows.length}`, JSON.stringify(intRows.slice(0, 2)));
     for (const r of intRows) {
       if (!r) continue;
       const rawUrl = r.xbrl || r.xbrl_attachment || r.xbrlFile || "";
@@ -159,11 +165,9 @@ async function collectAnnualXbrlUrls(symbol, maxYears, targetFy) {
       const fk = toFyKey(dtStr);
       if (!fk) continue;
       if (targetFy && fk !== targetFy) continue;
-      const consStr = String(r.consolidated || r.nature || r.resultType || "");
+      const consStr = String(r.consolidated || r.nature || r.resultType || r.type || "");
       const isCons = /consolidat/i.test(consStr) && !/non-consolidat/i.test(consStr);
-      if (!byFy.has(fk) || (isCons && !byFy.get(fk).isConsolidated)) {
-        byFy.set(fk, { url: rawUrl.trim(), isConsolidated: isCons });
-      }
+      addCandidate(fk, rawUrl.trim(), isCons);
     }
   }
 
@@ -171,6 +175,7 @@ async function collectAnnualXbrlUrls(symbol, maxYears, targetFy) {
     // 1. Recent Integrated Filings (2025-2026+)
     const corp = await httpGetJson(`https://www.nseindia.com/api/top-corp-info?symbol=${encodeURIComponent(symbol)}&market=equities`);
     const finRows = (corp && corp.financial_results && Array.isArray(corp.financial_results.data)) ? corp.financial_results.data : [];
+    if (debugLog) console.log(`[debug] ${symbol} top-corp-info finRows count=${finRows.length}`, JSON.stringify(finRows.slice(0, 2)));
     for (const r of finRows) {
       if (!r || !isValidXbrlUrl(r.xbrl_attachment)) continue;
       if (!/Mar/i.test(String(r.to_date || ""))) continue;
@@ -178,9 +183,7 @@ async function collectAnnualXbrlUrls(symbol, maxYears, targetFy) {
       if (!fk) continue;
       if (targetFy && fk !== targetFy) continue;
       const isCons = /consolidat/i.test(String(r.consolidated || "")) && !/non-consolidat/i.test(String(r.consolidated || ""));
-      if (!byFy.has(fk) || (isCons && !byFy.get(fk).isConsolidated)) {
-        byFy.set(fk, { url: r.xbrl_attachment.trim(), isConsolidated: isCons });
-      }
+      addCandidate(fk, r.xbrl_attachment.trim(), isCons);
     }
   }
 
@@ -197,16 +200,17 @@ async function collectAnnualXbrlUrls(symbol, maxYears, targetFy) {
       if (!fk) continue;
       if (targetFy && fk !== targetFy) continue;
       const isCons = /^Consolidated$/i.test(String(r.consolidated || "").trim());
-      if (!byFy.has(fk) || (isCons && !byFy.get(fk).isConsolidated)) {
-        byFy.set(fk, { url: r.xbrl.trim(), isConsolidated: isCons });
-      }
+      addCandidate(fk, r.xbrl.trim(), isCons);
     }
   }
 
-  return Array.from(byFy.entries())
-    .sort((a, b) => b[0].localeCompare(a[0]))
-    .slice(0, maxYears)
-    .map(([, v]) => v.url);
+  const out = [];
+  for (const [, arr] of Array.from(byFy.entries()).sort((a, b) => b[0].localeCompare(a[0])).slice(0, maxYears)) {
+    const consOnly = arr.filter((x) => x.isConsolidated);
+    const chosen = consOnly.length > 0 ? consOnly : arr;
+    chosen.forEach((x) => out.push(x.url));
+  }
+  return out;
 }
 
 async function collectQuarterlyXbrlUrls(symbol, maxQuarters, only2025Gap = false) {
@@ -453,11 +457,17 @@ async function main() {
       const effectiveFy = isFixMar26 ? "2026-03" : targetFy;
       const urls = useQ
         ? await collectQuarterlyXbrlUrls(sym, maxQuarters, isGap2025)
-        : await collectAnnualXbrlUrls(sym, effectiveFy ? 1 : maxYears, effectiveFy);
+        : await collectAnnualXbrlUrls(sym, effectiveFy ? 1 : maxYears, effectiveFy, Boolean(targetSymbols));
       let symChanged = false;
+      const parsedList = [];
       for (const u of urls) {
         const xml = await httpGet(u, 25000);
         const parsed = parseNseXbrlXml(xml);
+        if (parsed) parsedList.push(parsed);
+      }
+      // Prefer Consolidated XBRLs over Standalone when both exist for the same run
+      parsedList.sort((a, b) => (a.isConsolidated ? 1 : 0) - (b.isConsolidated ? 1 : 0));
+      for (const parsed of parsedList) {
         if (mergeXbrlIntoProfile(profile, parsed, { includeQuarterly: useQ, quarterlyOnly: useQ })) {
           symChanged = true;
         }

@@ -264,6 +264,9 @@ function extractBalanceSheetForCtx(xml, bsCtxs, bsPeriod) {
 
 function parseNseXbrlXml(xml) {
   if (!xml || xml.length < 1000) return null;
+  const natureMatch = xml.match(/:NatureOfReportStandaloneConsolidated[^>]*>([^<]+)</i);
+  const reportNature = natureMatch ? natureMatch[1].trim() : '';
+  const isConsolidated = /^consolidat/i.test(reportNature);
 
   const oneIMatch = xml.match(/<xbrli:context[^>]*id=["']OneI["'][^>]*>[\s\S]*?<xbrli:instant>([^<]+)<\/xbrli:instant>/i);
   const pyIMatch = xml.match(/<xbrli:context[^>]*id=["']PY_I["'][^>]*>[\s\S]*?<xbrli:instant>([^<]+)<\/xbrli:instant>/i);
@@ -380,6 +383,8 @@ function extractXbrlPnlForCtx(xml, pnlCtxs, periodKey, periodLabel) {
   if (!bsValid && !cfValid && !annualPnlRow && !quarterlyPnlRow) return null;
 
   return {
+    isConsolidated,
+    reportNature,
     balanceSheetRow: bsCur.row,
     priorBalanceSheetRow: bsPrior.row,
     cashFlowRow: cfValid ? {
