@@ -146,7 +146,7 @@ function isValidXbrlUrl(u) {
 async function collectAnnualXbrlUrls(symbol, maxYears, targetFy) {
   const byFy = new Map(); // fyKey -> { url, isConsolidated }
 
-  if (!targetFy) {
+  if (!targetFy || targetFy === "2026-03") {
     // 1. Recent Integrated Filings (2025-2026+)
     const corp = await httpGetJson(`https://www.nseindia.com/api/top-corp-info?symbol=${encodeURIComponent(symbol)}&market=equities`);
     const finRows = (corp && corp.financial_results && Array.isArray(corp.financial_results.data)) ? corp.financial_results.data : [];
@@ -155,6 +155,7 @@ async function collectAnnualXbrlUrls(symbol, maxYears, targetFy) {
       if (!/Mar/i.test(String(r.to_date || ""))) continue;
       const fk = toFyKey(r.to_date);
       if (!fk) continue;
+      if (targetFy && fk !== targetFy) continue;
       const isCons = /consolidat/i.test(String(r.consolidated || "")) && !/non-consolidat/i.test(String(r.consolidated || ""));
       if (!byFy.has(fk) || (isCons && !byFy.get(fk).isConsolidated)) {
         byFy.set(fk, { url: r.xbrl_attachment.trim(), isConsolidated: isCons });
@@ -362,6 +363,7 @@ async function main() {
   const targetFyArg = args.find((a) => a.startsWith("--target-fy="));
   const isQuarterly = args.includes("--quarterly");
   const isGap2025 = args.includes("--gap-2025");
+  const isFixMar26 = args.includes("--fix-mar26");
   const quartersArg = args.find((a) => a.startsWith("--quarters="));
 
   const targetSymbols = symArg ? new Set(symArg.split("=")[1].split(",").map((s) => s.trim().toUpperCase()).filter(Boolean)) : null;
@@ -396,7 +398,17 @@ async function main() {
 
       const annList = Array.isArray(profile.annualPnl) ? profile.annualPnl : [];
       const detailedCount = annList.filter((r) => r && r.xbrlDetailed).length;
-      if (isGap2025) {
+      if (isFixMar26) {
+        if (!targetSymbols) {
+          if (profile.xbrlMar26FixedAt) continue;
+          const m25 = annList.find((r) => r && r.year === "Mar 25");
+          const m26 = annList.find((r) => r && r.year === "Mar 26");
+          const pNum = (v) => Number(String(v || "").replace(/[₹,%Cr,\s]/g, ""));
+          const s25 = m25 ? pNum(m25.sales) : 0;
+          const s26 = m26 ? pNum(m26.sales) : 0;
+          if (!(s25 > 500 && s26 > 0 && s26 < s25 * 0.88 && m26 && m26.xbrlDetailed)) continue;
+        }
+      } else if (isGap2025) {
         if (!targetSymbols) {
           if (profile.xbrl2025CheckedAt) continue;
           const qSet = new Set((Array.isArray(profile.quarterlyResults) ? profile.quarterlyResults : []).map((q) => q && q.period));
@@ -417,9 +429,10 @@ async function main() {
 
       processed++;
       const useQ = isQuarterly || isGap2025;
+      const effectiveFy = isFixMar26 ? "2026-03" : targetFy;
       const urls = useQ
         ? await collectQuarterlyXbrlUrls(sym, maxQuarters, isGap2025)
-        : await collectAnnualXbrlUrls(sym, targetFy ? 1 : maxYears, targetFy);
+        : await collectAnnualXbrlUrls(sym, effectiveFy ? 1 : maxYears, effectiveFy);
       let symChanged = false;
       for (const u of urls) {
         const xml = await httpGet(u, 25000);
@@ -430,7 +443,8 @@ async function main() {
       }
 
       if (!targetSymbols) {
-        if (isGap2025) profile.xbrl2025CheckedAt = new Date().toISOString().slice(0, 10);
+        if (isFixMar26) profile.xbrlMar26FixedAt = new Date().toISOString().slice(0, 10);
+        else if (isGap2025) profile.xbrl2025CheckedAt = new Date().toISOString().slice(0, 10);
         else if (isQuarterly) profile.xbrlQuarterlyCheckedAt = new Date().toISOString().slice(0, 10);
         else if (targetFy) profile.xbrl5yCheckedAt = new Date().toISOString().slice(0, 10);
         else profile.xbrlBackfilledAt = new Date().toISOString().slice(0, 10);

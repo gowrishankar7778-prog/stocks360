@@ -101,7 +101,7 @@ function auditProfiles() {
 
       // 3. Balance Sheet & Cash Flow
       const bs = Array.isArray(p.balanceSheet) ? p.balanceSheet : [];
-      const cf = Array.isArray(p.cashFlow) ? p.cashFlow : [];
+      const cf = Array.isArray(p.cashFlows) ? p.cashFlows : [];
       if (bs.length === 0) stats.missingBalanceSheet++;
       if (cf.length === 0) stats.missingCashFlow++;
 
@@ -125,7 +125,7 @@ function auditScreener() {
   const ctx = {};
   vm.runInNewContext(code + '\nthis.__DATASET = typeof STOCKS_SCREENER_DATASET !== "undefined" ? STOCKS_SCREENER_DATASET : [];', ctx);
   const rows = Array.isArray(ctx.__DATASET) ? ctx.__DATASET : [];
-  const fields = ['marketCapCr', 'cmp', 'pe', 'roe', 'roce', 'ttmSalesCr', 'ttmPatCr', 'ttmEps', 'promoterPct', 'debtorDays', 'cagr3ySales', 'cagr5ySales'];
+  const fields = ['marketCapCr', 'cmp', 'pe', 'roePct', 'rocePct', 'ttmSalesCr', 'ttmPatCr', 'ttmEps', 'promoterPct', 'debtorDays', 'salesCagr3y', 'salesCagr5y', 'qvtOverall'];
   const missingCounts = {};
   fields.forEach((f) => { missingCounts[f] = 0; });
   let nonFiniteCount = 0;
@@ -163,10 +163,31 @@ function auditSuperInvestors() {
   };
 }
 
+function auditMutualFunds() {
+  const mfPath = path.join(ROOT, 'data', 'mutual-funds', 'top-mutual-funds.json');
+  if (!fs.existsSync(mfPath)) return { error: 'missing top-mutual-funds.json' };
+  const d = JSON.parse(fs.readFileSync(mfPath, 'utf8'));
+  const funds = Array.isArray(d) ? d : (Array.isArray(d.funds) ? d.funds : (Array.isArray(d.schemes) ? d.schemes : []));
+  let missingNav = 0;
+  for (const f of funds) {
+    if (!f || (f.nav === undefined && f.latestNav === undefined)) missingNav++;
+  }
+  return { totalMutualFunds: funds.length, missingNav };
+}
+
+function auditUsStocks() {
+  const usDir = path.join(ROOT, 'data', 'us');
+  if (!fs.existsSync(usDir)) return { error: 'missing data/us' };
+  const files = fs.readdirSync(usDir).filter((f) => f.endsWith('.json'));
+  return { usFiles: files };
+}
+
 const report = {
   profiles: auditProfiles(),
   screener: auditScreener(),
-  superInvestors: auditSuperInvestors()
+  superInvestors: auditSuperInvestors(),
+  mutualFunds: auditMutualFunds(),
+  usStocks: auditUsStocks()
 };
 
 console.log(JSON.stringify({
@@ -189,5 +210,7 @@ console.log(JSON.stringify({
     nanOrUndefinedStrings: undefined
   },
   screener: report.screener,
-  superInvestors: report.superInvestors
+  superInvestors: report.superInvestors,
+  mutualFunds: report.mutualFunds,
+  usStocks: report.usStocks
 }, null, 2));
