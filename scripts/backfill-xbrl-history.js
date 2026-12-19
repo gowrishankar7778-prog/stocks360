@@ -218,12 +218,16 @@ async function collectQuarterlyXbrlUrls(symbol, maxQuarters, only2025Gap = false
   const is2025Key = (fk) => fk === "2025-03" || fk === "2025-06" || fk === "2025-09";
 
   // 1. NSE Integrated Filing Results (covers 2025+ Integrated XBRLs including Mar/Jun/Sep 2025)
-  const intResp = await httpGetJson(`https://www.nseindia.com/api/integrated-filing-results?index=equities&symbol=${encodeURIComponent(symbol)}`);
+  const intUrl = only2025Gap
+    ? `https://www.nseindia.com/api/integrated-filing-results?index=equities&symbol=${encodeURIComponent(symbol)}&from_date=01-01-2025&to_date=31-12-2025`
+    : `https://www.nseindia.com/api/integrated-filing-results?index=equities&symbol=${encodeURIComponent(symbol)}`;
+  const intResp = await httpGetJson(intUrl);
   const intRows = Array.isArray(intResp) ? intResp : (intResp && Array.isArray(intResp.data) ? intResp.data : []);
   for (const r of intRows) {
     if (!r) continue;
+    if (/Governance/i.test(String(r.type || ""))) continue;
     const rawUrl = r.xbrl || r.xbrl_attachment || r.xbrlFile || "";
-    if (!isValidXbrlUrl(rawUrl)) continue;
+    if (!isValidXbrlUrl(rawUrl) || /GOVERNANCE/i.test(rawUrl)) continue;
     const fk = toFyKey(r.toDate || r.to_date || r.qe_Date || r.periodEnd);
     if (!fk) continue;
     if (only2025Gap && !is2025Key(fk)) continue;
