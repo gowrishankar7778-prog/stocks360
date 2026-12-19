@@ -322,8 +322,46 @@ function applyScaleSanityCheck(profile, xbrlData) {
   }
 }
 
+function applyEpsVerified100xFix(profile, xbrlData) {
+  if (!xbrlData || !xbrlData.annualPnlRow) return;
+  const pnl = xbrlData.annualPnlRow;
+  const pNum = (v) => Number(String(v || "").replace(/[₹,%Cr,\s]/g, ""));
+  const np = pNum(pnl.netProfit);
+  const eps = pNum(pnl.eps);
+  if (!(np > 0 && eps > 0)) return;
+
+  const impliedSharesCr = np / eps;
+  const bsList = Array.isArray(profile.balanceSheet) ? profile.balanceSheet : [];
+  const bsSharesRef = bsList
+    .map((b) => pNum(b && b.equityCapital))
+    .filter((x) => Number.isFinite(x) && x > 0);
+  // Check against known Balance Sheet equity scale (or prior year annualPnl netProfit/eps)
+  const annRef = (Array.isArray(profile.annualPnl) ? profile.annualPnl : [])
+    .filter((a) => a && a.year !== "TTM" && a.year !== pnl.year)
+    .map((a) => {
+      const anp = pNum(a.netProfit);
+      const aeps = pNum(a.eps);
+      return anp > 0 && aeps > 0 ? anp / aeps : NaN;
+    })
+    .filter((x) => Number.isFinite(x) && x > 0);
+
+  const refShares = annRef.length > 0 ? annRef[annRef.length - 1] : (bsSharesRef.length > 0 ? bsSharesRef[bsSharesRef.length - 1] : NaN);
+  if (!Number.isFinite(refShares) || refShares <= 0) return;
+
+  const ratio = refShares / impliedSharesCr;
+  if (ratio >= 75 && ratio <= 125) {
+    const pnlSkip = new Set(["year", "period", "opm", "taxPct", "eps", "xbrlDetailed"]);
+    scaleMoneyRowBy100(xbrlData.annualPnlRow, pnlSkip);
+    scaleMoneyRowBy100(xbrlData.quarterlyPnlRow, pnlSkip);
+    scaleMoneyRowBy100(xbrlData.balanceSheetRow, new Set(["year"]));
+    scaleMoneyRowBy100(xbrlData.priorBalanceSheetRow, new Set(["year"]));
+    scaleMoneyRowBy100(xbrlData.cashFlowRow, new Set(["year"]));
+  }
+}
+
 function mergeXbrlIntoProfile(profile, xbrlData, options = {}) {
   if (!xbrlData) return false;
+  if (!options.quarterlyOnly) applyEpsVerified100xFix(profile, xbrlData);
   let changed = false;
 
   if (xbrlData.balanceSheetRow && !options.quarterlyOnly) {
@@ -425,7 +463,7 @@ async function main() {
       const detailedCount = annList.filter((r) => r && r.xbrlDetailed).length;
       if (isFixMar26) {
         if (!targetSymbols) {
-          if (profile.xbrlMar26FixedAt) continue;
+          if (profile.xbrlMar26ConsFixedAt) continue;
           const m25 = annList.find((r) => r && r.year === "Mar 25");
           const m26 = annList.find((r) => r && r.year === "Mar 26");
           const pNum = (v) => Number(String(v || "").replace(/[₹,%Cr,\s]/g, ""));
@@ -474,7 +512,7 @@ async function main() {
       }
 
       if (!targetSymbols) {
-        if (isFixMar26) profile.xbrlMar26FixedAt = new Date().toISOString().slice(0, 10);
+        if (isFixMar26) profile.xbrlMar26ConsFixedAt = new Date().toISOString().slice(0, 10);
         else if (isGap2025) profile.xbrl2025CheckedAt = new Date().toISOString().slice(0, 10);
         else if (isQuarterly) profile.xbrlQuarterlyCheckedAt = new Date().toISOString().slice(0, 10);
         else if (targetFy) profile.xbrl5yCheckedAt = new Date().toISOString().slice(0, 10);
