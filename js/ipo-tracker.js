@@ -1072,8 +1072,8 @@
 
       contentEl.innerHTML = `<div style="padding:10px 0; color:#475569; font-weight:600;">Generating AI Mainboard &amp; SME IPO summary...</div>`;
       loadingPromise = (async () => {
-        const latestData = (typeof window !== "undefined" && window.StocksIpoData) || data;
-        const signals = computeIpoSignals(latestData);
+        const eodData = data || (typeof window !== "undefined" && window.StocksIpoData);
+        const signals = computeIpoSignals(eodData);
         const res = await fetch(IPO_SUMMARY_API_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
