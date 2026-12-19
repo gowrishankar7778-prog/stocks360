@@ -117,7 +117,8 @@
   }
 
   function getData() {
-    return (typeof window !== "undefined" && window.STOCKS_IPO_DATA) || null;
+    if (typeof STOCKS_IPO_DATA !== "undefined" && STOCKS_IPO_DATA) return STOCKS_IPO_DATA;
+    return (typeof window !== "undefined" && (window.STOCKS_IPO_DATA || window.StocksIpoData)) || null;
   }
 
   function findItemInActiveTab(sym) {
@@ -1012,7 +1013,7 @@
     const slot = document.getElementById("ipo-ai-summary-slot");
     if (!slot) return;
 
-    const data = (typeof window !== "undefined" && window.StocksIpoData) || {};
+    const data = getData() || {};
     const openCount = Array.isArray(data.openIpos) ? data.openIpos.length : 0;
     const upcomingCount = Array.isArray(data.upcomingIpos) ? data.upcomingIpos.length : 0;
 
@@ -1072,7 +1073,7 @@
 
       contentEl.innerHTML = `<div style="padding:10px 0; color:#475569; font-weight:600;">Generating AI Mainboard &amp; SME IPO summary...</div>`;
       loadingPromise = (async () => {
-        const eodData = data || (typeof window !== "undefined" && window.StocksIpoData);
+        const eodData = getData() || data;
         const signals = computeIpoSignals(eodData);
         const res = await fetch(IPO_SUMMARY_API_URL, {
           method: "POST",
