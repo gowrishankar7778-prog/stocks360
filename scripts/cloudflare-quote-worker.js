@@ -1513,9 +1513,9 @@ export default {
             return null;
           };
           if (structTxt) {
-            const freshSeg = (structTxt.match(/Fresh\s*issue[^;()]+?(?=and\s+Offer|Offer\s+for\s+sale|\(|$)/i) || [])[0] || '';
-            const ofsSeg = (structTxt.match(/Offer\s*for\s*sale[^;()]+?(?=\(|$)/i) || [])[0] || '';
-            const anchorSeg = (structTxt.match(/Anchor[^;()]+?(?=\)|$)/i) || [])[0] || '';
+            const freshSeg = (structTxt.match(/Fresh\s*issue[^;()]*?(?:\d[\d,.]*)\s*(?:million|mn|crore|cr|lakh|lakhs|(?:equity\s*)?shares)/i) || [])[0] || '';
+            const ofsSeg = (structTxt.match(/Offer\s*for\s*sale[^;()]*?(?:\d[\d,.]*)\s*(?:million|mn|crore|cr|lakh|lakhs|(?:equity\s*)?shares)/i) || [])[0] || '';
+            const anchorSeg = (structTxt.match(/Anchor[^;()]*?(?:\d[\d,.]*)\s*(?:million|mn|crore|cr|lakh|lakhs|(?:equity\s*)?shares)/i) || [])[0] || '';
             const freshCr = parsePartCr(freshSeg);
             const ofsCr = parsePartCr(ofsSeg);
             const anchorCr = parsePartCr(anchorSeg);
