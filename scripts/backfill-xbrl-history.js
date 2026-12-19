@@ -187,34 +187,57 @@ async function collectAnnualXbrlUrls(symbol, maxYears, targetFy) {
     .map(([, v]) => v.url);
 }
 
-async function collectQuarterlyXbrlUrls(symbol, maxQuarters) {
+async function collectQuarterlyXbrlUrls(symbol, maxQuarters, only2025Gap = false) {
   const byQ = new Map(); // periodKey (YYYY-MM) -> { url, isConsolidated }
+  const is2025Key = (fk) => fk === "2025-03" || fk === "2025-06" || fk === "2025-09";
 
+  // 1. NSE Integrated Filing Results (covers 2025+ Integrated XBRLs including Mar/Jun/Sep 2025)
+  const intResp = await httpGetJson(`https://www.nseindia.com/api/integrated-filing-results?index=equities&symbol=${encodeURIComponent(symbol)}`);
+  const intRows = Array.isArray(intResp) ? intResp : (intResp && Array.isArray(intResp.data) ? intResp.data : []);
+  for (const r of intRows) {
+    if (!r) continue;
+    const rawUrl = r.xbrl || r.xbrl_attachment || r.xbrlFile || "";
+    if (!isValidXbrlUrl(rawUrl)) continue;
+    const fk = toFyKey(r.toDate || r.to_date || r.qe_Date || r.periodEnd);
+    if (!fk) continue;
+    if (only2025Gap && !is2025Key(fk)) continue;
+    const consStr = String(r.consolidated || r.nature || r.resultType || "");
+    const isCons = /consolidat/i.test(consStr) && !/non-consolidat/i.test(consStr);
+    if (!byQ.has(fk) || (isCons && !byQ.get(fk).isConsolidated)) {
+      byQ.set(fk, { url: rawUrl.trim(), isConsolidated: isCons });
+    }
+  }
+
+  // 2. Recent Integrated Filings via top-corp-info
   const corp = await httpGetJson(`https://www.nseindia.com/api/top-corp-info?symbol=${encodeURIComponent(symbol)}&market=equities`);
   const finRows = (corp && corp.financial_results && Array.isArray(corp.financial_results.data)) ? corp.financial_results.data : [];
   for (const r of finRows) {
     if (!r || !isValidXbrlUrl(r.xbrl_attachment)) continue;
     const fk = toFyKey(r.to_date);
     if (!fk) continue;
+    if (only2025Gap && !is2025Key(fk)) continue;
     const isCons = /consolidat/i.test(String(r.consolidated || "")) && !/non-consolidat/i.test(String(r.consolidated || ""));
     if (!byQ.has(fk) || (isCons && !byQ.get(fk).isConsolidated)) {
       byQ.set(fk, { url: r.xbrl_attachment.trim(), isConsolidated: isCons });
     }
   }
 
-  let qRows = await httpGetJson(`https://www.nseindia.com/api/corporates-financial-results?index=equities&symbol=${encodeURIComponent(symbol)}&period=Quarterly`);
-  if (!Array.isArray(qRows)) {
-    await httpGet("https://www.nseindia.com/companies-listing/corporate-filings-financial-results", 15000);
-    qRows = await httpGetJson(`https://www.nseindia.com/api/corporates-financial-results?index=equities&symbol=${encodeURIComponent(symbol)}&period=Quarterly`);
-  }
-  if (Array.isArray(qRows)) {
-    for (const r of qRows) {
-      if (!r || !isValidXbrlUrl(r.xbrl)) continue;
-      const fk = toFyKey(r.toDate);
-      if (!fk) continue;
-      const isCons = /^Consolidated$/i.test(String(r.consolidated || "").trim());
-      if (!byQ.has(fk) || (isCons && !byQ.get(fk).isConsolidated)) {
-        byQ.set(fk, { url: r.xbrl.trim(), isConsolidated: isCons });
+  if (!only2025Gap) {
+    // 3. Legacy Quarterly Filings (2019-2024)
+    let qRows = await httpGetJson(`https://www.nseindia.com/api/corporates-financial-results?index=equities&symbol=${encodeURIComponent(symbol)}&period=Quarterly`);
+    if (!Array.isArray(qRows)) {
+      await httpGet("https://www.nseindia.com/companies-listing/corporate-filings-financial-results", 15000);
+      qRows = await httpGetJson(`https://www.nseindia.com/api/corporates-financial-results?index=equities&symbol=${encodeURIComponent(symbol)}&period=Quarterly`);
+    }
+    if (Array.isArray(qRows)) {
+      for (const r of qRows) {
+        if (!r || !isValidXbrlUrl(r.xbrl)) continue;
+        const fk = toFyKey(r.toDate);
+        if (!fk) continue;
+        const isCons = /^Consolidated$/i.test(String(r.consolidated || "").trim());
+        if (!byQ.has(fk) || (isCons && !byQ.get(fk).isConsolidated)) {
+          byQ.set(fk, { url: r.xbrl.trim(), isConsolidated: isCons });
+        }
       }
     }
   }
@@ -338,6 +361,7 @@ async function main() {
   const yearsArg = args.find((a) => a.startsWith("--years="));
   const targetFyArg = args.find((a) => a.startsWith("--target-fy="));
   const isQuarterly = args.includes("--quarterly");
+  const isGap2025 = args.includes("--gap-2025");
   const quartersArg = args.find((a) => a.startsWith("--quarters="));
 
   const targetSymbols = symArg ? new Set(symArg.split("=")[1].split(",").map((s) => s.trim().toUpperCase()).filter(Boolean)) : null;
@@ -372,7 +396,14 @@ async function main() {
 
       const annList = Array.isArray(profile.annualPnl) ? profile.annualPnl : [];
       const detailedCount = annList.filter((r) => r && r.xbrlDetailed).length;
-      if (isQuarterly) {
+      if (isGap2025) {
+        if (!targetSymbols) {
+          if (profile.xbrl2025CheckedAt) continue;
+          const qSet = new Set((Array.isArray(profile.quarterlyResults) ? profile.quarterlyResults : []).map((q) => q && q.period));
+          if (qSet.size === 0) continue;
+          if (qSet.has("Mar 25") && qSet.has("Jun 25") && qSet.has("Sep 25")) continue;
+        }
+      } else if (isQuarterly) {
         if (!targetSymbols && profile.xbrlQuarterlyCheckedAt) continue;
       } else if (targetFy) {
         if (!targetSymbols) {
@@ -385,20 +416,22 @@ async function main() {
       }
 
       processed++;
-      const urls = isQuarterly
-        ? await collectQuarterlyXbrlUrls(sym, maxQuarters)
+      const useQ = isQuarterly || isGap2025;
+      const urls = useQ
+        ? await collectQuarterlyXbrlUrls(sym, maxQuarters, isGap2025)
         : await collectAnnualXbrlUrls(sym, targetFy ? 1 : maxYears, targetFy);
       let symChanged = false;
       for (const u of urls) {
         const xml = await httpGet(u, 25000);
         const parsed = parseNseXbrlXml(xml);
-        if (mergeXbrlIntoProfile(profile, parsed, { includeQuarterly: isQuarterly, quarterlyOnly: isQuarterly })) {
+        if (mergeXbrlIntoProfile(profile, parsed, { includeQuarterly: useQ, quarterlyOnly: useQ })) {
           symChanged = true;
         }
       }
 
       if (!targetSymbols) {
-        if (isQuarterly) profile.xbrlQuarterlyCheckedAt = new Date().toISOString().slice(0, 10);
+        if (isGap2025) profile.xbrl2025CheckedAt = new Date().toISOString().slice(0, 10);
+        else if (isQuarterly) profile.xbrlQuarterlyCheckedAt = new Date().toISOString().slice(0, 10);
         else if (targetFy) profile.xbrl5yCheckedAt = new Date().toISOString().slice(0, 10);
         else profile.xbrlBackfilledAt = new Date().toISOString().slice(0, 10);
         shardDirty = true;
@@ -407,12 +440,12 @@ async function main() {
       if (symChanged) {
         shardDirty = true;
         updated++;
-        const listLabel = isQuarterly
+        const listLabel = useQ
           ? (profile.quarterlyResults || []).map((r) => r.period).join(", ")
           : (profile.annualPnl || []).map((r) => r.year).join(", ");
-        console.log(`[${updated}] ${sym}: backfilled ${isQuarterly ? "Quarterly" : "Annual"} XBRL (${listLabel})`);
+        console.log(`[${updated}] ${sym}: backfilled ${useQ ? "Quarterly" : "Annual"} XBRL (${listLabel})`);
       } else {
-        console.log(`[skip] ${sym}: no ${isQuarterly ? "quarterly" : "annual"} XBRL URLs found`);
+        console.log(`[skip] ${sym}: no ${useQ ? "quarterly" : "annual"} XBRL URLs found`);
       }
       await new Promise((r) => setTimeout(r, 120));
     }

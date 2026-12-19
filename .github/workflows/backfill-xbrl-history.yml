@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "Backfill mode: quarterly (default) or annual"
+        description: "Backfill mode: gap_2025 (default), quarterly, or annual"
         required: false
-        default: "quarterly"
+        default: "gap_2025"
       shard:
         description: "Optional profile shard letter (e.g. A, T, or leave blank for all)"
         required: false
@@ -43,7 +43,9 @@ jobs:
       - name: Run Historical NSE XBRL Backfill
         run: |
           ARGS="--years=${{ github.event.inputs.years }} --limit=${{ github.event.inputs.limit }}"
-          if [ "${{ github.event.inputs.mode }}" = "quarterly" ]; then
+          if [ "${{ github.event.inputs.mode }}" = "gap_2025" ]; then
+            ARGS="$ARGS --gap-2025 --quarters=16"
+          elif [ "${{ github.event.inputs.mode }}" = "quarterly" ]; then
             ARGS="$ARGS --quarterly --quarters=16"
           elif [ -n "${{ github.event.inputs.target_fy }}" ]; then
             ARGS="$ARGS --target-fy=${{ github.event.inputs.target_fy }}"
