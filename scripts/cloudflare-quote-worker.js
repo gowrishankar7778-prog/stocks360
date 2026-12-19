@@ -1495,6 +1495,8 @@ export default {
           if (Number(out.sharesBid) > 0 && upper > 0) {
             out.totalBidAmountCr = Number(((Number(out.sharesBid) * upper) / 1e7).toFixed(2));
           }
+          if (Number(out.totalSubscriptionTimes) > 0 && out.qibTimes === 0) out.qibTimes = null;
+          if (Number(out.totalSubscriptionTimes) > 0 && out.niiTimes === 0) out.niiTimes = null;
           return out;
         };
         const enrichListingItem = (item) => {
@@ -1539,7 +1541,7 @@ export default {
 
         if (env && env.GEMINI_API_KEY && activePairs.length > 0) {
           try {
-            const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
+            const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
             const newsPrompt =
               `Check verified Indian financial news, NSE/BSE RHP disclosures, and anchor investor updates around ${eodDateKey} for ONLY these IPOs: ${activePairs.join('; ')}.\n` +
               `Return ONLY valid JSON (no markdown fences) in this exact format:\n` +
