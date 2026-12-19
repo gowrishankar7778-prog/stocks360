@@ -1417,7 +1417,8 @@ export default {
         };
 
         if (env && env.TTS_AUDIO_KV) {
-          await env.TTS_AUDIO_KV.put(kvKey, JSON.stringify(result), { expirationTtl: 60 * 60 * 24 * 14 }).catch(() => {});
+          const kvTtl = reqHasIpos ? (60 * 60 * 24 * 14) : (60 * 60);
+          await env.TTS_AUDIO_KV.put(kvKey, JSON.stringify(result), { expirationTtl: kvTtl }).catch(() => {});
         }
 
         return new Response(JSON.stringify({ ...result, cached: false }), {
@@ -1455,10 +1456,14 @@ export default {
           });
         }
 
-        const kvKey = `ipo-ai:v3:${eodDateKey}`;
+        const kvKey = `ipo-ai:v4:${eodDateKey}`;
+        const totals = signals.totals || {};
+        const reqHasIpos = Number(totals.openCount || 0) > 0 || Number(totals.upcomingCount || 0) > 0 || Number(totals.recentListingCount || 0) > 0;
         if (!forceRefresh && env && env.TTS_AUDIO_KV) {
           const cached = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
-          if (cached && cached.headline && cached.spokenScript) {
+          const cachedTotals = (cached && cached.totals) || {};
+          const cachedHasIpos = Number(cachedTotals.openCount || 0) > 0 || Number(cachedTotals.upcomingCount || 0) > 0 || Number(cachedTotals.recentListingCount || 0) > 0;
+          if (cached && cached.headline && cached.spokenScript && (!reqHasIpos || cachedHasIpos)) {
             return new Response(JSON.stringify({ ...cached, cached: true }), {
               status: 200,
               headers: { ...headers, 'Content-Type': 'application/json', 'X-Cache': 'HIT' }
@@ -1466,19 +1471,63 @@ export default {
           }
         }
 
-        const totals = signals.totals || {};
+        // Deterministic IPO math enrichment before AI runs
+        const parseBandPrices = (txt) => {
+          const nums = String(txt || '').match(/\d+(?:\.\d+)?/g);
+          if (!nums || nums.length === 0) return { lower: null, upper: null };
+          const vals = nums.map(Number).filter((n) => Number.isFinite(n) && n > 0);
+          if (vals.length === 0) return { lower: null, upper: null };
+          return { lower: Math.min(...vals), upper: Math.max(...vals) };
+        };
+        const enrichIpoItem = (item) => {
+          if (!item || typeof item !== 'object') return item;
+          const out = { ...item };
+          const band = parseBandPrices(out.issuePrice);
+          const upper = Number(out.upperPrice) > 0 ? Number(out.upperPrice) : band.upper;
+          if (upper && !out.upperPrice) out.upperPrice = upper;
+          if (band.lower && !out.lowerPrice) out.lowerPrice = band.lower;
+          if (!out.issueSizeCr && Number(out.issueShares) > 0 && upper > 0) {
+            out.issueSizeCr = Number(((Number(out.issueShares) * upper) / 1e7).toFixed(2));
+          }
+          if (!out.minInvestment && Number(out.lotSize) > 0 && upper > 0) {
+            out.minInvestment = Math.round(Number(out.lotSize) * upper);
+          }
+          if (Number(out.sharesBid) > 0 && upper > 0) {
+            out.totalBidAmountCr = Number(((Number(out.sharesBid) * upper) / 1e7).toFixed(2));
+          }
+          return out;
+        };
+        const enrichListingItem = (item) => {
+          if (!item || typeof item !== 'object') return item;
+          const out = { ...item };
+          const issueP = Number(out.issuePrice);
+          const listP = Number(out.listingPrice);
+          const cmp = Number(out.cmp);
+          if (out.listingGainPct == null && issueP > 0 && listP > 0) {
+            out.listingGainPct = Number((((listP - issueP) / issueP) * 100).toFixed(2));
+          }
+          if (out.currentGainPct == null && issueP > 0 && cmp > 0) {
+            out.currentGainPct = Number((((cmp - issueP) / issueP) * 100).toFixed(2));
+          }
+          return out;
+        };
+
+        const openEnriched = (signals.openIpos || []).slice(0, 8).map(enrichIpoItem);
+        const upcomingEnriched = (signals.upcomingIpos || []).slice(0, 8).map(enrichIpoItem);
+        const recentEnriched = (signals.recentListings || []).slice(0, 8).map(enrichListingItem);
+
         const compactMetrics = {
           eodDateKey,
           totals,
-          openIpos: (signals.openIpos || []).slice(0, 8),
-          upcomingIpos: (signals.upcomingIpos || []).slice(0, 8),
-          recentListings: (signals.recentListings || []).slice(0, 8)
+          openIpos: openEnriched,
+          upcomingIpos: upcomingEnriched,
+          recentListings: recentEnriched
         };
 
-        // Step 1: Optional Gemini Google Search Grounding for verified business/anchor context on active IPOs
+        // Step 1: Gemini Google Search Grounding for verified business/anchor/lot/OFS context on active & recent IPOs
         const candidateSymbolSet = new Set();
         const activePairs = [];
-        [...(signals.openIpos || []), ...(signals.upcomingIpos || [])].slice(0, 8).forEach((item) => {
+        [...openEnriched, ...upcomingEnriched, ...recentEnriched.slice(0, 4)].slice(0, 10).forEach((item) => {
           const sym = item && item.symbol ? String(item.symbol).trim().toUpperCase() : '';
           if (sym && !candidateSymbolSet.has(sym)) {
             candidateSymbolSet.add(sym);
@@ -1490,13 +1539,13 @@ export default {
 
         if (env && env.GEMINI_API_KEY && activePairs.length > 0) {
           try {
-            const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
+            const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
             const newsPrompt =
-              `Check verified Indian financial news, NSE RHP/IPO disclosures, and anchor investor updates around ${eodDateKey} for ONLY these active/upcoming IPOs: ${activePairs.join('; ')}.\n` +
+              `Check verified Indian financial news, NSE/BSE RHP disclosures, and anchor investor updates around ${eodDateKey} for ONLY these IPOs: ${activePairs.join('; ')}.\n` +
               `Return ONLY valid JSON (no markdown fences) in this exact format:\n` +
-              `{"newsBySymbol": {"SYMBOL": "1 to 2 crisp factual sentences covering: (1) core business sector, (2) verified Objects of the Issue / use of IPO proceeds (e.g., debt repayment, capex, working capital, expansion) if reported, and (3) any verified anchor investor update"}}\n` +
+              `{"newsBySymbol": {"SYMBOL": "1 to 2 crisp factual sentences covering: (1) core business sector, (2) verified Fresh Issue vs Offer-for-Sale (OFS) split and lot size if known, (3) Objects of the Issue / use of proceeds if reported, and (4) any verified anchor investor or listing update"}}\n` +
               `STRICT RULES:\n` +
-              `1. Include ONLY verified facts; omit Objects of the Issue if not found in verified sources (never guess).\n` +
+              `1. Include ONLY verified facts; omit any item not found in verified sources (never guess).\n` +
               `2. NEVER mention Grey Market Premium (GMP), unofficial market premiums, or listing price predictions.\n` +
               `3. If there is NO verified info for a symbol, OMIT it completely (never write "no news found").\n` +
               `4. NEVER include external website names, URLs, citation brackets, or apply/avoid advice.`;
@@ -1509,7 +1558,7 @@ export default {
                 tools: [{ google_search: {} }],
                 generationConfig: {
                   temperature: 0.1,
-                  maxOutputTokens: 1400,
+                  maxOutputTokens: 1600,
                   thinkingConfig: { thinkingLevel: 'LOW' }
                 }
               })
@@ -1587,7 +1636,55 @@ export default {
 
         let summaryObj = null;
         let provider = '';
-        if (env && env.AI && typeof env.AI.run === 'function') {
+        // Prefer Gemini with HIGH thinking first for publication-grade IPO analysis
+        if (env && env.GEMINI_API_KEY) {
+          for (const gModel of ['gemini-3.8-flash', 'gemini-3.5-flash-lite']) {
+            try {
+              const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
+              const gRes = await fetch(gUrl, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Referer: 'https://stocks360.in/'
+                },
+                body: JSON.stringify({
+                  systemInstruction: {
+                    parts: [{ text: 'You are a strict Indian primary-market IPO analyst at Stocks 360 AI. Report ONLY verified figures from VERIFIED IPO METRICS and VERIFIED IPO CONTEXT. Never mention GMP, never invent figures, and never give apply/avoid advice. Output ONLY valid JSON.' }]
+                  },
+                  contents: [{
+                    role: 'user',
+                    parts: [{
+                      text: `${ipoPrompt}\n\nVERIFIED IPO METRICS:\n${JSON.stringify(compactMetrics)}` +
+                        (hasVerifiedNews ? `\n\nVERIFIED IPO CONTEXT:\n${JSON.stringify(verifiedNewsBySymbol)}` : '')
+                    }]
+                  }],
+                  generationConfig: {
+                    temperature: 0.2,
+                    maxOutputTokens: 3200,
+                    thinkingConfig: { thinkingLevel: gModel === 'gemini-3.8-flash' ? 'HIGH' : 'LOW' }
+                  }
+                })
+              });
+              if (gRes.ok) {
+                const gData = await gRes.json();
+                const gTxt = (gData?.candidates?.[0]?.content?.parts || []).map((p) => p?.text || '').join('\n').trim();
+                const match = gTxt.match(/\{[\s\S]*\}/);
+                if (match) {
+                  const parsed = JSON.parse(match[0]);
+                  if (parsed && parsed.headline && (Array.isArray(parsed.openAnalysis) || Array.isArray(parsed.openHighlights))) {
+                    parsed.spokenScript = parsed.spokenScript || buildIpoSpokenScript(parsed);
+                    summaryObj = parsed;
+                    provider = gModel;
+                    break;
+                  }
+                }
+              }
+            } catch (_) {}
+          }
+        }
+
+        // Fallback to Cloudflare Workers AI if Gemini is unavailable
+        if (!summaryObj && env && env.AI && typeof env.AI.run === 'function') {
           const aiModels = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast'];
           for (const modelId of aiModels) {
             try {
@@ -1625,53 +1722,6 @@ export default {
           }
         }
 
-        // Automatic fallback to Gemini if Cloudflare Workers AI hits Neuron quota or fails
-        if (!summaryObj && env && env.GEMINI_API_KEY) {
-          for (const gModel of ['gemini-3.8-flash', 'gemini-3.5-flash-lite']) {
-            try {
-              const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
-              const gRes = await fetch(gUrl, {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  Referer: 'https://stocks360.in/'
-                },
-                body: JSON.stringify({
-                  systemInstruction: {
-                    parts: [{ text: 'You are a strict Indian primary-market IPO analyst at Stocks 360 AI. Report ONLY verified figures from VERIFIED IPO METRICS. Never mention GMP or give apply/avoid advice. Output ONLY valid JSON.' }]
-                  },
-                  contents: [{
-                    role: 'user',
-                    parts: [{
-                      text: `${ipoPrompt}\n\nVERIFIED IPO METRICS:\n${JSON.stringify(compactMetrics)}` +
-                        (hasVerifiedNews ? `\n\nVERIFIED IPO CONTEXT:\n${JSON.stringify(verifiedNewsBySymbol)}` : '')
-                    }]
-                  }],
-                  generationConfig: {
-                    temperature: 0.3,
-                    maxOutputTokens: 3000,
-                    thinkingConfig: { thinkingLevel: 'LOW' }
-                  }
-                })
-              });
-              if (gRes.ok) {
-                const gData = await gRes.json();
-                const gTxt = (gData?.candidates?.[0]?.content?.parts || []).map((p) => p?.text || '').join('\n').trim();
-                const match = gTxt.match(/\{[\s\S]*\}/);
-                if (match) {
-                  const parsed = JSON.parse(match[0]);
-                  if (parsed && parsed.headline && (Array.isArray(parsed.openAnalysis) || Array.isArray(parsed.openHighlights))) {
-                    parsed.spokenScript = parsed.spokenScript || buildIpoSpokenScript(parsed);
-                    summaryObj = parsed;
-                    provider = gModel;
-                    break;
-                  }
-                }
-              }
-            } catch (_) {}
-          }
-        }
-
         if (!summaryObj) {
           return new Response(JSON.stringify({ error: 'Unable to generate IPO AI summary right now.' }), {
             status: 502,
@@ -1690,7 +1740,8 @@ export default {
         };
 
         if (env && env.TTS_AUDIO_KV) {
-          await env.TTS_AUDIO_KV.put(kvKey, JSON.stringify(result), { expirationTtl: 60 * 60 * 24 * 14 }).catch(() => {});
+          const kvTtl = reqHasIpos ? (60 * 60 * 24 * 14) : (60 * 60);
+          await env.TTS_AUDIO_KV.put(kvKey, JSON.stringify(result), { expirationTtl: kvTtl }).catch(() => {});
         }
 
         return new Response(JSON.stringify({ ...result, cached: false }), {

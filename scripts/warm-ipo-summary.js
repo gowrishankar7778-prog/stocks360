@@ -32,6 +32,7 @@ async function main() {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       eodDateKey: signals.eodDateKey,
+      force: true,
       signals
     })
   });
