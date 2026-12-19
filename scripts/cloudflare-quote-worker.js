@@ -1527,8 +1527,8 @@ export default {
               if (gross > 0) {
                 out.grossIssueSizeCr = gross;
                 if (out.issueSizeCr && Math.abs(gross - out.issueSizeCr) > Math.max(5, gross * 0.08)) {
-                  out.netPublicIssueExAnchorCr = out.issueSizeCr;
                   out.issueSizeCr = gross;
+                  out.issueSizeNote = 'Gross issue size (Fresh + OFS, including anchor portion)';
                 }
               }
             }
@@ -1649,7 +1649,7 @@ export default {
         const ipoPrompt =
           `Write an analytical, publication-grade summary of today's official NSE Mainboard & SME IPO activity (${eodDateKey}) using ONLY the VERIFIED IPO METRICS${hasVerifiedNews ? ' and VERIFIED IPO CONTEXT' : ''} below. ` +
           `Editorial style for today: ${ipoStyleHint} Present each IPO as a cohesive, readable analytical paragraph (NOT terse bullet fragments) and vary your sentence openings across companies. ` +
-          `CRITICAL MATH RULE: Use ONLY the pre-computed ₹ Cr fields (issueSizeCr / grossIssueSizeCr, freshIssueCr, ofsCr, netPublicIssueExAnchorCr) — never copy raw share counts like "23,500,000" or "Rs. 2,558 million" verbatim, and ensure Fresh Issue + OFS always reconciles cleanly with Gross Issue Size (noting netPublicIssueExAnchorCr if anchor portion is separate). ` +
+          `CRITICAL MATH RULE: Use ONLY the pre-computed ₹ Cr fields (issueSizeCr / grossIssueSizeCr, freshIssueCr, ofsCr) — never copy raw share counts like "23,500,000" or "Rs. 2,558 million" verbatim. If VERIFIED IPO CONTEXT gives a Fresh Issue + OFS sum larger than issueSizeCr (because NSE's raw size excludes the anchor portion), ALWAYS use the reconciled Fresh + OFS sum as the total issue size so Fresh + OFS always adds up cleanly to the total issue size! ` +
           `Never mention Grey Market Premium (GMP), never invent numbers or Objects of the Issue, and never give apply/avoid advice. ` +
           `${hasVerifiedNews ? 'Weave the verified business overview, Objects of the Issue / use of proceeds (only when verified in VERIFIED IPO CONTEXT), and anchor investor details naturally into each IPO\'s paragraph. ' : ''}` +
           `Return ONLY valid JSON (no markdown fences) with these exact keys:\n` +
