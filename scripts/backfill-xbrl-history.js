@@ -494,7 +494,7 @@ async function main() {
         }
       } else if (isGap2025) {
         if (!targetSymbols) {
-          if (profile.xbrl2025CheckedAt) continue;
+          if (profile.xbrl2025V2CheckedAt) continue;
           const qSet = new Set((Array.isArray(profile.quarterlyResults) ? profile.quarterlyResults : []).map((q) => q && q.period));
           if (qSet.size === 0) continue;
           if (qSet.has("Mar 25") && qSet.has("Jun 25") && qSet.has("Sep 25")) continue;
@@ -534,7 +534,7 @@ async function main() {
 
       if (!targetSymbols) {
         if (isFixMar26) profile.xbrlMar26ConsFixedAt = new Date().toISOString().slice(0, 10);
-        else if (isGap2025) profile.xbrl2025CheckedAt = new Date().toISOString().slice(0, 10);
+        else if (isGap2025) profile.xbrl2025V2CheckedAt = new Date().toISOString().slice(0, 10);
         else if (isQuarterly) profile.xbrlQuarterlyCheckedAt = new Date().toISOString().slice(0, 10);
         else if (targetFy) profile.xbrl5yCheckedAt = new Date().toISOString().slice(0, 10);
         else profile.xbrlBackfilledAt = new Date().toISOString().slice(0, 10);
