@@ -834,47 +834,16 @@ async function resolveAdminTelegramChatId(env) {
 async function runWatchlistFilingAlerts(env, { windowMins = 20, forceSymbols = null, dryRun = false } = {}) {
   if (!env || !env.TTS_AUDIO_KV) return { ok: false, skipped: 'no_kv' };
 
-  // Build symbol -> Set(chatIds) across all eligible Pro/Admin Telegram subscribers
-  const symbolToChats = new Map();
-  const addSubSymbol = (sym, chatId) => {
-    const k = String(sym || '').trim().toUpperCase();
-    if (!k || !chatId) return;
-    if (!symbolToChats.has(k)) symbolToChats.set(k, new Set());
-    symbolToChats.get(k).add(String(chatId));
-  };
-
-  if (Array.isArray(forceSymbols) && forceSymbols.length > 0) {
-    const adminChatId = await resolveAdminTelegramChatId(env);
-    if (!adminChatId) return { ok: false, skipped: 'no_admin_telegram', matchedCount: 0, sentCount: 0 };
-    forceSymbols.forEach((s) => addSubSymbol(s, adminChatId));
-  } else {
-    const tgListed = await env.TTS_AUDIO_KV.list({ prefix: 'tg:user:', limit: 200 }).catch(() => null);
-    for (const k of (tgListed && tgListed.keys ? tgListed.keys : [])) {
-      const uid = k.name.replace(/^tg:user:/, '');
-      const tgInfo = await env.TTS_AUDIO_KV.get(k.name, 'json').catch(() => null);
-      if (!tgInfo || !tgInfo.chatId) continue;
-
-      const isAdmin = String(tgInfo.email || '').toLowerCase() === ADMIN_EMAIL;
-      let isEligible = isAdmin;
-      if (!isEligible) {
-        const subInfo = await env.TTS_AUDIO_KV.get(`sub:user:${uid}`, 'json').catch(() => null);
-        if (subInfo && subInfo.plan === 'pro' && (!subInfo.expiresAt || Number(subInfo.expiresAt) > Date.now())) {
-          isEligible = true;
-        }
-      }
-      if (!isEligible) continue;
-
-      const wlInfo = await env.TTS_AUDIO_KV.get(`wl:user:${uid}`, 'json').catch(() => null);
-      let syms = wlInfo && Array.isArray(wlInfo.symbols) ? wlInfo.symbols : [];
-      if (syms.length === 0 && isAdmin) {
-        const adminSyms = await env.TTS_AUDIO_KV.get('wl:admin:symbols', 'json').catch(() => null);
-        if (Array.isArray(adminSyms)) syms = adminSyms;
-      }
-      syms.forEach((s) => addSubSymbol(s, tgInfo.chatId));
-    }
+  let trackedList = Array.isArray(forceSymbols) ? forceSymbols : null;
+  if (!trackedList) {
+    trackedList = await env.TTS_AUDIO_KV.get('wl:admin:symbols', 'json').catch(() => null);
   }
-
-  if (symbolToChats.size === 0) {
+  const trackedSet = new Set(
+    (Array.isArray(trackedList) ? trackedList : [])
+      .map((s) => String(s || '').trim().toUpperCase())
+      .filter(Boolean)
+  );
+  if (trackedSet.size === 0) {
     return { ok: true, skipped: 'empty_watchlist', matchedCount: 0, sentCount: 0 };
   }
 
@@ -883,15 +852,16 @@ async function runWatchlistFilingAlerts(env, { windowMins = 20, forceSymbols = n
   const kept = inWindow.filter((x) => x.classification && x.classification.keep);
   const matched = kept.filter((x) => {
     const key = String(x.symbol || x.bseCode || '').trim().toUpperCase();
-    return key && symbolToChats.has(key);
+    return key && trackedSet.has(key);
   });
 
   if (matched.length === 0) {
     return { ok: true, feeds: scan.feeds, matchedCount: 0, sentCount: 0 };
   }
 
-  if (!env.TELEGRAM_BOT_TOKEN) {
-    return { ok: false, skipped: 'no_telegram_token', matchedCount: matched.length, sentCount: 0 };
+  const adminChatId = await resolveAdminTelegramChatId(env);
+  if (!adminChatId || !env.TELEGRAM_BOT_TOKEN) {
+    return { ok: false, skipped: 'no_admin_telegram', matchedCount: matched.length, sentCount: 0 };
   }
 
   const catLabels = {
@@ -906,9 +876,14 @@ async function runWatchlistFilingAlerts(env, { windowMins = 20, forceSymbols = n
   let sentCount = 0;
   const dispatched = [];
   for (const item of matched.slice(0, 5)) {
-    const key = String(item.symbol || item.bseCode || '').trim().toUpperCase();
-    const targetChats = Array.from(symbolToChats.get(key) || []);
-    if (targetChats.length === 0) continue;
+    const sentKey = `tg:filing:sent:${item.uid}`;
+    if (!dryRun) {
+      const already = await env.TTS_AUDIO_KV.get(sentKey);
+      if (already) {
+        dispatched.push({ uid: item.uid, symbol: item.symbol || item.bseCode, status: 'already_sent' });
+        continue;
+      }
+    }
 
     try {
       const summary = await summarizeMaterialFiling(item, env);
@@ -927,37 +902,29 @@ async function runWatchlistFilingAlerts(env, { windowMins = 20, forceSymbols = n
       ].filter(Boolean);
 
       if (dryRun) {
-        dispatched.push({ uid: item.uid, symbol: summary.symbol, targets: targetChats.length, status: 'dry_run', preview: lines.join('\n') });
+        dispatched.push({ uid: item.uid, symbol: summary.symbol, status: 'dry_run', preview: lines.join('\n') });
         continue;
       }
 
-      for (const chatId of targetChats) {
-        const sentKey = `tg:filing:sent:${item.uid}:${chatId}`;
-        const already = await env.TTS_AUDIO_KV.get(sentKey);
-        if (already) {
-          dispatched.push({ uid: item.uid, symbol: summary.symbol, chatId, status: 'already_sent' });
-          continue;
-        }
-        const tgResp = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN.trim()}/sendMessage`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            chat_id: chatId,
-            text: lines.join('\n'),
-            disable_web_page_preview: true
-          })
-        });
-        const tgData = await tgResp.json().catch(() => ({}));
-        if (tgResp.ok && tgData && tgData.ok) {
-          await env.TTS_AUDIO_KV.put(sentKey, new Date().toISOString(), { expirationTtl: 60 * 60 * 24 * 7 }).catch(() => {});
-          sentCount++;
-          dispatched.push({ uid: item.uid, symbol: summary.symbol, chatId, status: 'sent' });
-        } else {
-          dispatched.push({ uid: item.uid, symbol: summary.symbol, chatId, status: `tg_error_${tgResp.status}` });
-        }
+      const tgResp = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN.trim()}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: adminChatId,
+          text: lines.join('\n'),
+          disable_web_page_preview: true
+        })
+      });
+      const tgData = await tgResp.json().catch(() => ({}));
+      if (tgResp.ok && tgData && tgData.ok) {
+        await env.TTS_AUDIO_KV.put(sentKey, new Date().toISOString(), { expirationTtl: 60 * 60 * 24 * 7 }).catch(() => {});
+        sentCount++;
+        dispatched.push({ uid: item.uid, symbol: summary.symbol, status: 'sent' });
+      } else {
+        dispatched.push({ uid: item.uid, symbol: summary.symbol, status: `tg_error_${tgResp.status}` });
       }
     } catch (e) {
-      dispatched.push({ uid: item.uid, symbol: key, status: `error:${String((e && e.message) || e).slice(0, 60)}` });
+      dispatched.push({ uid: item.uid, symbol: item.symbol || item.bseCode, status: `error:${String((e && e.message) || e).slice(0, 60)}` });
     }
   }
 
@@ -1077,6 +1044,12 @@ export default {
           headers: { ...headers, 'Content-Type': 'application/json' }
         });
       }
+      if (user.email !== ADMIN_EMAIL) {
+        return new Response(JSON.stringify({ error: 'Telegram alerts are currently enabled for Admin testing only' }), {
+          status: 403,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
       const kv = env && env.TTS_AUDIO_KV;
       if (!kv) {
         return new Response(JSON.stringify({ error: 'KV storage is not configured' }), {
@@ -1127,6 +1100,12 @@ export default {
           headers: { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
         });
       }
+      if (user.email !== ADMIN_EMAIL) {
+        return new Response(JSON.stringify({ connected: false, adminOnly: true }), {
+          status: 200,
+          headers: { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+        });
+      }
       const kv = env && env.TTS_AUDIO_KV;
       const raw = kv ? await kv.get(`tg:user:${user.uid}`) : null;
       if (!raw) {
@@ -1162,6 +1141,12 @@ export default {
           headers: { ...headers, 'Content-Type': 'application/json' }
         });
       }
+      if (user.email !== ADMIN_EMAIL) {
+        return new Response(JSON.stringify({ error: 'Admin only' }), {
+          status: 403,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
       const kv = env && env.TTS_AUDIO_KV;
       if (kv) {
         const raw = await kv.get(`tg:user:${user.uid}`);
@@ -1186,6 +1171,12 @@ export default {
       if (!user) {
         return new Response(JSON.stringify({ error: 'Authentication required' }), {
           status: 401,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      if (user.email !== ADMIN_EMAIL) {
+        return new Response(JSON.stringify({ error: 'Admin only' }), {
+          status: 403,
           headers: { ...headers, 'Content-Type': 'application/json' }
         });
       }
