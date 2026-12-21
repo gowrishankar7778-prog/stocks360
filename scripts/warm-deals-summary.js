@@ -37,6 +37,7 @@ async function main() {
     body: JSON.stringify({
       dealDate: signals.dealDate,
       insiderDate: signals.insiderDate,
+      force: true,
       signals
     })
   });
