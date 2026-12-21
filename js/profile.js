@@ -535,8 +535,7 @@
     const statusEl = document.getElementById("profile-notifications-status");
     if (!bar || !btn) return;
 
-    const isAdmin = typeof StocksAuth !== "undefined" && typeof StocksAuth.isAdminUser === "function" && StocksAuth.isAdminUser();
-    if (!user || !user.uid || !isAdmin) {
+    if (!user || !user.uid) {
       bar.hidden = true;
       bar.setAttribute("hidden", "");
       return;
@@ -598,8 +597,7 @@
   }
 
   async function refreshTelegramStatus(user) {
-    const isAdmin = typeof StocksAuth !== "undefined" && typeof StocksAuth.isAdminUser === "function" && StocksAuth.isAdminUser();
-    if (!user || !user.uid || !isAdmin) return;
+    if (!user || !user.uid) return;
     const idToken = await getFirebaseIdToken();
     if (!idToken) return;
     try {
@@ -615,8 +613,7 @@
 
   async function handleConnectTelegramClick() {
     const user = typeof StocksAuth !== "undefined" ? StocksAuth.getCurrentUser() : null;
-    const isAdmin = typeof StocksAuth !== "undefined" && typeof StocksAuth.isAdminUser === "function" && StocksAuth.isAdminUser();
-    if (!user || !user.uid || !isAdmin) return;
+    if (!user || !user.uid) return;
     const idToken = await getFirebaseIdToken();
     if (!idToken) return;
 
@@ -677,8 +674,7 @@
 
   async function handleEnableNotificationsClick() {
     const user = typeof StocksAuth !== "undefined" ? StocksAuth.getCurrentUser() : null;
-    const isAdmin = typeof StocksAuth !== "undefined" && typeof StocksAuth.isAdminUser === "function" && StocksAuth.isAdminUser();
-    if (!user || !user.uid || !isAdmin) return;
+    if (!user || !user.uid) return;
 
     const statusEl = document.getElementById("profile-notifications-status");
     const currentlyEnabled = isNotifEnabled(user);
