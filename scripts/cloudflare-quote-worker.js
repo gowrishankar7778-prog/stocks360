@@ -1400,23 +1400,6 @@ export default {
             }
           }
         }
-                  if (parsed && parsed.headline && (parsed.buyingAnalysis || Array.isArray(parsed.buyingHighlights))) {
-                    parsed.spokenScript = parsed.spokenScript || buildDealsSpokenScript(parsed);
-                    summaryObj = parsed;
-                    provider = gModel;
-                    break;
-                  }
-                }
-                debugDeals.push(`${gModel}: no-json`);
-              } else {
-                const errTxt = await gRes.text().catch(() => '');
-                debugDeals.push(`${gModel}: HTTP ${gRes.status} ${errTxt.slice(0, 120)}`);
-              }
-            } catch (gErr) {
-              debugDeals.push(`${gModel}: ${String((gErr && gErr.message) || gErr).slice(0, 120)}`);
-            }
-          }
-        }
 
         if (!summaryObj) {
           return new Response(JSON.stringify({ error: 'Unable to generate deals AI summary right now.', debug: debugDeals }), {
@@ -1437,8 +1420,7 @@ export default {
         };
 
         if (env && env.TTS_AUDIO_KV) {
-          const kvTtl = reqHasIpos ? (60 * 60 * 24 * 14) : (60 * 60);
-          await env.TTS_AUDIO_KV.put(kvKey, JSON.stringify(result), { expirationTtl: kvTtl }).catch(() => {});
+          await env.TTS_AUDIO_KV.put(kvKey, JSON.stringify(result), { expirationTtl: 60 * 60 * 24 * 14 }).catch(() => {});
         }
 
         return new Response(JSON.stringify({ ...result, cached: false }), {
@@ -2011,8 +1993,7 @@ export default {
         };
 
         if (env && env.TTS_AUDIO_KV) {
-          const kvTtl = reqHasIpos ? (60 * 60 * 24 * 14) : (60 * 60);
-          await env.TTS_AUDIO_KV.put(kvKey, JSON.stringify(result), { expirationTtl: kvTtl }).catch(() => {});
+          await env.TTS_AUDIO_KV.put(kvKey, JSON.stringify(result), { expirationTtl: 60 * 60 * 24 * 14 }).catch(() => {});
         }
 
         return new Response(JSON.stringify({ ...result, cached: false }), {
