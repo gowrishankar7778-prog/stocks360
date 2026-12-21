@@ -33,6 +33,6 @@ jobs:
           workload_identity_provider: 'projects/908383426122/locations/global/workloadIdentityPools/github-actions-pool/providers/github-provider'
           service_account: 'github-action-1435623254@project-b005dc8f-09b3-4af6-b2b.iam.gserviceaccount.com'
 
-      - name: Deploy Live Site to Firebase Hosting (stocks360.web.app)
+      - name: Deploy Live Site & Firestore Rules (stocks360.web.app)
         run: |
-          npx --yes firebase-tools deploy --only hosting --project project-b005dc8f-09b3-4af6-b2b --non-interactive
+          npx --yes firebase-tools deploy --only hosting,firestore:rules --project project-b005dc8f-09b3-4af6-b2b --non-interactive
