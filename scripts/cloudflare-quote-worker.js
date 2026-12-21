@@ -3403,8 +3403,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
     const numCode = /^\d+$/.test(bseCode) ? bseCode : (/^\d+$/.test(rawSym) ? rawSym : '');
     if (numCode) {
       try {
-        const mapRes = await fetch('https://stocks360.web.app/data/bse/code-map.json', {
-          cf: { cacheTtl: 86400, cacheEverything: true }
+        const mapRes = await fetch('https://stocks360.web.app/data/bse/code-map.json?v=1', {
+          cf: { cacheTtlByStatus: { '200-299': 86400, '400-599': 0 }, cacheEverything: true }
         }).catch(() => null);
         if (mapRes && mapRes.ok) {
           const codeMap = await mapRes.json().catch(() => null);
