@@ -1300,6 +1300,21 @@
           stopIpoSpeech();
         }
       });
+
+      if (typeof window !== "undefined") {
+        const p = new URLSearchParams(window.location.search || "");
+        const h = String(window.location.hash || "").toLowerCase();
+        if (p.get("summary") === "1" || h === "#ipo-ai-summary-slot" || h === "#ipo-ai-summary-card") {
+          if (bodyEl.hidden) toggleBtn.click();
+          setTimeout(() => {
+            const cardEl = document.getElementById("ipo-ai-summary-card") || slot;
+            if (cardEl && typeof cardEl.scrollIntoView === "function") {
+              cardEl.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+            if (typeof toggleBtn.focus === "function") toggleBtn.focus();
+          }, 160);
+        }
+      }
     }
 
     if (listenBtn) {

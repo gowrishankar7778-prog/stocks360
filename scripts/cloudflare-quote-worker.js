@@ -2799,7 +2799,7 @@ export default {
                   summaryObj.headline ? `\n${String(summaryObj.headline).trim()}` : '',
                   `Open: ${Number(totals.openCount || 0)} | Upcoming: ${Number(totals.upcomingCount || 0)} | Recent Listings: ${Number(totals.recentListingCount || 0)}`,
                   keyPoints ? `\nKey Highlights:\n${keyPoints}` : '',
-                  `\nRead full IPO analysis & Deep AI research on Stocks 360:\nhttps://stocks360.web.app/ipo.html`
+                  `\nRead full IPO analysis & Deep AI research on Stocks 360:\nhttps://stocks360.web.app/ipo.html?summary=1#ipo-ai-summary-slot`
                 ].filter(Boolean);
 
                 const tgResp = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN.trim()}/sendMessage`, {
