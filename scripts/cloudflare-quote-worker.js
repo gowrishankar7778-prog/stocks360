@@ -746,7 +746,7 @@ async function summarizeMaterialFiling(filingItem, env, { force = false } = {}) 
           contents: [{ role: 'user', parts }],
           generationConfig: {
             temperature: 0.1,
-            maxOutputTokens: 2600,
+            maxOutputTokens: 3600,
             thinkingConfig: { thinkingLevel: 'HIGH' }
           }
         })
@@ -2374,7 +2374,7 @@ export default {
                 tools: [{ google_search: {} }],
                 generationConfig: {
                   temperature: 0.15,
-                  maxOutputTokens: 3200,
+                  maxOutputTokens: 4500,
                   thinkingConfig: { thinkingLevel: 'HIGH' }
                 }
               })
@@ -2668,7 +2668,7 @@ export default {
                   }],
                   generationConfig: {
                     temperature: 0.2,
-                    maxOutputTokens: 3200,
+                    maxOutputTokens: 4500,
                     thinkingConfig: { thinkingLevel: gModel === 'gemini-3.8-flash' ? 'HIGH' : 'LOW' }
                   }
                 })
