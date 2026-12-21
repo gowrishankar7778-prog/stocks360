@@ -1332,13 +1332,14 @@ export default {
                   }],
                   generationConfig: {
                     temperature: 0.2,
-                    maxOutputTokens: 2800,
-                    thinkingConfig: { thinkingLevel: 'HIGH' }
+                    maxOutputTokens: 4500,
+                    thinkingConfig: { thinkingLevel: gModel === 'gemini-3.8-flash' ? 'HIGH' : 'LOW' }
                   }
                 })
               });
               if (gRes.ok) {
                 const gData = await gRes.json();
+                const finishReason = gData?.candidates?.[0]?.finishReason || '';
                 const gTxt = (gData?.candidates?.[0]?.content?.parts || []).map((p) => p?.text || '').join('\n').trim();
                 const match = gTxt.match(/\{[\s\S]*\}/);
                 if (match) {
@@ -1349,6 +1350,9 @@ export default {
                     provider = gModel;
                     break;
                   }
+                  debugDeals.push(`${gModel}: invalid-shape (${finishReason}) keys=${Object.keys(parsed || {}).join(',')}`);
+                } else {
+                  debugDeals.push(`${gModel}: no-json (${finishReason})`);
                 }
               } else {
                 debugDeals.push(`${gModel}: HTTP ${gRes.status}`);
