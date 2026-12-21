@@ -141,6 +141,7 @@
         if (!btn.hidden) activateProfileTab(btn.getAttribute("data-tab"));
       });
       btn.addEventListener("keydown", (e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
         const visibleBtns = tabBtns.filter((b) => !b.hidden);
         const visIdx = visibleBtns.indexOf(btn);
         if (visIdx === -1 || visibleBtns.length === 0) return;

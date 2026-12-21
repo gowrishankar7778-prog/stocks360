@@ -5605,6 +5605,7 @@ document.addEventListener("DOMContentLoaded", function () {
         });
 
         btn.addEventListener("keydown", (e) => {
+          if (e.altKey || e.ctrlKey || e.metaKey) return;
           let nextIdx = -1;
           if (e.key === "ArrowRight") {
             nextIdx = (idx + 1) % tabBtns.length;

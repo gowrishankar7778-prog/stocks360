@@ -243,6 +243,7 @@ const StocksScreener = (function () {
         }
       });
       tab.addEventListener("keydown", function (e) {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
         if (e.key === "ArrowRight" || e.key === "Right") {
           e.preventDefault();
           const next = tabs[(idx + 1) % tabs.length];
