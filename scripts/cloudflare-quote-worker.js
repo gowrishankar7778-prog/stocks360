@@ -601,6 +601,214 @@ async function fetchNormalizedExchangeFilings() {
   };
 }
 
+function buildCategoryFilingPrompt({ category, company, symbol, bseCode, exchange, title, announcedAt, body, context }) {
+  const ctx = context || {};
+  const baselineLines = [
+    ctx.marketCapCr ? `Market Cap: ₹${Number(ctx.marketCapCr).toLocaleString('en-IN')} Cr` : null,
+    ctx.ttmSalesCr ? `TTM Revenue: ₹${Number(ctx.ttmSalesCr).toLocaleString('en-IN')} Cr` : null,
+    ctx.ttmPatCr ? `TTM PAT: ₹${Number(ctx.ttmPatCr).toLocaleString('en-IN')} Cr` : null,
+    ctx.pe ? `P/E: ${ctx.pe}x` : null,
+    ctx.sector ? `Sector: ${ctx.sector}${ctx.industry ? ` (${ctx.industry})` : ''}` : null
+  ].filter(Boolean);
+
+  const categoryInstructions = {
+    ORDER_WIN:
+      `CATEGORY FOCUS — ORDER WIN / CONTRACT AWARD:\n` +
+      `• Extract exact Order Value (₹ Cr / USD / Million — convert or show exact stated currency + ₹ Cr), Domestic vs. International, Client/Awarding Entity (Govt/PSU/Private or 'Not disclosed'), Scope of Work, Execution Timeline, and whether it is a related-party transaction.\n` +
+      `• MATERIALITY RATIO: If both Order Value (₹ Cr) and TTM Revenue are known, compute and state Order Value as % of TTM Revenue (and vs. Market Cap if meaningful).`,
+    ACQUISITION_MA:
+      `CATEGORY FOCUS — ACQUISITION / MERGER / JV / STAKE DISCLOSURE:\n` +
+      `• Extract Target/Partner Name, Transaction Type (Acquisition, Merger, Demerger, JV, Strategic Partnership, Stake Sale, or Reg 29(2)/10(6) Takeover Disclosure), Deal Value (₹ Cr), Stake % acquired/sold (and pre vs. post shareholding %), Consideration Mode (Cash vs. Share Swap), Target's latest Revenue/PAT (if stated), Strategic Rationale, and Expected Completion Timeline.\n` +
+      `• MATERIALITY RATIO: Compare Deal Value against Market Cap / TTM Revenue when disclosed.`,
+    RESULTS_EARNINGS:
+      `CATEGORY FOCUS — FINANCIAL RESULTS / EARNINGS CLARIFICATION:\n` +
+      `• Extract Reporting Period & Scope (Standalone vs. Consolidated), Revenue, EBITDA & EBITDA Margin (%), Net Profit (PAT), and EPS — always paired with exact YoY % and QoQ % (or bps margin change) from the PDF.\n` +
+      `• Highlight any one-off/exceptional items, segment drivers, or if this is an exchange clarification reply, state the exact question/clarification resolved.`,
+    CAPEX_EXPANSION:
+      `CATEGORY FOCUS — CAPEX / CAPACITY ADDITION / REGULATORY APPROVAL:\n` +
+      `• Extract Project/Approval Type (New Plant, Capacity Addition, Commercial Production, USFDA EIR/ANDA, License/Patent), Location, Added Capacity (exact units/MTPA/MW/beds and % capacity expansion if stated), Capex Outlay (₹ Cr) & Funding Mix (internal accruals vs. debt), and Expected Commissioning/Launch Timeline.\n` +
+      `• MATERIALITY RATIO: Compare Capex Outlay against Market Cap / TTM Revenue when disclosed.`,
+    FUNDRAISE_CORP_ACTION:
+      `CATEGORY FOCUS — FUNDRAISE / CORPORATE ACTION:\n` +
+      `• Extract exact Action Type (QIP, Preferential Issue, Rights, Dividend ₹/share, Bonus ratio, Split ratio, Buyback size & price & route), Total Size (₹ Cr), Issue/Floor/Buyback Price (₹), Shares/Warrants issued & Equity Dilution (%), Allottees (Promoter vs. Institutional), Record/Ex-Date (if stated), and Use of Proceeds.`,
+    LEADERSHIP_GOVERNANCE:
+      `CATEGORY FOCUS — LEADERSHIP / AUDITOR / CREDIT RATING:\n` +
+      `• Extract Event Type (CEO/MD/CFO/Auditor Appointment or Resignation, or Credit Rating Upgrade/Downgrade/Reaffirmation), Person/Agency & Designation, Effective Date, and the exact stated reason or rating agency rationale (liquidity, leverage, order book, prior vs. new rating & outlook).`
+  };
+
+  const catGuide = categoryInstructions[category] || categoryInstructions.ACQUISITION_MA;
+  const displaySym = symbol || bseCode || company;
+
+  return (
+    `You are an institutional Indian equity research analyst at Stocks 360 AI. Analyze the attached official ${exchange} corporate filing PDF and exchange notice for ${company} (${displaySym}) filed on ${announcedAt}.\n\n` +
+    `EXCHANGE NOTICE:\nTitle: ${title}\nText: ${body}\n\n` +
+    `VERIFIED COMPANY BASELINE:\n${baselineLines.length ? baselineLines.join(' | ') : 'Baseline financials unavailable for this listing.'}\n\n` +
+    `${catGuide}\n\n` +
+    `STRICT ACCURACY RULES:\n` +
+    `1. Report ONLY facts and numbers explicitly verified in the attached PDF, EXCHANGE NOTICE, or VERIFIED COMPANY BASELINE. Never invent figures, never mention GMP, and never give buy/sell/hold advice.\n` +
+    `2. If a key detail (e.g., deal value, client name, or execution timeline) is not disclosed in the filing, state "Not disclosed in filing" instead of guessing.\n` +
+    `3. Return ONLY valid JSON (no markdown fences, no extra commentary) with these exact keys:\n` +
+    `{\n` +
+    `  "headline": "1 crisp executive sentence capturing the core announcement, exact ₹ Cr / % figure, and baseline materiality",\n` +
+    `  "impact": "High" | "Medium" | "Routine",\n` +
+    `  "bullets": [\n` +
+    `    "3 to 4 ultra-crisp, information-dense Telegram bullets (each <= 170 chars) packed with exact numbers, timelines, and Market Cap/TTM Revenue context"\n` +
+    `  ],\n` +
+    `  "fullSummary": "2 cohesive, insightful institutional-grade paragraphs detailing all verified figures, strategic/financial significance, and any undisclosed caveats."\n` +
+    `}`
+  );
+}
+
+async function summarizeMaterialFiling(filingItem, env, { force = false } = {}) {
+  const uid = String(filingItem.uid || '').trim();
+  const kvKey = `filing-ai:v1:${uid}`;
+  if (!force && uid && env && env.TTS_AUDIO_KV) {
+    const cached = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
+    if (cached && cached.headline && Array.isArray(cached.bullets) && cached.bullets.length > 0 && cached.fullSummary) {
+      return { ...cached, cached: true };
+    }
+  }
+
+  const sym = String(filingItem.symbol || '').trim().toUpperCase();
+  const bseCode = String(filingItem.bseCode || '').trim();
+  const exchange = String(filingItem.exchange || 'NSE').trim();
+  const company = String(filingItem.company || sym || bseCode).trim();
+  const category = String((filingItem.classification && filingItem.classification.category) || filingItem.category || 'ORDER_WIN').trim();
+  const pdfUrl = String(filingItem.pdfUrl || '').trim();
+
+  const context = filingItem.context || await fetchStockFundamentalContext({ symbol: sym, bseCode, company, exchange });
+  const prompt = buildCategoryFilingPrompt({
+    category,
+    company,
+    symbol: sym,
+    bseCode,
+    exchange,
+    title: filingItem.title || '',
+    announcedAt: filingItem.announcedAt || '',
+    body: filingItem.body || '',
+    context
+  });
+
+  let base64Pdf = '';
+  let pdfBytesLen = 0;
+  let pdfError = null;
+  if (pdfUrl && /^https:\/\/(?:nsearchives\.nseindia\.(?:com|in)|www\.nseindia\.(?:com|in)|www\.bseindia\.com)\//i.test(pdfUrl)) {
+    try {
+      const pdfRes = await fetch(pdfUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+          Referer: pdfUrl.includes('bseindia.com') ? 'https://www.bseindia.com/' : 'https://www.nseindia.com/',
+          Accept: 'application/pdf,*/*'
+        }
+      });
+      if (pdfRes.ok) {
+        const pdfBuf = await pdfRes.arrayBuffer();
+        pdfBytesLen = pdfBuf.byteLength;
+        if (pdfBuf.byteLength > 0 && pdfBuf.byteLength <= 10 * 1024 * 1024) {
+          const bytes = new Uint8Array(pdfBuf);
+          let bin = '';
+          const chunk = 0x8000;
+          for (let i = 0; i < bytes.length; i += chunk) {
+            bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+          }
+          base64Pdf = btoa(bin);
+        } else if (pdfBuf.byteLength > 10 * 1024 * 1024) {
+          pdfError = 'pdf_exceeds_10mb';
+        }
+      } else {
+        pdfError = `pdf_http_${pdfRes.status}`;
+      }
+    } catch (e) {
+      pdfError = String((e && e.message) || e);
+    }
+  }
+
+  const geminiKey = env && env.GEMINI_API_KEY ? env.GEMINI_API_KEY.trim() : '';
+  if (!geminiKey) {
+    throw new Error('GEMINI_API_KEY missing');
+  }
+
+  const parts = [{ text: prompt }];
+  if (base64Pdf) {
+    parts.push({ inline_data: { mime_type: 'application/pdf', data: base64Pdf } });
+  }
+
+  let parsedOut = null;
+  let provider = '';
+  let lastErr = '';
+  for (const gModel of ['gemini-3.8-flash', 'gemini-3.5-flash-lite']) {
+    try {
+      const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+      const gRes = await fetch(gUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Referer: 'https://stocks360.in/' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts }],
+          generationConfig: {
+            temperature: 0.1,
+            maxOutputTokens: 2600,
+            thinkingConfig: { thinkingLevel: 'HIGH' }
+          }
+        })
+      });
+      if (!gRes.ok) {
+        lastErr = `${gModel}_http_${gRes.status}`;
+        continue;
+      }
+      const gData = await gRes.json().catch(() => null);
+      const rawText = gData?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const match = rawText.match(/\{[\s\S]*\}/);
+      if (match) {
+        const parsed = JSON.parse(match[0]);
+        if (parsed && parsed.headline && Array.isArray(parsed.bullets) && parsed.bullets.length > 0 && parsed.fullSummary) {
+          parsedOut = parsed;
+          provider = gModel;
+          break;
+        }
+      }
+      lastErr = `${gModel}_invalid_json`;
+    } catch (e) {
+      lastErr = `${gModel}_${String((e && e.message) || e).slice(0, 80)}`;
+    }
+  }
+
+  if (!parsedOut) {
+    throw new Error(`Filing AI summary failed: ${lastErr || 'unknown'}`);
+  }
+
+  const stocks360Url = sym
+    ? `https://stocks360.web.app/index.html?symbol=${encodeURIComponent(sym)}`
+    : `https://stocks360.web.app/index.html?symbol=${encodeURIComponent(bseCode)}&exchange=BSE`;
+
+  const result = {
+    uid,
+    symbol: sym || bseCode,
+    bseCode,
+    exchange,
+    company,
+    category,
+    announcedAt: filingItem.announcedAt || '',
+    pdfUrl,
+    pdfAttached: Boolean(base64Pdf),
+    pdfBytesLen,
+    pdfError,
+    stocks360Url,
+    context,
+    provider,
+    generatedAt: new Date().toISOString(),
+    headline: String(parsedOut.headline).trim(),
+    impact: String(parsedOut.impact || 'Medium').trim(),
+    bullets: parsedOut.bullets.slice(0, 4).map((b) => String(b || '').replace(/\s+/g, ' ').trim()).filter(Boolean),
+    fullSummary: String(parsedOut.fullSummary).trim()
+  };
+
+  if (uid && env && env.TTS_AUDIO_KV) {
+    await env.TTS_AUDIO_KV.put(kvKey, JSON.stringify(result), { expirationTtl: 60 * 60 * 24 * 14 }).catch(() => {});
+  }
+
+  return { ...result, cached: false };
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -5230,6 +5438,60 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           matchedCount: matched.length,
           matched: enrichedMatched
         }), {
+          status: 200,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ error: String((err && err.message) || err) }), {
+          status: 500,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+    }
+
+    if (url.pathname === '/api/filing-summary') {
+      try {
+        let filingItem = null;
+        let force = false;
+        if (request.method === 'POST') {
+          const reqBody = await request.json().catch(() => null);
+          filingItem = reqBody && reqBody.filing ? reqBody.filing : reqBody;
+          force = Boolean(reqBody && reqBody.force === true);
+        } else if (request.method === 'GET') {
+          const targetSym = (url.searchParams.get('symbol') || '').trim().toUpperCase();
+          const targetUid = (url.searchParams.get('uid') || '').trim();
+          force = url.searchParams.get('force') === '1';
+          if (targetUid && !force && env && env.TTS_AUDIO_KV) {
+            const cached = await env.TTS_AUDIO_KV.get(`filing-ai:v1:${targetUid}`, 'json').catch(() => null);
+            if (cached && cached.headline) {
+              return new Response(JSON.stringify({ ...cached, cached: true }), {
+                status: 200,
+                headers: { ...headers, 'Content-Type': 'application/json', 'X-Cache': 'HIT' }
+              });
+            }
+          }
+          const scan = await fetchNormalizedExchangeFilings();
+          filingItem = scan.items.find((x) => {
+            if (targetUid && x.uid === targetUid) return true;
+            if (targetSym && x.classification && x.classification.keep && (x.symbol === targetSym || x.bseCode === targetSym)) return true;
+            return false;
+          }) || null;
+        } else {
+          return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+            status: 405,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+
+        if (!filingItem || (!filingItem.symbol && !filingItem.bseCode)) {
+          return new Response(JSON.stringify({ error: 'No matching material filing found' }), {
+            status: 404,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+
+        const summary = await summarizeMaterialFiling(filingItem, env, { force });
+        return new Response(JSON.stringify(summary), {
           status: 200,
           headers: { ...headers, 'Content-Type': 'application/json' }
         });
