@@ -263,6 +263,109 @@ function getIstYyyymmdd(ts = Date.now()) {
   return `${get('year')}${get('month')}${get('day')}`;
 }
 
+function getIstDdMmYyyy(ts = Date.now()) {
+  const ymd = getIstYyyymmdd(ts);
+  return `${ymd.slice(6, 8)}-${ymd.slice(4, 6)}-${ymd.slice(0, 4)}`;
+}
+
+function parseFilingTimestampMs(rawStr) {
+  const s = String(rawStr || '').trim();
+  if (!s) return null;
+  const monMap = {
+    jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
+    jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11
+  };
+  // Format 1: "21-Dec-2026 11:19:30" (NSE an_dt & BSE RSS pubDate, both IST)
+  const m1 = s.match(/^(\d{1,2})-([A-Za-z]{3})-(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if (m1) {
+    const mon = monMap[m1[2].toLowerCase()];
+    if (mon !== undefined) {
+      const utcMs = Date.UTC(Number(m1[3]), mon, Number(m1[1]), Number(m1[4]), Number(m1[5]), Number(m1[6] || 0));
+      return utcMs - (330 * 60 * 1000);
+    }
+  }
+  // Format 2: "2026-12-21T11:23:03.917" (BSE JSON NEWS_DT, IST)
+  const m2 = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})/);
+  if (m2) {
+    const utcMs = Date.UTC(Number(m2[1]), Number(m2[2]) - 1, Number(m2[3]), Number(m2[4]), Number(m2[5]), Number(m2[6]));
+    return utcMs - (330 * 60 * 1000);
+  }
+  return null;
+}
+
+async function fetchStockFundamentalContext({ symbol = '', bseCode = '', company = '', exchange = 'NSE' }) {
+  const sym = String(symbol || '').trim().toUpperCase();
+  const bCode = String(bseCode || '').trim();
+  const comp = String(company || '').trim().toUpperCase();
+  const out = {
+    marketCapCr: null,
+    ttmSalesCr: null,
+    ttmPatCr: null,
+    pe: null,
+    sector: null,
+    industry: null,
+    source: null
+  };
+
+  try {
+    if (sym) {
+      const first = sym[0];
+      const shard = /^[A-Z]$/.test(first) ? first : '0-9';
+      const pRes = await fetch(`https://stocks360.web.app/data/profiles/${shard}.json`, {
+        cf: { cacheTtl: 1800, cacheEverything: true }
+      }).catch(() => null);
+      if (pRes && pRes.ok) {
+        const pJson = await pRes.json().catch(() => null);
+        const prof = pJson && pJson[sym] ? pJson[sym] : null;
+        if (prof) {
+          const r = prof.ratios || {};
+          out.marketCapCr = Number.isFinite(Number(r.marketCapCr)) ? Number(r.marketCapCr) : null;
+          out.ttmSalesCr = Number.isFinite(Number(r.ttmSalesCr)) ? Number(r.ttmSalesCr) : null;
+          out.ttmPatCr = Number.isFinite(Number(r.ttmPatCr)) ? Number(r.ttmPatCr) : null;
+          out.pe = Number.isFinite(Number(r.pe)) ? Number(r.pe) : null;
+          out.sector = prof.sector || null;
+          out.industry = prof.industry || null;
+          out.source = `profiles/${shard}.json`;
+          return out;
+        }
+      }
+    }
+
+    if (bCode && comp) {
+      const first = comp[0];
+      const shard = /^[A-Z]$/.test(first) ? first : '0-9';
+      const bRes = await fetch(`https://stocks360.web.app/data/bse/${shard}.json`, {
+        cf: { cacheTtl: 1800, cacheEverything: true }
+      }).catch(() => null);
+      if (bRes && bRes.ok) {
+        const bJson = await bRes.json().catch(() => null);
+        const prof = bJson && (bJson[bCode] || Object.values(bJson).find((v) => v && String(v.bseCode || '') === bCode));
+        if (prof) {
+          const r = prof.ratios || {};
+          out.marketCapCr = Number.isFinite(Number(r.marketCapCr)) ? Number(r.marketCapCr) : null;
+          out.ttmSalesCr = Number.isFinite(Number(r.ttmSalesCr)) ? Number(r.ttmSalesCr) : null;
+          out.ttmPatCr = Number.isFinite(Number(r.ttmPatCr)) ? Number(r.ttmPatCr) : null;
+          out.pe = Number.isFinite(Number(r.pe)) ? Number(r.pe) : null;
+          out.sector = prof.sector || null;
+          out.industry = prof.industry || null;
+          out.source = `bse/${shard}.json`;
+          return out;
+        }
+      }
+    }
+  } catch (_) {}
+
+  try {
+    const q = await resolveQuotePayload(sym, exchange === 'BSE' ? 'BSE' : 'NSE', bCode);
+    if (q && q.ok && q.payload && Number(q.payload.marketCap || 0) > 0) {
+      out.marketCapCr = Math.round(Number(q.payload.marketCap) / 1e7);
+      out.source = 'live_quote';
+    }
+  } catch (_) {}
+
+  return out;
+}
+
 function classifyMaterialFiling({ title = '', body = '', category = '', subcat = '' }) {
   const t = String(title || '').trim();
   const b = String(body || '').trim();
@@ -343,9 +446,11 @@ async function fetchNormalizedExchangeFilings() {
     'Referer': 'https://www.bseindia.com/'
   };
 
-  const istDate = getIstYyyymmdd();
-  const nseEqUrl = 'https://www.nseindia.com/api/corporate-announcements?index=equities';
-  const nseSmeUrl = 'https://www.nseindia.com/api/corporate-announcements?index=sme';
+  const nowMs = Date.now();
+  const istDate = getIstYyyymmdd(nowMs);
+  const istDdMmYyyy = getIstDdMmYyyy(nowMs);
+  const nseEqUrl = `https://www.nseindia.com/api/corporate-announcements?index=equities&from_date=${istDdMmYyyy}&to_date=${istDdMmYyyy}`;
+  const nseSmeUrl = `https://www.nseindia.com/api/corporate-announcements?index=sme&from_date=${istDdMmYyyy}&to_date=${istDdMmYyyy}`;
   const bseUrl = `https://api.bseindia.com/BseIndiaAPI/api/AnnSubCategoryGetData/w?pageno=1&strCat=-1&strPrevDate=${istDate}&strToDate=${istDate}&strSearch=P&strType=C`;
 
   const safeFetchJson = async (targetUrl, hdrs) => {
@@ -377,13 +482,18 @@ async function fetchNormalizedExchangeFilings() {
       const body = String(row.attchmntText || '').trim();
       const pdfUrl = String(row.attchmntFile || '').trim();
       const seqId = String(row.seq_id || `${sym}:${row.an_dt || ''}:${title}`).trim();
+      const announcedAt = String(row.an_dt || '').trim();
+      const announcedTs = parseFilingTimestampMs(announcedAt);
+      const ageMinutes = announcedTs !== null ? Math.round(((nowMs - announcedTs) / 60000) * 10) / 10 : null;
       items.push({
         uid: `nse:${seqId}`,
         exchange: exchLabel,
         symbol: sym,
         bseCode: '',
         company: String(row.sm_name || sym).trim(),
-        announcedAt: String(row.an_dt || '').trim(),
+        announcedAt,
+        announcedTs,
+        ageMinutes,
         title,
         body: body.slice(0, 300),
         pdfUrl,
@@ -409,13 +519,18 @@ async function fetchNormalizedExchangeFilings() {
     const attName = String(row.ATTACHMENTNAME || '').trim();
     const pdfUrl = attName ? `https://www.bseindia.com/xml-data/corpfiling/AttachLive/${attName}` : '';
     const newsId = String(row.NEWSID || `${bseCode}:${row.NEWS_DT || ''}:${title}`).trim();
+    const announcedAt = String(row.NEWS_DT || '').trim();
+    const announcedTs = parseFilingTimestampMs(announcedAt);
+    const ageMinutes = announcedTs !== null ? Math.round(((nowMs - announcedTs) / 60000) * 10) / 10 : null;
     items.push({
       uid: `bse:${newsId}`,
       exchange: 'BSE',
       symbol: '',
       bseCode,
       company: String(row.SLONGNAME || bseCode).trim(),
-      announcedAt: String(row.NEWS_DT || '').trim(),
+      announcedAt,
+      announcedTs,
+      ageMinutes,
       title,
       body: body.slice(0, 300),
       pdfUrl,
@@ -452,6 +567,8 @@ async function fetchNormalizedExchangeFilings() {
           const pdfUrl = extractTag(blk, 'link');
           const body = extractTag(blk, 'description');
           const announcedAt = extractTag(blk, 'pubDate');
+          const announcedTs = parseFilingTimestampMs(announcedAt);
+          const ageMinutes = announcedTs !== null ? Math.round(((nowMs - announcedTs) / 60000) * 10) / 10 : null;
           const fileSlug = pdfUrl ? pdfUrl.split('/').pop() : `${bseCode}:${announcedAt}`;
           items.push({
             uid: `bse:${fileSlug}`,
@@ -460,6 +577,8 @@ async function fetchNormalizedExchangeFilings() {
             bseCode,
             company,
             announcedAt,
+            announcedTs,
+            ageMinutes,
             title: body.slice(0, 90),
             body: body.slice(0, 300),
             pdfUrl,
@@ -5047,40 +5166,69 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
 
     if (url.pathname === '/api/watchlist-filings-scan') {
       try {
+        const windowMinsParam = Number(url.searchParams.get('windowMins') || '20');
+        const windowMins = Number.isFinite(windowMinsParam) && windowMinsParam > 0 ? windowMinsParam : 20;
+        const symbolsParam = (url.searchParams.get('symbols') || '').trim();
+        const enrichFlag = url.searchParams.get('enrich') !== '0';
+
+        let trackedSet = null;
+        if (symbolsParam) {
+          trackedSet = new Set(
+            symbolsParam.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean)
+          );
+        } else if (env && env.TTS_AUDIO_KV) {
+          const adminWl = await env.TTS_AUDIO_KV.get('wl:admin:symbols', 'json').catch(() => null);
+          if (Array.isArray(adminWl) && adminWl.length > 0) {
+            trackedSet = new Set(adminWl.map((s) => String(s || '').trim().toUpperCase()).filter(Boolean));
+          }
+        }
+
         const scan = await fetchNormalizedExchangeFilings();
-        const kept = scan.items.filter((x) => x.classification && x.classification.keep);
-        const ignored = scan.items.filter((x) => x.classification && x.classification.category === 'IGNORED');
-        const other = scan.items.filter((x) => x.classification && x.classification.category === 'OTHER_NON_MATERIAL');
+        const inWindow = scan.items.filter((x) => x.ageMinutes !== null && x.ageMinutes >= -5 && x.ageMinutes <= windowMins);
+        const keptInWindow = inWindow.filter((x) => x.classification && x.classification.keep);
+        const matched = trackedSet
+          ? keptInWindow.filter((x) => {
+              const key = String(x.symbol || x.bseCode || '').trim().toUpperCase();
+              return key && trackedSet.has(key);
+            })
+          : keptInWindow;
+
+        const enrichedMatched = [];
+        for (const item of matched.slice(0, 10)) {
+          const context = enrichFlag
+            ? await fetchStockFundamentalContext({
+                symbol: item.symbol,
+                bseCode: item.bseCode,
+                company: item.company,
+                exchange: item.exchange
+              })
+            : null;
+          enrichedMatched.push({
+            uid: item.uid,
+            exchange: item.exchange,
+            symbol: item.symbol || item.bseCode,
+            company: item.company,
+            category: item.classification.category,
+            title: item.title,
+            announcedAt: item.announcedAt,
+            ageMinutes: item.ageMinutes,
+            hasPdf: Boolean(item.pdfUrl),
+            context
+          });
+        }
+
         return new Response(JSON.stringify({
           ok: true,
           istDate: scan.istDate,
+          windowMins,
+          watchlistFilterActive: Boolean(trackedSet),
+          watchlistSize: trackedSet ? trackedSet.size : null,
           feeds: scan.feeds,
           totalFetched: scan.items.length,
-          keptCount: kept.length,
-          ignoredCount: ignored.length,
-          otherCount: other.length,
-          kept: kept.map((x) => ({
-            uid: x.uid,
-            exchange: x.exchange,
-            symbol: x.symbol || x.bseCode,
-            company: x.company,
-            category: x.classification.category,
-            title: x.title,
-            announcedAt: x.announcedAt,
-            hasPdf: Boolean(x.pdfUrl)
-          })),
-          sampleIgnored: ignored.slice(0, 10).map((x) => ({
-            exchange: x.exchange,
-            symbol: x.symbol || x.bseCode,
-            reason: x.classification.reason,
-            title: x.title
-          })),
-          sampleOther: other.slice(0, 10).map((x) => ({
-            exchange: x.exchange,
-            symbol: x.symbol || x.bseCode,
-            title: x.title,
-            body: x.body.slice(0, 140)
-          }))
+          inWindowCount: inWindow.length,
+          keptInWindowCount: keptInWindow.length,
+          matchedCount: matched.length,
+          matched: enrichedMatched
         }), {
           status: 200,
           headers: { ...headers, 'Content-Type': 'application/json' }
