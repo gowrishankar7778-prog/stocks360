@@ -263,7 +263,7 @@ export default {
     }
 
     // Block cross-site browser POSTs from unauthorized origins to AI/TTS endpoints
-    const protectedPostRoutes = new Set(['/api/chat', '/api/parse-screen', '/api/concall-summary', '/api/tts', '/api/deals-summary', '/api/ipo-summary', '/api/telegram-link-token', '/api/telegram-disconnect', '/api/telegram-test']);
+    const protectedPostRoutes = new Set(['/api/chat', '/api/parse-screen', '/api/concall-summary', '/api/tts', '/api/deals-summary', '/api/ipo-summary', '/api/ipo-deep-summary', '/api/telegram-link-token', '/api/telegram-disconnect', '/api/telegram-test']);
     if (request.method === 'POST' && protectedPostRoutes.has(url.pathname) && reqOrigin && !isAllowedOrigin(reqOrigin)) {
       return new Response(JSON.stringify({ error: 'Forbidden origin' }), {
         status: 403,
@@ -1419,6 +1419,191 @@ export default {
         if (env && env.TTS_AUDIO_KV) {
           const kvTtl = reqHasIpos ? (60 * 60 * 24 * 14) : (60 * 60);
           await env.TTS_AUDIO_KV.put(kvKey, JSON.stringify(result), { expirationTtl: kvTtl }).catch(() => {});
+        }
+
+        return new Response(JSON.stringify({ ...result, cached: false }), {
+          status: 200,
+          headers: { ...headers, 'Content-Type': 'application/json', 'X-Cache': 'MISS' }
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ error: String((err && err.message) || err) }), {
+          status: 500,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+    }
+
+    // -------------------------------------------------------------
+    // DEDICATED PRE-OPEN DEEP IPO AI SUMMARY (/api/ipo-deep-summary)
+    // -------------------------------------------------------------
+    if (url.pathname === '/api/ipo-deep-summary') {
+      if (request.method === 'GET') {
+        const sym = String(url.searchParams.get('symbol') || '').trim().toUpperCase();
+        if (!sym) {
+          return new Response(JSON.stringify({ error: 'Missing symbol parameter' }), {
+            status: 400,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+        const kvKey = `ipo-deep:v1:${sym}`;
+        const cached = env && env.TTS_AUDIO_KV
+          ? await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null)
+          : null;
+        if (!cached) {
+          return new Response(JSON.stringify({ error: 'Deep IPO summary not generated yet', symbol: sym }), {
+            status: 404,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+        return new Response(JSON.stringify({ ...cached, cached: true }), {
+          status: 200,
+          headers: { ...headers, 'Content-Type': 'application/json', 'X-Cache': 'HIT' }
+        });
+      }
+
+      if (request.method !== 'POST') {
+        return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+          status: 405,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+
+      try {
+        const reqBody = await request.json().catch(() => null);
+        const ipo = reqBody && reqBody.ipo && typeof reqBody.ipo === 'object' ? reqBody.ipo : null;
+        const sym = String((reqBody && reqBody.symbol) || (ipo && ipo.symbol) || '').trim().toUpperCase();
+        const forceRefresh = Boolean(reqBody && reqBody.force === true);
+        if (!sym || !ipo) {
+          return new Response(JSON.stringify({ error: 'Missing symbol or ipo payload' }), {
+            status: 400,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+
+        const kvKey = `ipo-deep:v1:${sym}`;
+        if (!forceRefresh && env && env.TTS_AUDIO_KV) {
+          const cached = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
+          if (cached && cached.headline && cached.businessOverview) {
+            return new Response(JSON.stringify({ ...cached, cached: true }), {
+              status: 200,
+              headers: { ...headers, 'Content-Type': 'application/json', 'X-Cache': 'HIT' }
+            });
+          }
+        }
+
+        if (!env || !env.GEMINI_API_KEY) {
+          return new Response(JSON.stringify({ error: 'GEMINI_API_KEY is not configured' }), {
+            status: 500,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+
+        const companyName = String(ipo.companyName || sym).trim();
+        const deepPrompt =
+          `Prepare an institutional-grade pre-open Deep IPO Research Summary for ${companyName} (${sym}).\n` +
+          `Use the VERIFIED IPO FACTS below AND Google Search (NSE/SEBI RHP disclosures, Basis of Issue Price, financial media) for verified RHP financials, Objects of the Issue, promoter/anchor details, and listed peer valuation.\n` +
+          `Return ONLY valid JSON (no markdown fences) with these exact keys:\n` +
+          `{\n` +
+          `  "headline": "1 crisp executive sentence summarizing the IPO, board, size, and core business",\n` +
+          `  "businessOverview": "2-4 sentences on core products/services, customers, manufacturing/operations footprint, and industry positioning",\n` +
+          `  "financialSnapshot": "2-4 sentences on verified RHP Revenue, EBITDA/OPM, PAT, ROE/ROCE, and debt profile across FY24-FY26 (state 'Not disclosed in verified sources' for any missing figure — never guess)",\n` +
+          `  "issueDetails": "2-3 sentences on Fresh Issue vs OFS split, Objects of the Issue / use of proceeds, lot size, minimum retail investment, lead managers, and anchor update if available",\n` +
+          `  "peerValuation": "1-3 sentences on P/E at upper price band and comparison against listed Indian peers if verified",\n` +
+          `  "strengths": ["3 to 4 concise factual strengths backed by RHP/business data"],\n` +
+          `  "risks": ["3 to 4 concise factual key risks (e.g. client concentration, working capital, debt, regulatory, OFS overhang)"],\n` +
+          `  "bullets": ["3 to 4 crisp one-line key takeaways suitable for a quick mobile alert"]\n` +
+          `}\n` +
+          `STRICT RULES:\n` +
+          `1. NEVER mention Grey Market Premium (GMP), unofficial premiums, or listing price predictions.\n` +
+          `2. NEVER give subscribe/avoid/apply investment advice.\n` +
+          `3. NEVER invent numbers or copy website URLs/citations.\n\n` +
+          `VERIFIED IPO FACTS:\n${JSON.stringify(ipo)}`;
+
+        let deepObj = null;
+        let provider = '';
+        let searchQueries = [];
+
+        for (const gModel of ['gemini-3.5-flash-lite']) {
+          try {
+            const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
+            const gRes = await fetch(gUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Referer: 'https://stocks360.in/' },
+              body: JSON.stringify({
+                systemInstruction: {
+                  parts: [{ text: 'You are an institutional Indian primary-market equity research analyst at Stocks 360 AI. Report ONLY verified RHP and NSE/SEBI facts. Never mention GMP or give apply/avoid advice. Output ONLY valid JSON.' }]
+                },
+                contents: [{ role: 'user', parts: [{ text: deepPrompt }] }],
+                tools: [{ google_search: {} }],
+                generationConfig: {
+                  temperature: 0.15,
+                  maxOutputTokens: 3200,
+                  thinkingConfig: { thinkingLevel: 'HIGH' }
+                }
+              })
+            });
+            if (gRes.ok) {
+              const gData = await gRes.json();
+              const gParts = gData?.candidates?.[0]?.content?.parts || [];
+              const gTxt = gParts
+                .map((p) => (p && p.text ? p.text : ''))
+                .join('\n')
+                .replace(/\[(?:\d+(?:\s*,\s*\d+)*)\]/g, '')
+                .replace(/https?:\/\/\S+/gi, '')
+                .trim();
+              const match = gTxt.match(/\{[\s\S]*\}/);
+              if (match) {
+                const parsed = JSON.parse(match[0]);
+                if (parsed && parsed.headline && parsed.businessOverview) {
+                  deepObj = parsed;
+                  provider = gModel;
+                  const gQueries = gData?.candidates?.[0]?.groundingMetadata?.webSearchQueries;
+                  if (Array.isArray(gQueries)) searchQueries = gQueries.slice(0, 8);
+                  break;
+                }
+              }
+            }
+          } catch (_) {}
+        }
+
+        if (!deepObj) {
+          return new Response(JSON.stringify({ error: 'Unable to generate Deep IPO summary right now.' }), {
+            status: 502,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+
+        const spokenParts = [
+          `Deep IPO research summary for ${companyName}.`,
+          deepObj.headline || '',
+          deepObj.businessOverview || '',
+          deepObj.financialSnapshot || '',
+          deepObj.issueDetails || '',
+          deepObj.peerValuation || '',
+          Array.isArray(deepObj.strengths) && deepObj.strengths.length ? `Key strengths: ${deepObj.strengths.join('. ')}.` : '',
+          Array.isArray(deepObj.risks) && deepObj.risks.length ? `Key risks: ${deepObj.risks.join('. ')}.` : ''
+        ];
+        const spokenScript = spokenParts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+
+        const result = {
+          symbol: sym,
+          companyName,
+          board: ipo.board || ipo.series || '',
+          issueStartDate: ipo.issueStartDate || '',
+          issueEndDate: ipo.issueEndDate || '',
+          issuePrice: ipo.issuePrice || '',
+          issueSizeCr: ipo.issueSizeCr || null,
+          lotSize: ipo.lotSize || null,
+          minInvestment: ipo.minInvestment || null,
+          provider,
+          searchQueries,
+          generatedAt: new Date().toISOString(),
+          ...deepObj,
+          spokenScript
+        };
+
+        if (env && env.TTS_AUDIO_KV) {
+          await env.TTS_AUDIO_KV.put(kvKey, JSON.stringify(result), { expirationTtl: 60 * 60 * 24 * 30 }).catch(() => {});
         }
 
         return new Response(JSON.stringify({ ...result, cached: false }), {
