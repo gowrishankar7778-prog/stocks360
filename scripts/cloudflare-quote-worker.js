@@ -579,6 +579,9 @@ export default {
           };
           await kv.put(`tg:user:${linkData.uid}`, JSON.stringify(record));
           await kv.put(`tg:chat:${chatId}`, JSON.stringify({ uid: linkData.uid, email: linkData.email }));
+          if (String(linkData.email || '').toLowerCase() === ADMIN_EMAIL) {
+            await kv.put('tg:admin:chat', String(chatId));
+          }
           await sendTelegramMessage(
             botToken,
             chatId,
@@ -4250,14 +4253,16 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         ? parsedAi.stocksToWatch
         : fallbackStocksToWatch;
 
+      const stripArtifactTags = (s) => String(s || '').replace(/\s*\[\s*(?:context|source|cite|citation|\d+(?:\s*,\s*\d+)*)\s*\]/gi, '').replace(/\s{2,}/g, ' ').trim();
+
       let liveFeed = [];
       if (mode === 'intraday') {
         const entry = {
           slotStart,
           updatedIst,
           mood: String((parsedAi && parsedAi.mood) || fallbackMood),
-          headline: String((parsedAi && parsedAi.headline) || ''),
-          analysis: String((parsedAi && parsedAi.analysis) || fallbackAnalysis),
+          headline: stripArtifactTags((parsedAi && parsedAi.headline) || ''),
+          analysis: stripArtifactTags((parsedAi && parsedAi.analysis) || fallbackAnalysis),
           aiProvider
         };
         if (env && env.TTS_AUDIO_KV) {
@@ -4280,8 +4285,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         buttonLabel,
         timestampLabel,
         mood: String((parsedAi && parsedAi.mood) || fallbackMood),
-        headline: String((parsedAi && parsedAi.headline) || ''),
-        analysis: String((parsedAi && parsedAi.analysis) || fallbackAnalysis),
+        headline: stripArtifactTags((parsedAi && parsedAi.headline) || ''),
+        analysis: stripArtifactTags((parsedAi && parsedAi.analysis) || fallbackAnalysis),
         liveFeed,
         aiProvider,
         searchQueries,
@@ -4315,18 +4320,21 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
               const alreadySent = await env.TTS_AUDIO_KV.get(sentKey);
               if (alreadySent) return;
 
-              const listed = await env.TTS_AUDIO_KV.list({ prefix: 'tg:user:', limit: 50 });
-              let adminChatId = null;
-              for (const k of (listed && listed.keys ? listed.keys : [])) {
-                const raw = await env.TTS_AUDIO_KV.get(k.name);
-                if (!raw) continue;
-                try {
-                  const info = JSON.parse(raw);
-                  if (info && String(info.email || '').toLowerCase() === 'gowrishankar7778@gmail.com' && info.chatId) {
-                    adminChatId = info.chatId;
-                    break;
-                  }
-                } catch (_) {}
+              let adminChatId = await env.TTS_AUDIO_KV.get('tg:admin:chat');
+              if (!adminChatId) {
+                const listed = await env.TTS_AUDIO_KV.list({ prefix: 'tg:user:', limit: 50 });
+                for (const k of (listed && listed.keys ? listed.keys : [])) {
+                  const raw = await env.TTS_AUDIO_KV.get(k.name);
+                  if (!raw) continue;
+                  try {
+                    const info = JSON.parse(raw);
+                    if (info && String(info.email || '').toLowerCase() === 'gowrishankar7778@gmail.com' && info.chatId) {
+                      adminChatId = info.chatId;
+                      await env.TTS_AUDIO_KV.put('tg:admin:chat', String(adminChatId));
+                      break;
+                    }
+                  } catch (_) {}
+                }
               }
               if (!adminChatId) return;
 
@@ -4868,13 +4876,16 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
 
     if (warmList.length === 0 && !shouldWarmIpo && !shouldWarmAiPulse && !shouldSendPreOpenDeepIpo) return;
 
-    const warmFetches = warmList.map((item) =>
-      this.fetch(
-        new Request(`https://stocks360-quotes.stocks360-app.workers.dev/quote?symbol=${encodeURIComponent(item.symbol)}&exchange=${item.exchange}&slot=${slot}`),
-        env,
-        ctx
-      ).catch(() => {})
-    );
+    // On heavy AI cron ticks (6:30 AM Outlook, 4 PM/7 PM Snapshot, 7:30 PM Deep IPO), skip warmList quote fetches to stay well below Cloudflare Free 50-subrequest cap
+    const warmFetches = (shouldWarmAiPulse || shouldSendPreOpenDeepIpo)
+      ? []
+      : warmList.map((item) =>
+          this.fetch(
+            new Request(`https://stocks360-quotes.stocks360-app.workers.dev/quote?symbol=${encodeURIComponent(item.symbol)}&exchange=${item.exchange}&slot=${slot}`),
+            env,
+            ctx
+          ).catch(() => {})
+        );
 
     // 7:30 PM IST Pre-Open Dedicated Deep IPO AI Summary + Admin Telegram dispatch (for IPOs opening tomorrow)
     if (shouldSendPreOpenDeepIpo && env && env.TTS_AUDIO_KV && env.GEMINI_API_KEY) {
