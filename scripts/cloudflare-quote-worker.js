@@ -5023,7 +5023,10 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           if (parsedAi) break;
           try {
             const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
-            for (const gBudget of [aiMaxTokens, Math.min(4800, aiMaxTokens + 800)]) {
+            const budgets = (mode === 'morning' || mode === 'eod')
+              ? [Math.max(aiMaxTokens, 3600), 5200]
+              : [aiMaxTokens, Math.min(4800, aiMaxTokens + 800)];
+            for (const gBudget of budgets) {
               const gRes = await fetch(gUrl, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -5044,7 +5047,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
                 const gParts = gData && gData.candidates?.[0]?.content?.parts;
                 const gTxt = Array.isArray(gParts) ? gParts.map((p) => p && p.text ? p.text : '').join('\n') : '';
                 const candidate = parsePlainAiResponse(gTxt);
-                const isSeverelyTruncated = gFinish === 'MAX_TOKENS' && (!candidate || candidate.analysis.length < 220);
+                const endsCleanly = candidate && /[.!?]["')\]]*$/.test(String(candidate.analysis || '').trim());
+                const isSeverelyTruncated = gFinish === 'MAX_TOKENS' && (!candidate || candidate.analysis.length < 220 || !endsCleanly);
                 if (candidate && !isSeverelyTruncated) {
                   parsedAi = candidate;
                   aiProvider = gModel;
@@ -5191,8 +5195,14 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
 
               const label = mode === 'morning' ? 'Morning Market Outlook' : 'Market Snapshot';
               const topIdx = (indexRows || [])
-                .filter((r) => r && (r.name === 'NIFTY 50' || r.name === 'SENSEX' || r.name === 'NIFTY BANK'))
-                .map((r) => `• ${r.name}: ${fmtNum(r.price)} (${fmtPct(r.changePct)})`)
+                .filter((r) => r && /^(?:NIFTY 50|NIFTY BANK|(?:BSE )?SENSEX)$/i.test(String(r.name || '').trim()))
+                .map((r) => {
+                  const px = Number(r.last !== undefined ? r.last : r.price);
+                  const pct = Number(r.changePct);
+                  const pxStr = Number.isFinite(px) ? px.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '--';
+                  const pctStr = Number.isFinite(pct) ? `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%` : '--';
+                  return `• ${r.name}: ${pxStr} (${pctStr})`;
+                })
                 .join('\n');
 
               const rawText = String(finalOut.analysis || '')
