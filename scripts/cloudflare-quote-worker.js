@@ -776,9 +776,10 @@ async function summarizeMaterialFiling(filingItem, env, { force = false } = {}) 
     throw new Error(`Filing AI summary failed: ${lastErr || 'unknown'}`);
   }
 
+  const filingParam = uid ? `&filing=${encodeURIComponent(uid)}` : '';
   const stocks360Url = sym
-    ? `https://stocks360.web.app/index.html?symbol=${encodeURIComponent(sym)}`
-    : `https://stocks360.web.app/index.html?symbol=${encodeURIComponent(bseCode)}&exchange=BSE`;
+    ? `https://stocks360.web.app/index.html?symbol=${encodeURIComponent(sym)}${filingParam}`
+    : `https://stocks360.web.app/index.html?symbol=${encodeURIComponent(bseCode)}&exchange=BSE${filingParam}`;
 
   const result = {
     uid,

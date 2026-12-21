@@ -68,9 +68,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // Keyboard navigation on search input is handled below in the suggestions controller
 
-  // Look for URL query param (e.g. index.html?symbol=TCS)
+  // Look for URL query param (e.g. index.html?symbol=TCS or ?symbol=ABB&filing=nse:106892297)
   const urlParams = new URLSearchParams(window.location.search);
   const paramSymbol = urlParams.get("symbol") || urlParams.get("stock");
+  let pendingFilingUid = (urlParams.get("filing") || "").trim();
   if (paramSymbol) {
     if (searchInput) searchInput.value = paramSymbol;
     setTimeout(() => performSearch(paramSymbol, true), 150);
@@ -4563,6 +4564,9 @@ document.addEventListener("DOMContentLoaded", function () {
               </div>
             </div>
 
+            <!-- 4.1A: DEEP-LINKED MATERIAL FILING AI SUMMARY -->
+            <div id="sec-filing-ai-summary" class="company-section-card" style="display:none; margin-bottom:20px; background:#ffffff; border:1px solid #cbd5e1; border-left:4px solid #1d4ed8; border-radius:12px; padding:20px;"></div>
+
             <!-- 4.1B: CONCALL TRANSCRIPTS & PRESENTATIONS -->
             <div id="sec-concalls" class="company-section-card" style="margin-bottom:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
               <h4 style="font-size:1.15rem; color:#0f172a; margin:0 0 14px 0; font-weight:700;">Concall Transcripts &amp; Presentations</h4>
@@ -5145,6 +5149,84 @@ document.addEventListener("DOMContentLoaded", function () {
         if (tvBseBtn) tvBseBtn.style.display = "none";
       }
     });
+
+    // Render deep-linked Material Filing AI Summary if ?filing=<uid> is in URL
+    if (pendingFilingUid) {
+      const filingUidToLoad = pendingFilingUid;
+      pendingFilingUid = "";
+      const filingEl = document.getElementById("sec-filing-ai-summary");
+      if (filingEl) {
+        filingEl.style.display = "block";
+        filingEl.innerHTML = `<div style="font-weight:700; color:#1e3a8a;">Loading AI Filing Summary...</div>`;
+        setTimeout(() => filingEl.scrollIntoView({ behavior: "smooth", block: "start" }), 180);
+        fetch(`https://stocks360-quotes.stocks360-app.workers.dev/api/filing-summary?uid=${encodeURIComponent(filingUidToLoad)}`)
+          .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+          .then((data) => {
+            if (!activeCompanyData || activeCompanyData.symbol !== stock.symbol) return;
+            const catLabels = {
+              ORDER_WIN: "Order Win",
+              ACQUISITION_MA: "Acquisition / M&A",
+              RESULTS_EARNINGS: "Results / Earnings",
+              CAPEX_EXPANSION: "Capex / Expansion",
+              FUNDRAISE_CORP_ACTION: "Fundraise / Corp Action",
+              LEADERSHIP_GOVERNANCE: "Leadership / Rating"
+            };
+            const catLabel = catLabels[data.category] || data.category || "Material Filing";
+            const ctx = data.context || {};
+            const metaParts = [
+              ctx.marketCapCr ? `Market Cap: ₹${Number(ctx.marketCapCr).toLocaleString("en-IN")} Cr` : "",
+              ctx.ttmSalesCr ? `TTM Revenue: ₹${Number(ctx.ttmSalesCr).toLocaleString("en-IN")} Cr` : "",
+              ctx.pe ? `P/E: ${ctx.pe}x` : ""
+            ].filter(Boolean);
+            const bulletsHtml = (Array.isArray(data.bullets) ? data.bullets : [])
+              .map((b) => `<li style="margin-bottom:6px;">${escapeHtml(String(b || "").replace(/^[•\-–]\s*/, ""))}</li>`)
+              .join("");
+            const parasHtml = String(data.fullSummary || "")
+              .split(/\n+/)
+              .map((p) => p.trim())
+              .filter(Boolean)
+              .map((p) => `<p style="margin:0 0 12px 0; color:#1e293b; line-height:1.65;">${escapeHtml(p)}</p>`)
+              .join("");
+            filingEl.innerHTML = `
+              <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
+                <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+                  <span style="background:#dbeafe; color:#1e40af; font-weight:800; font-size:0.78rem; padding:4px 10px; border-radius:999px;">${escapeHtml(catLabel)}</span>
+                  <span style="background:#f1f5f9; color:#0f172a; font-weight:700; font-size:0.78rem; padding:4px 10px; border-radius:999px;">Impact: ${escapeHtml(data.impact || "Medium")}</span>
+                  ${data.announcedAt ? `<span style="color:#64748b; font-size:0.82rem; font-weight:600;">${escapeHtml(data.announcedAt)}</span>` : ""}
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  ${data.pdfUrl ? `<a href="${escapeHtml(data.pdfUrl)}" target="_blank" rel="noopener noreferrer" style="padding:6px 12px; border-radius:6px; background:#0f172a; color:#ffffff; font-weight:700; font-size:0.82rem; text-decoration:none;">Official PDF ↗</a>` : ""}
+                  <button type="button" id="btn-copy-filing-summary" style="padding:6px 12px; border-radius:6px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; font-weight:700; font-size:0.82rem; cursor:pointer;">Copy Summary</button>
+                </div>
+              </div>
+              <h4 style="margin:0 0 8px 0; font-size:1.08rem; color:#0f172a; font-weight:800;">${escapeHtml(data.headline || "")}</h4>
+              ${metaParts.length ? `<div style="font-size:0.82rem; color:#475569; font-weight:600; margin-bottom:12px;">${escapeHtml(metaParts.join("  ·  "))}</div>` : ""}
+              ${bulletsHtml ? `<ul style="margin:0 0 14px 18px; padding:0; color:#0f172a; font-size:0.92rem;">${bulletsHtml}</ul>` : ""}
+              <div style="border-top:1px solid #e2e8f0; padding-top:12px;">${parasHtml}</div>
+              <div style="font-size:0.76rem; color:#64748b; margin-top:6px;">AI summary generated from official exchange filing for educational &amp; research purposes only (not SEBI-registered investment advice).</div>
+            `;
+            const copyBtn = document.getElementById("btn-copy-filing-summary");
+            if (copyBtn) {
+              copyBtn.addEventListener("click", () => {
+                const txt = [
+                  `${data.company || stock.symbol} (${data.symbol || stock.symbol}) — ${catLabel}`,
+                  data.headline || "",
+                  ...(Array.isArray(data.bullets) ? data.bullets : []),
+                  "",
+                  data.fullSummary || ""
+                ].filter(Boolean).join("\n");
+                copyTextToClipboard(txt).then(() => {
+                  copyBtn.textContent = "Copied!";
+                  setTimeout(() => { copyBtn.textContent = "Copy Summary"; }, 1800);
+                });
+              });
+            }
+          })
+          .catch(() => {
+            filingEl.innerHTML = `<div style="color:#64748b; font-size:0.9rem;">Filing AI summary is unavailable or expired.</div>`;
+          });
+      }
+    }
 
     // Load real NSE concall transcripts & investor presentations for this company
     if (!isBseOnly) loadCompanyConcalls(stock.symbol).then((concalls) => {
