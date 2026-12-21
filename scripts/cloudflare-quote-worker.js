@@ -4370,7 +4370,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
       const cacheKey = new Request(cacheKeyUrl.toString(), { method: 'GET' });
 
-      if (cache) {
+      const forceRefreshPulse = url.searchParams.get('force') === '1' || url.searchParams.get('refresh') === '1';
+
+      if (cache && !forceRefreshPulse) {
         const edgeHit = await cache.match(cacheKey);
         if (edgeHit) {
           const hitHeaders = new Headers(edgeHit.headers);
@@ -4388,9 +4390,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const cacheMaxAge = mode === 'intraday' ? 1800 : 3600;
       const kvTtl = mode === 'intraday' ? 3600 : (mode === 'morning' ? 86400 : 345600);
 
-      if (env && env.TTS_AUDIO_KV) {
+      if (env && env.TTS_AUDIO_KV && !forceRefreshPulse) {
         const kvSlot = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
-        if (kvSlot && kvSlot.analysis) {
+        if (kvSlot && kvSlot.analysis && kvSlot.aiProvider !== 'fallback-template') {
           const kvRes = new Response(JSON.stringify(kvSlot), {
             status: 200,
             headers: {
@@ -5159,8 +5161,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         generatedAt: new Date().toISOString()
       };
 
+      const isFallbackPulse = aiProvider === 'fallback-template';
       const bodyStr = JSON.stringify(finalOut);
-      if (env && env.TTS_AUDIO_KV && ctx && typeof ctx.waitUntil === 'function') {
+      if (!isFallbackPulse && env && env.TTS_AUDIO_KV && ctx && typeof ctx.waitUntil === 'function') {
         const kvWrites = [
           env.TTS_AUDIO_KV.put(kvKey, bodyStr, { expirationTtl: kvTtl }),
           env.TTS_AUDIO_KV.put(latestKvKey, bodyStr, { expirationTtl: 345600 })
@@ -5251,11 +5254,11 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         headers: {
           ...headers,
           'Content-Type': 'application/json',
-          'Cache-Control': `public, max-age=${cacheMaxAge}`,
+          'Cache-Control': isFallbackPulse ? 'no-store' : `public, max-age=${cacheMaxAge}`,
           'X-AI-Pulse-Cache': 'MISS'
         }
       });
-      if (cache && ctx && typeof ctx.waitUntil === 'function') {
+      if (!isFallbackPulse && cache && ctx && typeof ctx.waitUntil === 'function') {
         ctx.waitUntil(cache.put(cacheKey, outRes.clone()));
       }
       return outRes;
@@ -5328,7 +5331,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       cacheKeyUrl.searchParams.set('slot', String(activeSlot));
       const cacheKey = new Request(cacheKeyUrl.toString(), { method: 'GET' });
 
-      if (cache) {
+      const forceRefreshPulse = url.searchParams.get('force') === '1' || url.searchParams.get('refresh') === '1';
+
+      if (cache && !forceRefreshPulse) {
         const edgeHit = await cache.match(cacheKey);
         if (edgeHit) {
           const hitHeaders = new Headers(edgeHit.headers);
