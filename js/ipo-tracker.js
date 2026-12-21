@@ -149,6 +149,123 @@
     `;
   }
 
+  const IPO_DEEP_SUMMARY_API_URL = "https://stocks360-quotes.stocks360-app.workers.dev/api/ipo-deep-summary";
+  const deepIpoCache = new Map();
+
+  function renderDeepIpoMarkup(d) {
+    if (!d) return "";
+    const strengths = Array.isArray(d.strengths) ? d.strengths : [];
+    const risks = Array.isArray(d.risks) ? d.risks : [];
+    const sizeTxt = d.issueSizeCr ? `₹${Number(d.issueSizeCr).toLocaleString("en-IN", { maximumFractionDigits: 2 })} Cr` : "--";
+    const splitTxt = d.freshIssueCr != null || d.ofsCr != null
+      ? ` (Fresh: ₹${d.freshIssueCr || 0} Cr${d.freshIssuePct != null ? ` / ${d.freshIssuePct}%` : ""}, OFS: ₹${d.ofsCr || 0} Cr${d.ofsPct != null ? ` / ${d.ofsPct}%` : ""})`
+      : "";
+    return `
+      <div style="font-size:0.95rem; font-weight:800; color:#0f172a; line-height:1.45; margin-bottom:10px;">${esc(d.headline || "")}</div>
+      <div style="font-size:0.78rem; color:#475569; font-weight:600; margin-bottom:12px;">
+        ${esc(d.board || "IPO")} &middot; Price: ${esc(d.issuePrice || "--")} &middot; Size: ${esc(sizeTxt + splitTxt)}${d.minInvestment ? ` &middot; Min: ${esc(fmtIntRs(d.minInvestment))}` : ""}
+      </div>
+      ${d.businessOverview ? `<div style="margin-bottom:10px;"><strong style="color:#0f172a; font-size:0.84rem;">Business Overview:</strong><p style="margin:4px 0 0 0; font-size:0.86rem; color:#1e293b; line-height:1.55;">${esc(d.businessOverview)}</p></div>` : ""}
+      ${d.financialSnapshot ? `<div style="margin-bottom:10px;"><strong style="color:#0f172a; font-size:0.84rem;">Financial Snapshot (RHP):</strong><p style="margin:4px 0 0 0; font-size:0.86rem; color:#1e293b; line-height:1.55;">${esc(d.financialSnapshot)}</p></div>` : ""}
+      ${d.issueDetails ? `<div style="margin-bottom:10px;"><strong style="color:#0f172a; font-size:0.84rem;">Issue Structure &amp; Objects:</strong><p style="margin:4px 0 0 0; font-size:0.86rem; color:#1e293b; line-height:1.55;">${esc(d.issueDetails)}</p></div>` : ""}
+      ${d.peerValuation ? `<div style="margin-bottom:10px;"><strong style="color:#0f172a; font-size:0.84rem;">Peer Valuation:</strong><p style="margin:4px 0 0 0; font-size:0.86rem; color:#1e293b; line-height:1.55;">${esc(d.peerValuation)}</p></div>` : ""}
+      ${strengths.length ? `<div style="margin-bottom:10px;"><strong style="color:#166534; font-size:0.84rem;">Key Strengths:</strong><ul style="margin:4px 0 0 18px; padding:0; font-size:0.85rem; color:#1e293b; line-height:1.5;">${strengths.map((s) => `<li style="margin-bottom:4px;">${esc(s)}</li>`).join("")}</ul></div>` : ""}
+      ${risks.length ? `<div style="margin-bottom:6px;"><strong style="color:#b91c1c; font-size:0.84rem;">Key Risks:</strong><ul style="margin:4px 0 0 18px; padding:0; font-size:0.85rem; color:#1e293b; line-height:1.5;">${risks.map((s) => `<li style="margin-bottom:4px;">${esc(s)}</li>`).join("")}</ul></div>` : ""}
+      <div style="margin-top:10px; font-size:0.74rem; color:#64748b;">Educational RHP research summary by Stocks 360 AI. Not investment advice.</div>
+    `;
+  }
+
+  function wireDeepIpoPanel(item) {
+    const sym = item && item.symbol ? String(item.symbol).trim().toUpperCase() : "";
+    const btn = document.getElementById("btn-ipo-deep-ai");
+    const body = document.getElementById("ipo-deep-ai-body");
+    const content = document.getElementById("ipo-deep-ai-content");
+    const actions = document.getElementById("ipo-deep-ai-actions");
+    const statusEl = document.getElementById("ipo-deep-ai-status");
+    const listenBtn = document.getElementById("btn-ipo-deep-listen");
+    const copyBtn = document.getElementById("btn-ipo-deep-copy");
+    if (!sym || !btn || !body || !content) return;
+
+    let isSpeakingDeep = false;
+    let activeDeepObj = deepIpoCache.get(sym) || null;
+
+    const loadDeep = async () => {
+      if (deepIpoCache.has(sym)) return deepIpoCache.get(sym);
+      content.innerHTML = `<div style="color:#475569; font-weight:600; font-size:0.86rem;">Loading institutional Deep IPO research for ${esc(item.companyName || sym)}...</div>`;
+      try {
+        let res = await fetch(`${IPO_DEEP_SUMMARY_API_URL}?symbol=${encodeURIComponent(sym)}`);
+        if (!res.ok) {
+          res = await fetch(IPO_DEEP_SUMMARY_API_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ symbol: sym, ipo: item })
+          });
+        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const payload = await res.json();
+        if (!payload || !payload.headline) throw new Error("Invalid deep summary");
+        deepIpoCache.set(sym, payload);
+        activeDeepObj = payload;
+        return payload;
+      } catch (err) {
+        content.innerHTML = `<div style="color:#b91c1c; font-size:0.85rem;">Unable to load Deep IPO research (${esc(err && err.message ? err.message : "Network error")}).</div>`;
+        return null;
+      }
+    };
+
+    btn.addEventListener("click", async () => {
+      const expanded = btn.getAttribute("aria-expanded") === "true";
+      const next = !expanded;
+      btn.setAttribute("aria-expanded", next ? "true" : "false");
+      btn.textContent = next ? "Hide Deep AI IPO Research" : "Deep AI IPO Research";
+      body.hidden = !next;
+      if (!next) {
+        body.setAttribute("hidden", "");
+        if (isSpeakingDeep && typeof window.speechSynthesis !== "undefined") window.speechSynthesis.cancel();
+        return;
+      }
+      body.removeAttribute("hidden");
+      const loaded = await loadDeep();
+      if (loaded) {
+        content.innerHTML = renderDeepIpoMarkup(loaded);
+        if (actions) {
+          actions.hidden = false;
+          actions.removeAttribute("hidden");
+        }
+      }
+    });
+
+    if (copyBtn) {
+      copyBtn.addEventListener("click", async () => {
+        if (!activeDeepObj) return;
+        await copyIpoTextToClipboard(activeDeepObj.spokenScript || activeDeepObj.headline || "");
+        if (statusEl) statusEl.textContent = "Copied!";
+        setTimeout(() => { if (statusEl) statusEl.textContent = ""; }, 2000);
+      });
+    }
+
+    if (listenBtn && typeof window !== "undefined" && "speechSynthesis" in window) {
+      listenBtn.addEventListener("click", () => {
+        if (!activeDeepObj || !activeDeepObj.spokenScript) return;
+        if (isSpeakingDeep) {
+          window.speechSynthesis.cancel();
+          isSpeakingDeep = false;
+          listenBtn.textContent = "Listen";
+          return;
+        }
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(activeDeepObj.spokenScript);
+        u.lang = "en-IN";
+        u.rate = 0.96;
+        u.onend = () => { isSpeakingDeep = false; listenBtn.textContent = "Listen"; };
+        u.onerror = () => { isSpeakingDeep = false; listenBtn.textContent = "Listen"; };
+        isSpeakingDeep = true;
+        listenBtn.textContent = "Stop Audio";
+        window.speechSynthesis.speak(u);
+      });
+    }
+  }
+
   function renderResearchDetailPanel(item) {
     if (!item) return "";
     const r = item.research || {};
@@ -255,6 +372,20 @@
           <button type="button" id="btn-close-ipo-research" style="padding:8px 14px; border-radius:7px; border:1px solid #0f172a; background:#0f172a; color:#ffffff; font-weight:700; font-size:0.85rem; cursor:pointer;">
             Close Research Details
           </button>
+        </div>
+
+        <div style="margin-bottom:18px; padding:12px 14px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px;">
+          <button type="button" id="btn-ipo-deep-ai" aria-expanded="false" aria-controls="ipo-deep-ai-body" style="padding:8px 14px; border-radius:8px; border:1px solid #1e3a8a; background:#1e3a8a; color:#ffffff; font-weight:700; font-size:0.85rem; cursor:pointer;">
+            Deep AI IPO Research
+          </button>
+          <div id="ipo-deep-ai-body" hidden style="margin-top:12px; padding-top:12px; border-top:1px solid #e2e8f0;">
+            <div id="ipo-deep-ai-actions" hidden style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+              <button type="button" id="btn-ipo-deep-listen" style="padding:6px 12px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-weight:700; font-size:0.8rem; cursor:pointer;">Listen</button>
+              <button type="button" id="btn-ipo-deep-copy" style="padding:6px 12px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-weight:700; font-size:0.8rem; cursor:pointer;">Copy</button>
+              <span id="ipo-deep-ai-status" aria-live="polite" style="font-size:0.8rem; color:#475569; font-weight:600;"></span>
+            </div>
+            <div id="ipo-deep-ai-content"></div>
+          </div>
         </div>
 
         <div>
@@ -672,6 +803,11 @@
           announceA11y(`Filtered recently listed IPOs by ${b}.`);
         });
       });
+    }
+
+    if (typeof document !== "undefined" && selectedResearchSymbol) {
+      const selItem = findItemInActiveTab(selectedResearchSymbol);
+      if (selItem) wireDeepIpoPanel(selItem);
     }
 
     const closeBtn = typeof document !== "undefined" ? document.getElementById("btn-close-ipo-research") : null;
@@ -1221,8 +1357,31 @@
   }
 
   function init() {
-    renderIpoView("open");
+    let initialTab = "open";
+    let deepSym = "";
+    let autoDeep = false;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const qSym = (params.get("ipo") || "").trim().toUpperCase();
+      autoDeep = params.get("deep") === "1";
+      if (qSym) {
+        const d = getData() || {};
+        const inOpen = (d.openIpos || []).some((x) => String(x.symbol || "").toUpperCase() === qSym);
+        const inUp = (d.upcomingIpos || []).some((x) => String(x.symbol || "").toUpperCase() === qSym);
+        if (inUp && !inOpen) initialTab = "upcoming";
+        if (inOpen || inUp) deepSym = qSym;
+      }
+    } catch (_) {}
+
+    renderIpoView(initialTab);
     initIpoAiSummaryCard();
+    if (deepSym) {
+      openResearchDetail(deepSym);
+      if (autoDeep) {
+        const deepBtn = document.getElementById("btn-ipo-deep-ai");
+        if (deepBtn) deepBtn.click();
+      }
+    }
     fetchLiveIpoSubscription();
     scheduleNextIpoRefresh();
     if (typeof document !== "undefined" && typeof document.addEventListener === "function") {

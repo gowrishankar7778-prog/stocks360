@@ -4864,8 +4864,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
     const shouldWarmIpo = !isWeekend && totalMins >= 585 && totalMins <= 1050;
     const isLive30mTick = totalMins >= 552 && totalMins <= 950 && ((min >= 12 && min <= 22) || (min >= 42 && min <= 52));
     const shouldWarmAiPulse = !isWeekend && ((totalMins >= 390 && totalMins <= 405) || isLive30mTick || (totalMins >= 960 && totalMins <= 975) || (totalMins >= 1140 && totalMins <= 1155));
+    const shouldSendPreOpenDeepIpo = totalMins >= 1170 && totalMins <= 1185; // 7:30 PM IST
 
-    if (warmList.length === 0 && !shouldWarmIpo && !shouldWarmAiPulse) return;
+    if (warmList.length === 0 && !shouldWarmIpo && !shouldWarmAiPulse && !shouldSendPreOpenDeepIpo) return;
 
     const warmFetches = warmList.map((item) =>
       this.fetch(
@@ -4874,6 +4875,94 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         ctx
       ).catch(() => {})
     );
+
+    // 7:30 PM IST Pre-Open Dedicated Deep IPO AI Summary + Admin Telegram dispatch (for IPOs opening tomorrow)
+    if (shouldSendPreOpenDeepIpo && env && env.TTS_AUDIO_KV && env.GEMINI_API_KEY) {
+      warmFetches.push((async () => {
+        try {
+          const tmrDt = new Date(now + 86400000);
+          const tmrIso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(tmrDt);
+          const tmrDdMmmYyyy = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' }).format(tmrDt).replace(/\s+/g, '-').toLowerCase();
+          const ipoRes = await fetch('https://stocks360.web.app/data/market/ipo-tracker.json');
+          if (!ipoRes.ok) return;
+          const ipoJson = await ipoRes.json().catch(() => null);
+          if (!ipoJson) return;
+          const allCandidates = [...(ipoJson.upcomingIpos || []), ...(ipoJson.openIpos || [])];
+          const openingTomorrow = allCandidates.filter((item) => {
+            if (!item || !item.symbol || !item.issueStartDate) return false;
+            const normStart = String(item.issueStartDate).trim().replace(/\s+/g, '-').toLowerCase();
+            return normStart === tmrDdMmmYyyy;
+          });
+          if (openingTomorrow.length === 0) return;
+
+          let adminChatId = null;
+          if (env.TELEGRAM_BOT_TOKEN) {
+            const listed = await env.TTS_AUDIO_KV.list({ prefix: 'tg:user:', limit: 50 });
+            for (const k of (listed && listed.keys ? listed.keys : [])) {
+              const raw = await env.TTS_AUDIO_KV.get(k.name);
+              if (!raw) continue;
+              try {
+                const info = JSON.parse(raw);
+                if (info && String(info.email || '').toLowerCase() === 'gowrishankar7778@gmail.com' && info.chatId) {
+                  adminChatId = info.chatId;
+                  break;
+                }
+              } catch (_) {}
+            }
+          }
+
+          for (const item of openingTomorrow.slice(0, 6)) {
+            const sym = String(item.symbol).trim().toUpperCase();
+            const sentKey = `tg:deep-ipo:sent:${sym}:${tmrIso}`;
+            const already = await env.TTS_AUDIO_KV.get(sentKey);
+            if (already) continue;
+
+            const deepRes = await this.fetch(
+              new Request('https://stocks360-quotes.stocks360-app.workers.dev/api/ipo-deep-summary', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ symbol: sym, ipo: item })
+              }),
+              env,
+              ctx
+            );
+            if (!deepRes.ok) continue;
+            const deep = await deepRes.json().catch(() => null);
+            if (!deep || !deep.headline) continue;
+
+            if (adminChatId && env.TELEGRAM_BOT_TOKEN) {
+              const bullets = (Array.isArray(deep.bullets) ? deep.bullets : [])
+                .slice(0, 4)
+                .map((b) => `• ${String(b).trim()}`)
+                .join('\n');
+              const sizeStr = deep.issueSizeCr ? `₹${Number(deep.issueSizeCr).toLocaleString('en-IN')} Cr` : '--';
+              const minStr = deep.minInvestment ? `₹${Number(deep.minInvestment).toLocaleString('en-IN')}` : '--';
+              const msgLines = [
+                `Stocks 360 AI — Pre-Open Deep IPO Research`,
+                `\n${deep.companyName} (${sym}) — Opens Tomorrow (${deep.issueStartDate || tmrIso})`,
+                `• Price Band: ${deep.issuePrice || '--'} | Size: ${sizeStr} | Min: ${minStr}`,
+                bullets ? `\nKey Points:\n${bullets}` : '',
+                `\nRead full RHP analysis, financials & listen on Stocks 360:\nhttps://stocks360.web.app/ipo.html?ipo=${encodeURIComponent(sym)}&deep=1`
+              ].filter(Boolean);
+
+              const tgResp = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN.trim()}/sendMessage`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  chat_id: adminChatId,
+                  text: msgLines.join('\n'),
+                  disable_web_page_preview: true
+                })
+              });
+              const tgData = await tgResp.json().catch(() => ({}));
+              if (tgResp.ok && tgData && tgData.ok) {
+                await env.TTS_AUDIO_KV.put(sentKey, new Date().toISOString(), { expirationTtl: 60 * 60 * 24 * 7 });
+              }
+            }
+          }
+        } catch (_) {}
+      })());
+    }
 
     // Warm live NSE IPO subscription during Indian IPO bidding hours (09:45 - 17:30 IST, Mon-Fri)
     if (shouldWarmIpo) {
