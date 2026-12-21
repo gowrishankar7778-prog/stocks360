@@ -33,6 +33,7 @@ async function main() {
     body: JSON.stringify({
       eodDateKey: signals.eodDateKey,
       force: true,
+      notifyTelegram: true,
       signals
     })
   });
