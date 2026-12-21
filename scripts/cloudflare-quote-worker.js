@@ -252,6 +252,236 @@ async function extractPdfTextInWorker(bytes) {
   return chunks.join(' ').replace(/\s+/g, ' ').trim();
 }
 
+function getIstYyyymmdd(ts = Date.now()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(new Date(ts));
+  const get = (t) => (parts.find((p) => p.type === t) || {}).value || '';
+  return `${get('year')}${get('month')}${get('day')}`;
+}
+
+function classifyMaterialFiling({ title = '', body = '', category = '', subcat = '' }) {
+  const t = String(title || '').trim();
+  const b = String(body || '').trim();
+  const c = String(category || '').trim();
+  const s = String(subcat || '').trim();
+  const combined = `${t} ${s} ${c} ${b}`.toLowerCase();
+
+  const noiseRules = [
+    { re: /trading window/i, reason: 'trading_window' },
+    { re: /loss of share certificate|duplicate share certificate|issue of duplicate/i, reason: 'share_certificate' },
+    { re: /regulation 74\s*\(5\)|demateriali[sz]ation|reconciliation of share capital/i, reason: 'routine_rta_demat' },
+    { re: /newspaper\s+(?:publication|advertisement)|advertisement\s+in\s+newspaper/i, reason: 'newspaper_ad' },
+    { re: /investor presentation|earnings call|conference call|schedule of analyst|institutional investor meet|audio recording|transcript/i, reason: 'analyst_meet_or_transcript' },
+    { re: /compliance certificate|statement of investor complaints|regulation 13\s*\(3\)|regulation 27\s*\(2\)|corporate governance report|related party transaction/i, reason: 'routine_compliance' },
+    { re: /intimation of board meeting|board meeting intimation/i, reason: 'bm_intimation_only' },
+    { re: /postal ballot|e-voting|notice of (?:annual|extra-ordinary) general meeting|annual report/i, reason: 'agm_egm_ballot' },
+    { re: /clarification.*spurt|movement in price|increase in volume/i, reason: 'price_volume_clarification' }
+  ];
+  for (const rule of noiseRules) {
+    if (rule.re.test(combined)) {
+      return { keep: false, category: 'IGNORED', reason: rule.reason };
+    }
+  }
+
+  const materialRules = [
+    {
+      cat: 'ORDER_WIN',
+      re: /receipt of order|awarding of order|bagged.*order|bags?\s+.*order|wins?\s+.*order|secures?\s+.*order|receives?\s+.*order|order\s+(?:worth|valued|of)\s+(?:rs|₹|inr|&#8377;)|work order|purchase order|contract awarded|letter of award|\bloa\b|new order|empanelment|award of contract/i
+    },
+    {
+      cat: 'ACQUISITION_MA',
+      re: /acquisition|acquire|merger|amalgamation|demerger|joint venture|\bjv\b|stake sale|divestment|slump sale|strategic investment|share purchase agreement|incorporation of.*subsidiary|partner(?:s|ed|ship|ing)?\s+(?:with|on)|memorandum of understanding|\bmou\b|strategic alliance/i
+    },
+    {
+      cat: 'RESULTS_EARNINGS',
+      re: /financial results|unaudited financial|audited financial|quarterly results/i
+    },
+    {
+      cat: 'CAPEX_EXPANSION',
+      re: /commercial production|commencement of|commissioning|capacity expansion|capacity addition|new plant|manufacturing facility|new facility|new hospital|greenfield|brownfield|usfda|\beir\b|anda approval|drug approval|patent granted|regulatory approval/i
+    },
+    {
+      cat: 'FUNDRAISE_CORP_ACTION',
+      re: /qualified institutions placement|\bqip\b|preferential issue|rights issue|fund\s*raising|allotment of (?:equity )?shares|allotment of warrants|bonus issue|stock split|sub-division|buyback|interim dividend|final dividend|declaration of dividend/i
+    },
+    {
+      cat: 'LEADERSHIP_GOVERNANCE',
+      re: /credit rating|crisil|icra|care ratings|india ratings|(?:resignation|appointment|cessation)\s+of\s+(?:managing director|md|ceo|cfo|chief executive|chief financial|whole-time director|statutory auditor)/i
+    }
+  ];
+
+  for (const rule of materialRules) {
+    if (rule.re.test(combined)) {
+      return { keep: true, category: rule.cat, reason: 'matched_material_rule' };
+    }
+  }
+
+  if (/outcome of board meeting/i.test(combined)) {
+    if (/financial results|dividend|bonus|split|buyback|qip|preferential|rights|acquisition|merger/i.test(combined)) {
+      return { keep: true, category: 'RESULTS_EARNINGS', reason: 'board_meeting_outcome' };
+    }
+  }
+
+  return { keep: false, category: 'OTHER_NON_MATERIAL', reason: 'unmatched' };
+}
+
+async function fetchNormalizedExchangeFilings() {
+  const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+  const nseHeaders = {
+    'User-Agent': ua,
+    'Accept': 'application/json, text/plain, */*',
+    'Accept-Language': 'en-US,en;q=0.9',
+    'Referer': 'https://www.nseindia.com/'
+  };
+  const bseHeaders = {
+    'User-Agent': ua,
+    'Accept': 'application/json, text/plain, */*',
+    'Referer': 'https://www.bseindia.com/'
+  };
+
+  const istDate = getIstYyyymmdd();
+  const nseEqUrl = 'https://www.nseindia.com/api/corporate-announcements?index=equities';
+  const nseSmeUrl = 'https://www.nseindia.com/api/corporate-announcements?index=sme';
+  const bseUrl = `https://api.bseindia.com/BseIndiaAPI/api/AnnSubCategoryGetData/w?pageno=1&strCat=-1&strPrevDate=${istDate}&strToDate=${istDate}&strSearch=P&strType=C`;
+
+  const safeFetchJson = async (targetUrl, hdrs) => {
+    try {
+      const res = await fetch(targetUrl, { headers: hdrs });
+      const status = res.status;
+      if (!res.ok) return { status, data: null };
+      const data = await res.json().catch(() => null);
+      return { status, data };
+    } catch (_) {
+      return { status: 0, data: null };
+    }
+  };
+
+  const [nseEqRes, nseSmeRes, bseRes] = await Promise.all([
+    safeFetchJson(nseEqUrl, nseHeaders),
+    safeFetchJson(nseSmeUrl, nseHeaders),
+    safeFetchJson(bseUrl, bseHeaders)
+  ]);
+
+  const items = [];
+  const normalizeNseList = (arr, exchLabel) => {
+    if (!Array.isArray(arr)) return 0;
+    let count = 0;
+    for (const row of arr) {
+      if (!row || !row.symbol) continue;
+      const sym = String(row.symbol).trim().toUpperCase();
+      const title = String(row.desc || '').trim();
+      const body = String(row.attchmntText || '').trim();
+      const pdfUrl = String(row.attchmntFile || '').trim();
+      const seqId = String(row.seq_id || `${sym}:${row.an_dt || ''}:${title}`).trim();
+      items.push({
+        uid: `nse:${seqId}`,
+        exchange: exchLabel,
+        symbol: sym,
+        bseCode: '',
+        company: String(row.sm_name || sym).trim(),
+        announcedAt: String(row.an_dt || '').trim(),
+        title,
+        body: body.slice(0, 300),
+        pdfUrl,
+        classification: classifyMaterialFiling({ title, body })
+      });
+      count++;
+    }
+    return count;
+  };
+
+  const nseEqCount = normalizeNseList(nseEqRes.data, 'NSE');
+  const nseSmeCount = normalizeNseList(nseSmeRes.data, 'NSE_SME');
+
+  let bseCount = 0;
+  let bseFeedSource = 'json';
+  let bseFeedStatus = bseRes.status;
+  const bseTable = bseRes.data && Array.isArray(bseRes.data.Table) ? bseRes.data.Table : [];
+  for (const row of bseTable) {
+    if (!row || !row.SCRIP_CD) continue;
+    const bseCode = String(row.SCRIP_CD).trim();
+    const title = String(row.SUBCATNAME || row.CATEGORYNAME || '').trim();
+    const body = String(row.HEADLINE || row.NEWSSUB || '').trim();
+    const attName = String(row.ATTACHMENTNAME || '').trim();
+    const pdfUrl = attName ? `https://www.bseindia.com/xml-data/corpfiling/AttachLive/${attName}` : '';
+    const newsId = String(row.NEWSID || `${bseCode}:${row.NEWS_DT || ''}:${title}`).trim();
+    items.push({
+      uid: `bse:${newsId}`,
+      exchange: 'BSE',
+      symbol: '',
+      bseCode,
+      company: String(row.SLONGNAME || bseCode).trim(),
+      announcedAt: String(row.NEWS_DT || '').trim(),
+      title,
+      body: body.slice(0, 300),
+      pdfUrl,
+      classification: classifyMaterialFiling({
+        title,
+        body,
+        category: row.CATEGORYNAME || '',
+        subcat: row.SUBCATNAME || ''
+      })
+    });
+    bseCount++;
+  }
+
+  if (bseCount === 0) {
+    try {
+      const rssRes = await fetch('https://www.bseindia.com/data/xml/announcements.xml', {
+        headers: { 'User-Agent': ua, 'Accept': 'application/xml, text/xml, */*' }
+      });
+      bseFeedSource = 'xml_rss';
+      bseFeedStatus = rssRes.status;
+      if (rssRes.ok) {
+        const xmlText = await rssRes.text();
+        const itemMatches = xmlText.match(/<item>[\s\S]*?<\/item>/g) || [];
+        const decodeXml = (str) => String(str || '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').trim();
+        const extractTag = (block, tag) => {
+          const m = block.match(new RegExp(`<${tag}>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+          return m ? decodeXml(m[1]) : '';
+        };
+        for (const blk of itemMatches.slice(0, 60)) {
+          const bseCode = extractTag(blk, 'scripcode');
+          if (!bseCode) continue;
+          const rawTitle = extractTag(blk, 'title');
+          const company = rawTitle.replace(/\s*\(\d+\)\s*$/, '').trim() || bseCode;
+          const pdfUrl = extractTag(blk, 'link');
+          const body = extractTag(blk, 'description');
+          const announcedAt = extractTag(blk, 'pubDate');
+          const fileSlug = pdfUrl ? pdfUrl.split('/').pop() : `${bseCode}:${announcedAt}`;
+          items.push({
+            uid: `bse:${fileSlug}`,
+            exchange: 'BSE',
+            symbol: '',
+            bseCode,
+            company,
+            announcedAt,
+            title: body.slice(0, 90),
+            body: body.slice(0, 300),
+            pdfUrl,
+            classification: classifyMaterialFiling({ title: rawTitle, body })
+          });
+          bseCount++;
+        }
+      }
+    } catch (_) {}
+  }
+
+  return {
+    istDate,
+    feeds: {
+      nseEquities: { status: nseEqRes.status, count: nseEqCount },
+      nseSme: { status: nseSmeRes.status, count: nseSmeCount },
+      bse: { status: bseFeedStatus, source: bseFeedSource, count: bseCount }
+    },
+    items
+  };
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -4810,6 +5040,54 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         }
         return new Response(JSON.stringify({ error: String((err && err.message) || err) }), {
           status: 502,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+    }
+
+    if (url.pathname === '/api/watchlist-filings-scan') {
+      try {
+        const scan = await fetchNormalizedExchangeFilings();
+        const kept = scan.items.filter((x) => x.classification && x.classification.keep);
+        const ignored = scan.items.filter((x) => x.classification && x.classification.category === 'IGNORED');
+        const other = scan.items.filter((x) => x.classification && x.classification.category === 'OTHER_NON_MATERIAL');
+        return new Response(JSON.stringify({
+          ok: true,
+          istDate: scan.istDate,
+          feeds: scan.feeds,
+          totalFetched: scan.items.length,
+          keptCount: kept.length,
+          ignoredCount: ignored.length,
+          otherCount: other.length,
+          kept: kept.map((x) => ({
+            uid: x.uid,
+            exchange: x.exchange,
+            symbol: x.symbol || x.bseCode,
+            company: x.company,
+            category: x.classification.category,
+            title: x.title,
+            announcedAt: x.announcedAt,
+            hasPdf: Boolean(x.pdfUrl)
+          })),
+          sampleIgnored: ignored.slice(0, 10).map((x) => ({
+            exchange: x.exchange,
+            symbol: x.symbol || x.bseCode,
+            reason: x.classification.reason,
+            title: x.title
+          })),
+          sampleOther: other.slice(0, 10).map((x) => ({
+            exchange: x.exchange,
+            symbol: x.symbol || x.bseCode,
+            title: x.title,
+            body: x.body.slice(0, 140)
+          }))
+        }), {
+          status: 200,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ error: String((err && err.message) || err) }), {
+          status: 500,
           headers: { ...headers, 'Content-Type': 'application/json' }
         });
       }
