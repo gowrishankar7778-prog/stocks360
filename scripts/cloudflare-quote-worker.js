@@ -1433,6 +1433,84 @@ export default {
       }
     }
 
+    // Shared deterministic IPO math helper for /api/ipo-deep-summary and /api/ipo-summary
+    function parseIpoBandPrices(txt) {
+      const nums = String(txt || '').match(/\d+(?:\.\d+)?/g);
+      if (!nums || nums.length === 0) return { lower: null, upper: null };
+      const vals = nums.map(Number).filter((n) => Number.isFinite(n) && n > 0);
+      if (vals.length === 0) return { lower: null, upper: null };
+      return { lower: Math.min(...vals), upper: Math.max(...vals) };
+    }
+
+    function enrichIpoItemDeterministic(item) {
+      if (!item || typeof item !== 'object') return item;
+      const out = { ...item };
+      const band = parseIpoBandPrices(out.issuePrice);
+      const upper = Number(out.upperPrice) > 0 ? Number(out.upperPrice) : band.upper;
+      if (upper && !out.upperPrice) out.upperPrice = upper;
+      if (band.lower && !out.lowerPrice) out.lowerPrice = band.lower;
+      if (!out.issueSizeCr && Number(out.issueShares) > 0 && upper > 0) {
+        out.issueSizeCr = Number(((Number(out.issueShares) * upper) / 1e7).toFixed(2));
+      }
+      const structTxt = String(out.issueStructure || (out.research && out.research.issueStructure) || '');
+      const parsePartCr = (segment) => {
+        if (!segment) return null;
+        const rsMil = segment.match(/Rs\.?\s*([\d,]+(?:\.\d+)?)\s*(million|mn|crore|cr|lakh|lakhs)/i);
+        if (rsMil) {
+          const val = Number(rsMil[1].replace(/,/g, ''));
+          const unit = rsMil[2].toLowerCase();
+          if (Number.isFinite(val) && val > 0) {
+            if (unit.startsWith('mil') || unit === 'mn') return Number((val / 10).toFixed(2));
+            if (unit.startsWith('lakh')) return Number((val / 100).toFixed(2));
+            return Number(val.toFixed(2));
+          }
+        }
+        const shMatch = segment.match(/([\d,]+)\s*(?:equity\s*)?shares/i);
+        if (shMatch && upper > 0) {
+          const shares = Number(shMatch[1].replace(/,/g, ''));
+          if (Number.isFinite(shares) && shares > 0) {
+            return Number(((shares * upper) / 1e7).toFixed(2));
+          }
+        }
+        return null;
+      };
+      if (structTxt) {
+        const freshSeg = (structTxt.match(/Fresh\s*issue[^;()]*?(?:\d[\d,.]*)\s*(?:million|mn|crore|cr|lakh|lakhs|(?:equity\s*)?shares)/i) || [])[0] || '';
+        const ofsSeg = (structTxt.match(/Offer\s*for\s*sale[^;()]*?(?:\d[\d,.]*)\s*(?:million|mn|crore|cr|lakh|lakhs|(?:equity\s*)?shares)/i) || [])[0] || '';
+        const anchorSeg = (structTxt.match(/Anchor[^;()]*?(?:\d[\d,.]*)\s*(?:million|mn|crore|cr|lakh|lakhs|(?:equity\s*)?shares)/i) || [])[0] || '';
+        const freshCr = parsePartCr(freshSeg);
+        const ofsCr = parsePartCr(ofsSeg);
+        const anchorCr = parsePartCr(anchorSeg);
+        if (freshCr !== null) out.freshIssueCr = freshCr;
+        if (ofsCr !== null) out.ofsCr = ofsCr;
+        if (anchorCr !== null) out.anchorCr = anchorCr;
+        if (freshCr !== null || ofsCr !== null) {
+          const gross = Number(((freshCr || 0) + (ofsCr || 0)).toFixed(2));
+          if (gross > 0) {
+            out.grossIssueSizeCr = gross;
+            if (freshCr !== null) out.freshIssuePct = Number(((freshCr / gross) * 100).toFixed(1));
+            if (ofsCr !== null) out.ofsPct = Number(((ofsCr / gross) * 100).toFixed(1));
+            if (out.issueSizeCr && Math.abs(gross - out.issueSizeCr) > Math.max(5, gross * 0.08)) {
+              out.issueSizeCr = gross;
+              out.issueSizeNote = 'Gross issue size (Fresh + OFS, including anchor portion)';
+            }
+          }
+        }
+      }
+      if (!out.lotSize && out.research && Number(out.research.lotSize) > 0) {
+        out.lotSize = Number(out.research.lotSize);
+      }
+      if (!out.minInvestment && Number(out.lotSize) > 0 && upper > 0) {
+        out.minInvestment = Math.round(Number(out.lotSize) * upper);
+      }
+      if (Number(out.sharesBid) > 0 && upper > 0) {
+        out.totalBidAmountCr = Number(((Number(out.sharesBid) * upper) / 1e7).toFixed(2));
+      }
+      if (Number(out.totalSubscriptionTimes) > 0 && out.qibTimes === 0) out.qibTimes = null;
+      if (Number(out.totalSubscriptionTimes) > 0 && out.niiTimes === 0) out.niiTimes = null;
+      return out;
+    }
+
     // -------------------------------------------------------------
     // DEDICATED PRE-OPEN DEEP IPO AI SUMMARY (/api/ipo-deep-summary)
     // -------------------------------------------------------------
@@ -1445,7 +1523,7 @@ export default {
             headers: { ...headers, 'Content-Type': 'application/json' }
           });
         }
-        const kvKey = `ipo-deep:v1:${sym}`;
+        const kvKey = `ipo-deep:v2:${sym}`;
         const cached = env && env.TTS_AUDIO_KV
           ? await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null)
           : null;
@@ -1480,7 +1558,7 @@ export default {
           });
         }
 
-        const kvKey = `ipo-deep:v1:${sym}`;
+        const kvKey = `ipo-deep:v2:${sym}`;
         if (!forceRefresh && env && env.TTS_AUDIO_KV) {
           const cached = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
           if (cached && cached.headline && cached.businessOverview) {
@@ -1498,7 +1576,8 @@ export default {
           });
         }
 
-        const companyName = String(ipo.companyName || sym).trim();
+        const enrichedIpo = enrichIpoItemDeterministic(ipo);
+        const companyName = String(enrichedIpo.companyName || sym).trim();
         const deepPrompt =
           `Prepare an institutional-grade pre-open Deep IPO Research Summary for ${companyName} (${sym}).\n` +
           `Use the VERIFIED IPO FACTS below AND Google Search (NSE/SEBI RHP disclosures, Basis of Issue Price, financial media) for verified RHP financials, Objects of the Issue, promoter/anchor details, and listed peer valuation.\n` +
@@ -1507,7 +1586,7 @@ export default {
           `  "headline": "1 crisp executive sentence summarizing the IPO, board, size, and core business",\n` +
           `  "businessOverview": "2-4 sentences on core products/services, customers, manufacturing/operations footprint, and industry positioning",\n` +
           `  "financialSnapshot": "2-4 sentences on verified RHP Revenue, EBITDA/OPM, PAT, ROE/ROCE, and debt profile across FY24-FY26 (state 'Not disclosed in verified sources' for any missing figure — never guess)",\n` +
-          `  "issueDetails": "2-3 sentences on Fresh Issue vs OFS split, Objects of the Issue / use of proceeds, lot size, minimum retail investment, lead managers, and anchor update if available",\n` +
+          `  "issueDetails": "2-3 sentences on Fresh Issue vs OFS split (with % split if provided), Objects of the Issue / use of proceeds, lot size, minimum retail investment, lead managers, and anchor update if available",\n` +
           `  "peerValuation": "1-3 sentences on P/E at upper price band and comparison against listed Indian peers if verified",\n` +
           `  "strengths": ["3 to 4 concise factual strengths backed by RHP/business data"],\n` +
           `  "risks": ["3 to 4 concise factual key risks (e.g. client concentration, working capital, debt, regulatory, OFS overhang)"],\n` +
@@ -1516,8 +1595,9 @@ export default {
           `STRICT RULES:\n` +
           `1. NEVER mention Grey Market Premium (GMP), unofficial premiums, or listing price predictions.\n` +
           `2. NEVER give subscribe/avoid/apply investment advice.\n` +
-          `3. NEVER invent numbers or copy website URLs/citations.\n\n` +
-          `VERIFIED IPO FACTS:\n${JSON.stringify(ipo)}`;
+          `3. NEVER invent numbers or copy website URLs/citations.\n` +
+          `4. CRITICAL MATH RULE: Use the pre-computed ₹ Cr fields (issueSizeCr / grossIssueSizeCr, freshIssueCr, ofsCr, freshIssuePct, ofsPct, minInvestment) so Fresh + OFS reconciles cleanly with Total Issue Size.\n\n` +
+          `VERIFIED IPO FACTS:\n${JSON.stringify(enrichedIpo)}`;
 
         let deepObj = null;
         let provider = '';
@@ -1573,6 +1653,11 @@ export default {
           });
         }
 
+        const cleanJoin = (arr) =>
+          (Array.isArray(arr) ? arr : [])
+            .map((s) => String(s || '').trim().replace(/\.+$/, ''))
+            .filter(Boolean)
+            .join('. ');
         const spokenParts = [
           `Deep IPO research summary for ${companyName}.`,
           deepObj.headline || '',
@@ -1580,21 +1665,25 @@ export default {
           deepObj.financialSnapshot || '',
           deepObj.issueDetails || '',
           deepObj.peerValuation || '',
-          Array.isArray(deepObj.strengths) && deepObj.strengths.length ? `Key strengths: ${deepObj.strengths.join('. ')}.` : '',
-          Array.isArray(deepObj.risks) && deepObj.risks.length ? `Key risks: ${deepObj.risks.join('. ')}.` : ''
+          Array.isArray(deepObj.strengths) && deepObj.strengths.length ? `Key strengths: ${cleanJoin(deepObj.strengths)}.` : '',
+          Array.isArray(deepObj.risks) && deepObj.risks.length ? `Key risks: ${cleanJoin(deepObj.risks)}.` : ''
         ];
         const spokenScript = spokenParts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
 
         const result = {
           symbol: sym,
           companyName,
-          board: ipo.board || ipo.series || '',
-          issueStartDate: ipo.issueStartDate || '',
-          issueEndDate: ipo.issueEndDate || '',
-          issuePrice: ipo.issuePrice || '',
-          issueSizeCr: ipo.issueSizeCr || null,
-          lotSize: ipo.lotSize || null,
-          minInvestment: ipo.minInvestment || null,
+          board: enrichedIpo.board || enrichedIpo.series || '',
+          issueStartDate: enrichedIpo.issueStartDate || '',
+          issueEndDate: enrichedIpo.issueEndDate || '',
+          issuePrice: enrichedIpo.issuePrice || '',
+          issueSizeCr: enrichedIpo.issueSizeCr || null,
+          freshIssueCr: enrichedIpo.freshIssueCr ?? null,
+          ofsCr: enrichedIpo.ofsCr ?? null,
+          freshIssuePct: enrichedIpo.freshIssuePct ?? null,
+          ofsPct: enrichedIpo.ofsPct ?? null,
+          lotSize: enrichedIpo.lotSize || null,
+          minInvestment: enrichedIpo.minInvestment || null,
           provider,
           searchQueries,
           generatedAt: new Date().toISOString(),
@@ -1656,78 +1745,7 @@ export default {
           }
         }
 
-        // Deterministic IPO math enrichment before AI runs
-        const parseBandPrices = (txt) => {
-          const nums = String(txt || '').match(/\d+(?:\.\d+)?/g);
-          if (!nums || nums.length === 0) return { lower: null, upper: null };
-          const vals = nums.map(Number).filter((n) => Number.isFinite(n) && n > 0);
-          if (vals.length === 0) return { lower: null, upper: null };
-          return { lower: Math.min(...vals), upper: Math.max(...vals) };
-        };
-        const enrichIpoItem = (item) => {
-          if (!item || typeof item !== 'object') return item;
-          const out = { ...item };
-          const band = parseBandPrices(out.issuePrice);
-          const upper = Number(out.upperPrice) > 0 ? Number(out.upperPrice) : band.upper;
-          if (upper && !out.upperPrice) out.upperPrice = upper;
-          if (band.lower && !out.lowerPrice) out.lowerPrice = band.lower;
-          if (!out.issueSizeCr && Number(out.issueShares) > 0 && upper > 0) {
-            out.issueSizeCr = Number(((Number(out.issueShares) * upper) / 1e7).toFixed(2));
-          }
-          // Parse Fresh Issue / OFS / Anchor deterministically in ₹ Cr so Gross Issue Size matches Fresh + OFS
-          const structTxt = String(out.issueStructure || '');
-          const parsePartCr = (segment) => {
-            if (!segment) return null;
-            const rsMil = segment.match(/Rs\.?\s*([\d,]+(?:\.\d+)?)\s*(million|mn|crore|cr|lakh|lakhs)/i);
-            if (rsMil) {
-              const val = Number(rsMil[1].replace(/,/g, ''));
-              const unit = rsMil[2].toLowerCase();
-              if (Number.isFinite(val) && val > 0) {
-                if (unit.startsWith('mil') || unit === 'mn') return Number((val / 10).toFixed(2));
-                if (unit.startsWith('lakh')) return Number((val / 100).toFixed(2));
-                return Number(val.toFixed(2));
-              }
-            }
-            const shMatch = segment.match(/([\d,]+)\s*(?:equity\s*)?shares/i);
-            if (shMatch && upper > 0) {
-              const shares = Number(shMatch[1].replace(/,/g, ''));
-              if (Number.isFinite(shares) && shares > 0) {
-                return Number(((shares * upper) / 1e7).toFixed(2));
-              }
-            }
-            return null;
-          };
-          if (structTxt) {
-            const freshSeg = (structTxt.match(/Fresh\s*issue[^;()]*?(?:\d[\d,.]*)\s*(?:million|mn|crore|cr|lakh|lakhs|(?:equity\s*)?shares)/i) || [])[0] || '';
-            const ofsSeg = (structTxt.match(/Offer\s*for\s*sale[^;()]*?(?:\d[\d,.]*)\s*(?:million|mn|crore|cr|lakh|lakhs|(?:equity\s*)?shares)/i) || [])[0] || '';
-            const anchorSeg = (structTxt.match(/Anchor[^;()]*?(?:\d[\d,.]*)\s*(?:million|mn|crore|cr|lakh|lakhs|(?:equity\s*)?shares)/i) || [])[0] || '';
-            const freshCr = parsePartCr(freshSeg);
-            const ofsCr = parsePartCr(ofsSeg);
-            const anchorCr = parsePartCr(anchorSeg);
-            if (freshCr !== null) out.freshIssueCr = freshCr;
-            if (ofsCr !== null) out.ofsCr = ofsCr;
-            if (anchorCr !== null) out.anchorCr = anchorCr;
-            if (freshCr !== null || ofsCr !== null) {
-              const gross = Number(((freshCr || 0) + (ofsCr || 0)).toFixed(2));
-              if (gross > 0) {
-                out.grossIssueSizeCr = gross;
-                if (out.issueSizeCr && Math.abs(gross - out.issueSizeCr) > Math.max(5, gross * 0.08)) {
-                  out.issueSizeCr = gross;
-                  out.issueSizeNote = 'Gross issue size (Fresh + OFS, including anchor portion)';
-                }
-              }
-            }
-          }
-          if (!out.minInvestment && Number(out.lotSize) > 0 && upper > 0) {
-            out.minInvestment = Math.round(Number(out.lotSize) * upper);
-          }
-          if (Number(out.sharesBid) > 0 && upper > 0) {
-            out.totalBidAmountCr = Number(((Number(out.sharesBid) * upper) / 1e7).toFixed(2));
-          }
-          if (Number(out.totalSubscriptionTimes) > 0 && out.qibTimes === 0) out.qibTimes = null;
-          if (Number(out.totalSubscriptionTimes) > 0 && out.niiTimes === 0) out.niiTimes = null;
-          return out;
-        };
+        const enrichIpoItem = enrichIpoItemDeterministic;
         const enrichListingItem = (item) => {
           if (!item || typeof item !== 'object') return item;
           const out = { ...item };
