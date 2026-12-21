@@ -126,14 +126,37 @@
     return true;
   }
 
+  function getTodayIstUtcMs() {
+    const nowIst = new Date(Date.now() + 330 * 60 * 1000);
+    return Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), nowIst.getUTCDate());
+  }
+
   function filterEquityPayload(raw) {
     if (!raw || typeof raw !== "object") return null;
-    return {
-      ...raw,
-      openIpos: Array.isArray(raw.openIpos) ? raw.openIpos.filter(isEquityIpoRow) : [],
-      upcomingIpos: Array.isArray(raw.upcomingIpos) ? raw.upcomingIpos.filter(isEquityIpoRow) : [],
-      pastIpos: Array.isArray(raw.pastIpos) ? raw.pastIpos.filter(isEquityIpoRow) : []
-    };
+    if (!raw._equityFiltered) {
+      raw.openIpos = Array.isArray(raw.openIpos) ? raw.openIpos.filter(isEquityIpoRow) : [];
+      raw.upcomingIpos = Array.isArray(raw.upcomingIpos) ? raw.upcomingIpos.filter(isEquityIpoRow) : [];
+      raw.pastIpos = Array.isArray(raw.pastIpos) ? raw.pastIpos.filter(isEquityIpoRow) : [];
+
+      const todayMs = getTodayIstUtcMs();
+      const stillUpcoming = [];
+      for (const up of raw.upcomingIpos) {
+        const startDt = parseIpoDate(up.issueStartDate);
+        const endDt = parseIpoDate(up.issueEndDate);
+        if (startDt && startDt.getTime() <= todayMs && (!endDt || endDt.getTime() >= todayMs)) {
+          const upSym = String(up.symbol || "").toUpperCase();
+          const alreadyOpen = raw.openIpos.some((o) => o && String(o.symbol || "").toUpperCase() === upSym);
+          if (!alreadyOpen) {
+            raw.openIpos.push(up);
+          }
+        } else {
+          stillUpcoming.push(up);
+        }
+      }
+      raw.upcomingIpos = stillUpcoming;
+      raw._equityFiltered = true;
+    }
+    return raw;
   }
 
   function getData() {
