@@ -192,9 +192,19 @@ function formatIssueSizeShares(val) {
   return `${n.toLocaleString('en-IN')} Shares`;
 }
 
+function isEquityIpoRow(r) {
+  if (!r) return false;
+  const st = String(r.securityType || '').trim().toUpperCase();
+  const sr = String(r.series || r.segment || '').trim().toUpperCase();
+  const nm = String(r.companyName || r.company || '').trim();
+  if (st === 'DEBT' || st === 'NCD' || st === 'BOND' || sr === 'DEBT' || sr === 'NCD') return false;
+  if (/\b(?:NCD|Zero Coupon NCD|Bond|Bonds|Debenture|Debentures)\b/i.test(nm)) return false;
+  return true;
+}
+
 function normalizeCurrentOrUpcoming(rows) {
   return (rows || [])
-    .filter((r) => r && r.companyName)
+    .filter((r) => r && r.companyName && isEquityIpoRow(r))
     .map((r) => {
       const symbol = r.symbol ? String(r.symbol).trim().toUpperCase() : '';
       const issuePrice = cleanText(r.issuePrice) || '--';
@@ -407,7 +417,7 @@ async function enrichWithIpoDetails(items, prevItems) {
 
 function normalizePast(rows, stockMap) {
   return (rows || [])
-    .filter((r) => r && (r.companyName || r.company))
+    .filter((r) => r && (r.companyName || r.company) && isEquityIpoRow(r))
     .map((r) => {
       const sym = String(r.symbol || '').trim().toUpperCase();
       const issuePriceNum = parseIssuePriceNum(r.issuePrice);

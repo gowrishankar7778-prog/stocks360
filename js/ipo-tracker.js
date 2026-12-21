@@ -116,9 +116,30 @@
     } catch (_) {}
   }
 
+  function isEquityIpoRow(r) {
+    if (!r) return false;
+    const st = String(r.securityType || "").trim().toUpperCase();
+    const sr = String(r.series || "").trim().toUpperCase();
+    const nm = String(r.companyName || r.company || "").trim();
+    if (st === "DEBT" || st === "NCD" || st === "BOND" || sr === "DEBT" || sr === "NCD") return false;
+    if (/\b(?:NCD|Zero Coupon NCD|Bond|Bonds|Debenture|Debentures)\b/i.test(nm)) return false;
+    return true;
+  }
+
+  function filterEquityPayload(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    return {
+      ...raw,
+      openIpos: Array.isArray(raw.openIpos) ? raw.openIpos.filter(isEquityIpoRow) : [],
+      upcomingIpos: Array.isArray(raw.upcomingIpos) ? raw.upcomingIpos.filter(isEquityIpoRow) : [],
+      pastIpos: Array.isArray(raw.pastIpos) ? raw.pastIpos.filter(isEquityIpoRow) : []
+    };
+  }
+
   function getData() {
-    if (typeof STOCKS_IPO_DATA !== "undefined" && STOCKS_IPO_DATA) return STOCKS_IPO_DATA;
-    return (typeof window !== "undefined" && (window.STOCKS_IPO_DATA || window.StocksIpoData)) || null;
+    if (typeof STOCKS_IPO_DATA !== "undefined" && STOCKS_IPO_DATA) return filterEquityPayload(STOCKS_IPO_DATA);
+    const raw = (typeof window !== "undefined" && (window.STOCKS_IPO_DATA || window.StocksIpoData)) || null;
+    return filterEquityPayload(raw);
   }
 
   function findItemInActiveTab(sym) {
