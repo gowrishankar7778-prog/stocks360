@@ -4360,7 +4360,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         : rawSlotStart;
       const cache = caches && caches.default ? caches.default : null;
       const cacheKeyUrl = new URL(url.origin + '/api/market-ai-pulse');
-      cacheKeyUrl.searchParams.set('v', '26');
+      cacheKeyUrl.searchParams.set('v', '27');
       if (mode === 'morning') {
         cacheKeyUrl.searchParams.set('morning', istInfo.morningDateKey);
       } else if (mode === 'intraday') {
@@ -4383,9 +4383,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
 
       const kvKey = mode === 'morning'
-        ? `market:ai-mood:v26:morning:${istInfo.morningDateKey}`
-        : (mode === 'intraday' ? `market:ai-mood:v26:${slotStart}` : `market:ai-mood:v26:eod:${istInfo.eodDateKey}:${istInfo.eodPhase}`);
-      const latestKvKey = 'market:ai-mood:v26:latest';
+        ? `market:ai-mood:v27:morning:${istInfo.morningDateKey}`
+        : (mode === 'intraday' ? `market:ai-mood:v27:${slotStart}` : `market:ai-mood:v27:eod:${istInfo.eodDateKey}:${istInfo.eodPhase}`);
+      const latestKvKey = 'market:ai-mood:v27:latest';
       const liveFeedKvKey = `market:live-feed:v2:${istInfo.morningDateKey}`;
       const cacheMaxAge = mode === 'intraday' ? 1800 : 3600;
       const kvTtl = mode === 'intraday' ? 3600 : (mode === 'morning' ? 86400 : 345600);
