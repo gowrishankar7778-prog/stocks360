@@ -3399,6 +3399,30 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
     }
   }
 
+  if (!matched && (exchange === 'BSE' || /^\d+$/.test(bseCode || rawSym))) {
+    const numCode = /^\d+$/.test(bseCode) ? bseCode : (/^\d+$/.test(rawSym) ? rawSym : '');
+    if (numCode) {
+      try {
+        const mapRes = await fetch('https://stocks360.web.app/data/bse/code-map.json', {
+          cf: { cacheTtl: 86400, cacheEverything: true }
+        }).catch(() => null);
+        if (mapRes && mapRes.ok) {
+          const codeMap = await mapRes.json().catch(() => null);
+          const mappedSym = codeMap && codeMap[numCode] ? String(codeMap[numCode]).trim().toUpperCase() : '';
+          if (mappedSym) {
+            for (const fbTicker of [`${mappedSym}.BO`, `${mappedSym}.NS`]) {
+              const attempt = await tryFetchYahooChart(fbTicker);
+              if (attempt.ok) {
+                matched = attempt;
+                break;
+              }
+            }
+          }
+        }
+      } catch (_) {}
+    }
+  }
+
   if (!matched) {
     return { ok: false, saw404Equivalent };
   }
