@@ -136,6 +136,27 @@ const StocksAuth = (function () {
     }
   }
 
+  async function syncWatchlistToWorker(wl) {
+    try {
+      if (typeof firebase === "undefined" || !firebase.auth || !firebase.auth().currentUser) return;
+      const idToken = await firebase.auth().currentUser.getIdToken();
+      if (!idToken) return;
+      const symbols = [];
+      (wl && Array.isArray(wl.stocks) ? wl.stocks : []).forEach((s) => {
+        if (s && s.symbol) symbols.push(String(s.symbol).trim().toUpperCase());
+        if (s && s.bseCode) symbols.push(String(s.bseCode).trim().toUpperCase());
+      });
+      await fetch("https://stocks360-quotes.stocks360-app.workers.dev/api/watchlist-sync", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`
+        },
+        body: JSON.stringify({ symbols })
+      });
+    } catch (_) {}
+  }
+
   async function saveWatchlistToFirestore(uid, wl) {
     if (!uid || typeof StocksFirebase === "undefined" || !StocksFirebase.isReady()) return;
     try {
@@ -143,6 +164,7 @@ const StocksAuth = (function () {
         .collection("users")
         .doc(uid)
         .set({ watchlist: wl, watchlistUpdatedAt: Date.now() }, { merge: true });
+      syncWatchlistToWorker(wl);
     } catch (e) {
       console.warn("Failed to sync watchlist to Firestore:", e);
     }
@@ -166,6 +188,7 @@ const StocksAuth = (function () {
         });
         const merged = { stocks: Array.from(stockMap.values()), mutualFunds: Array.from(mfMap.values()) };
         writeLocalWatchlist(uid, merged);
+        syncWatchlistToWorker(merged);
       }
       if (data.subscription) {
         try {

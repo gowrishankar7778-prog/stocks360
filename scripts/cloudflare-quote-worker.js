@@ -809,6 +809,127 @@ async function summarizeMaterialFiling(filingItem, env, { force = false } = {}) 
   return { ...result, cached: false };
 }
 
+async function resolveAdminTelegramChatId(env) {
+  if (!env || !env.TTS_AUDIO_KV) return null;
+  let adminChatId = await env.TTS_AUDIO_KV.get('tg:admin:chat');
+  if (!adminChatId) {
+    const listed = await env.TTS_AUDIO_KV.list({ prefix: 'tg:user:', limit: 50 });
+    for (const k of (listed && listed.keys ? listed.keys : [])) {
+      const raw = await env.TTS_AUDIO_KV.get(k.name);
+      if (!raw) continue;
+      try {
+        const info = JSON.parse(raw);
+        if (info && String(info.email || '').toLowerCase() === ADMIN_EMAIL && info.chatId) {
+          adminChatId = info.chatId;
+          await env.TTS_AUDIO_KV.put('tg:admin:chat', String(adminChatId));
+          break;
+        }
+      } catch (_) {}
+    }
+  }
+  return adminChatId || null;
+}
+
+async function runWatchlistFilingAlerts(env, { windowMins = 20, forceSymbols = null, dryRun = false } = {}) {
+  if (!env || !env.TTS_AUDIO_KV) return { ok: false, skipped: 'no_kv' };
+
+  let trackedList = Array.isArray(forceSymbols) ? forceSymbols : null;
+  if (!trackedList) {
+    trackedList = await env.TTS_AUDIO_KV.get('wl:admin:symbols', 'json').catch(() => null);
+  }
+  const trackedSet = new Set(
+    (Array.isArray(trackedList) ? trackedList : [])
+      .map((s) => String(s || '').trim().toUpperCase())
+      .filter(Boolean)
+  );
+  if (trackedSet.size === 0) {
+    return { ok: true, skipped: 'empty_watchlist', matchedCount: 0, sentCount: 0 };
+  }
+
+  const scan = await fetchNormalizedExchangeFilings();
+  const inWindow = scan.items.filter((x) => x.ageMinutes !== null && x.ageMinutes >= -5 && x.ageMinutes <= windowMins);
+  const kept = inWindow.filter((x) => x.classification && x.classification.keep);
+  const matched = kept.filter((x) => {
+    const key = String(x.symbol || x.bseCode || '').trim().toUpperCase();
+    return key && trackedSet.has(key);
+  });
+
+  if (matched.length === 0) {
+    return { ok: true, feeds: scan.feeds, matchedCount: 0, sentCount: 0 };
+  }
+
+  const adminChatId = await resolveAdminTelegramChatId(env);
+  if (!adminChatId || !env.TELEGRAM_BOT_TOKEN) {
+    return { ok: false, skipped: 'no_admin_telegram', matchedCount: matched.length, sentCount: 0 };
+  }
+
+  const catLabels = {
+    ORDER_WIN: 'Order Win',
+    ACQUISITION_MA: 'Acquisition / M&A',
+    RESULTS_EARNINGS: 'Results / Earnings',
+    CAPEX_EXPANSION: 'Capex / Expansion',
+    FUNDRAISE_CORP_ACTION: 'Fundraise / Corp Action',
+    LEADERSHIP_GOVERNANCE: 'Leadership / Rating'
+  };
+
+  let sentCount = 0;
+  const dispatched = [];
+  for (const item of matched.slice(0, 5)) {
+    const sentKey = `tg:filing:sent:${item.uid}`;
+    if (!dryRun) {
+      const already = await env.TTS_AUDIO_KV.get(sentKey);
+      if (already) {
+        dispatched.push({ uid: item.uid, symbol: item.symbol || item.bseCode, status: 'already_sent' });
+        continue;
+      }
+    }
+
+    try {
+      const summary = await summarizeMaterialFiling(item, env);
+      const label = catLabels[summary.category] || summary.category;
+      const bulletsText = (Array.isArray(summary.bullets) ? summary.bullets : [])
+        .map((b) => `• ${String(b || '').replace(/^[•\-–]\s*/, '').trim()}`)
+        .join('\n');
+
+      const lines = [
+        `Stocks 360 AI — ${label} (${summary.symbol})`,
+        `\n${summary.company} | Impact: ${summary.impact}`,
+        `\n${summary.headline}`,
+        bulletsText ? `\nKey Points:\n${bulletsText}` : '',
+        summary.pdfUrl ? `\nOfficial PDF:\n${summary.pdfUrl}` : '',
+        `\nView on Stocks 360:\n${summary.stocks360Url}`
+      ].filter(Boolean);
+
+      if (dryRun) {
+        dispatched.push({ uid: item.uid, symbol: summary.symbol, status: 'dry_run', preview: lines.join('\n') });
+        continue;
+      }
+
+      const tgResp = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN.trim()}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: adminChatId,
+          text: lines.join('\n'),
+          disable_web_page_preview: true
+        })
+      });
+      const tgData = await tgResp.json().catch(() => ({}));
+      if (tgResp.ok && tgData && tgData.ok) {
+        await env.TTS_AUDIO_KV.put(sentKey, new Date().toISOString(), { expirationTtl: 60 * 60 * 24 * 7 }).catch(() => {});
+        sentCount++;
+        dispatched.push({ uid: item.uid, symbol: summary.symbol, status: 'sent' });
+      } else {
+        dispatched.push({ uid: item.uid, symbol: summary.symbol, status: `tg_error_${tgResp.status}` });
+      }
+    } catch (e) {
+      dispatched.push({ uid: item.uid, symbol: item.symbol || item.bseCode, status: `error:${String((e && e.message) || e).slice(0, 60)}` });
+    }
+  }
+
+  return { ok: true, feeds: scan.feeds, matchedCount: matched.length, sentCount, dispatched };
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -5503,6 +5624,60 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
     }
 
+    if (url.pathname === '/api/watchlist-sync' && request.method === 'POST') {
+      const user = await verifyFirebaseUser(request);
+      if (!user) {
+        return new Response(JSON.stringify({ error: 'Authentication required' }), {
+          status: 401,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      try {
+        const body = await request.json().catch(() => ({}));
+        const rawList = Array.isArray(body && body.symbols) ? body.symbols : [];
+        const cleanSymbols = Array.from(
+          new Set(rawList.map((s) => String(s || '').trim().toUpperCase()).filter(Boolean))
+        ).slice(0, 200);
+        if (env && env.TTS_AUDIO_KV) {
+          await env.TTS_AUDIO_KV.put(
+            `wl:user:${user.uid}`,
+            JSON.stringify({ uid: user.uid, email: user.email || '', symbols: cleanSymbols, updatedAt: Date.now() })
+          );
+          if (String(user.email || '').toLowerCase() === ADMIN_EMAIL) {
+            await env.TTS_AUDIO_KV.put('wl:admin:symbols', JSON.stringify(cleanSymbols));
+          }
+        }
+        return new Response(JSON.stringify({ ok: true, count: cleanSymbols.length }), {
+          status: 200,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ error: String((err && err.message) || err) }), {
+          status: 500,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+    }
+
+    if (url.pathname === '/api/watchlist-filings-dispatch' && request.method === 'POST') {
+      try {
+        const body = await request.json().catch(() => ({}));
+        const windowMins = Number(body && body.windowMins) > 0 ? Number(body.windowMins) : 20;
+        const forceSymbols = Array.isArray(body && body.symbols) ? body.symbols : null;
+        const dryRun = Boolean(body && body.dryRun === true);
+        const out = await runWatchlistFilingAlerts(env, { windowMins, forceSymbols, dryRun });
+        return new Response(JSON.stringify(out), {
+          status: 200,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ error: String((err && err.message) || err) }), {
+          status: 500,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+    }
+
     if (url.pathname !== '/quote' && url.pathname !== '/') {
       return new Response(JSON.stringify({ error: 'Not found' }), {
         status: 404,
@@ -5829,6 +6004,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         ).catch(() => {})
       );
     }
+
+    warmFetches.push(runWatchlistFilingAlerts(env).catch(() => {}));
 
     ctx.waitUntil(Promise.all(warmFetches));
   }
