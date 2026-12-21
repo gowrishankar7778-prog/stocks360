@@ -1427,7 +1427,79 @@ export default {
           await env.TTS_AUDIO_KV.put(kvKey, JSON.stringify(result), { expirationTtl: 60 * 60 * 24 * 14 }).catch(() => {});
         }
 
-        return new Response(JSON.stringify({ ...result, cached: false }), {
+        let telegramSent = false;
+        let telegramSkippedReason = null;
+        if (reqBody && reqBody.notifyTelegram === true && env && env.TELEGRAM_BOT_TOKEN && env.TTS_AUDIO_KV) {
+          try {
+            const sentKey = `tg:deals:sent:${dealDate}`;
+            const alreadySent = await env.TTS_AUDIO_KV.get(sentKey);
+            if (alreadySent) {
+              telegramSkippedReason = 'already_sent';
+            } else {
+              let adminChatId = await env.TTS_AUDIO_KV.get('tg:admin:chat');
+              if (!adminChatId) {
+                const listed = await env.TTS_AUDIO_KV.list({ prefix: 'tg:user:', limit: 50 });
+                for (const k of (listed && listed.keys ? listed.keys : [])) {
+                  const raw = await env.TTS_AUDIO_KV.get(k.name);
+                  if (!raw) continue;
+                  try {
+                    const info = JSON.parse(raw);
+                    if (info && String(info.email || '').toLowerCase() === 'gowrishankar7778@gmail.com' && info.chatId) {
+                      adminChatId = info.chatId;
+                      await env.TTS_AUDIO_KV.put('tg:admin:chat', String(adminChatId));
+                      break;
+                    }
+                  } catch (_) {}
+                }
+              }
+              if (!adminChatId) {
+                telegramSkippedReason = 'no_admin_chat';
+              } else {
+                const trimBullet = (prefix, val) => {
+                  const rawStr = Array.isArray(val) ? val.join(' ') : String(val || '');
+                  const clean = rawStr.replace(/\s+/g, ' ').trim();
+                  if (!clean) return '';
+                  const capped = clean.length > 175 ? clean.slice(0, 172).replace(/\s+\S*$/, '') + '...' : clean;
+                  return `• ${prefix}: ${capped}`;
+                };
+                const bullets = [
+                  trimBullet('Buying', summaryObj.buyingAnalysis || summaryObj.buyingHighlights),
+                  trimBullet('Selling', summaryObj.sellingAnalysis || summaryObj.sellingHighlights),
+                  trimBullet('Insiders', summaryObj.insiderAnalysis || summaryObj.insiderHighlights),
+                  trimBullet('Overlaps & Churn', summaryObj.overlapsAndChurnAnalysis || summaryObj.overlapsAndChurn)
+                ].filter(Boolean);
+
+                const lines = [
+                  `Stocks 360 AI — Daily Deals & Insider Summary (${dealDate})`,
+                  summaryObj.headline ? `\n${String(summaryObj.headline).trim()}` : '',
+                  bullets.length ? `\nKey Highlights:\n${bullets.join('\n')}` : '',
+                  `\nRead full Bulk/Block Deals & Insider flow on Stocks 360:\nhttps://stocks360.web.app/deals.html`
+                ].filter(Boolean);
+
+                const tgResp = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN.trim()}/sendMessage`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    chat_id: adminChatId,
+                    text: lines.join('\n'),
+                    disable_web_page_preview: true
+                  })
+                });
+                const tgData = await tgResp.json().catch(() => ({}));
+                if (tgResp.ok && tgData && tgData.ok) {
+                  await env.TTS_AUDIO_KV.put(sentKey, new Date().toISOString(), { expirationTtl: 60 * 60 * 24 * 7 }).catch(() => {});
+                  telegramSent = true;
+                } else {
+                  telegramSkippedReason = `tg_error_${tgResp.status}`;
+                }
+              }
+            }
+          } catch (_) {
+            telegramSkippedReason = 'exception';
+          }
+        }
+
+        return new Response(JSON.stringify({ ...result, cached: false, telegramSent, telegramSkippedReason }), {
           status: 200,
           headers: { ...headers, 'Content-Type': 'application/json', 'X-Cache': 'MISS' }
         });

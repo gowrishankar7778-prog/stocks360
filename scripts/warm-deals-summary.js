@@ -38,6 +38,7 @@ async function main() {
       dealDate: signals.dealDate,
       insiderDate: signals.insiderDate,
       force: true,
+      notifyTelegram: true,
       signals
     })
   });
