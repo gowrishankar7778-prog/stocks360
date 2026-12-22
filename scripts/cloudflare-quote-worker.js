@@ -5058,8 +5058,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         : (mode === 'eod'
           ? (istInfo.eodPhase === 'final'
             ? (eventDensityScore >= 2 ? 3600 : 3200)
-            : (eventDensityScore >= 2 ? 2800 : 2400))
-          : (eventDensityScore >= 2 ? 1000 : 800));
+            : (eventDensityScore >= 2 ? 3200 : 2800))
+          : (eventDensityScore >= 2 ? 2400 : 2000));
       const proportionalRule = '\nBe proportional to actual substance: keep quiet sessions tight and concise, and expand naturally only when multiple verified catalysts or filings warrant it.';
 
       // Primary: Gemini with Google Search Grounding (with Cloudflare 70B/8B automatic fallback)
@@ -5091,7 +5091,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
                   generationConfig: {
                     temperature: aiTemp,
                     maxOutputTokens: gBudget,
-                    thinkingConfig: { thinkingLevel: (mode === 'morning' || mode === 'eod') ? 'MEDIUM' : 'MINIMAL' }
+                    thinkingConfig: { thinkingLevel: (mode === 'morning' || mode === 'eod') ? (gModel === 'gemini-3.8-flash' ? 'MEDIUM' : 'LOW') : 'MINIMAL' }
                   }
                 })
               });
