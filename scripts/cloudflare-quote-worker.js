@@ -832,17 +832,8 @@ async function resolveAdminTelegramChatId(env) {
   return adminChatId || null;
 }
 
-async function runWatchlistFilingAlerts(env, { windowMins = 20, forceSymbols = null, dryRun = false, ignoreHours = false } = {}) {
+async function runWatchlistFilingAlerts(env, { windowMins = 20, forceSymbols = null, dryRun = false } = {}) {
   if (!env || !env.TTS_AUDIO_KV) return { ok: false, skipped: 'no_kv' };
-
-  // Enforce 8:30 AM - 8:30 PM IST active window for automatic cron runs
-  if (!forceSymbols && !ignoreHours) {
-    const nowIst = new Date(Date.now() + 330 * 60 * 1000);
-    const istMins = nowIst.getUTCHours() * 60 + nowIst.getUTCMinutes();
-    if (istMins < 510 || istMins > 1230) {
-      return { ok: true, skipped: 'outside_filing_hours_0830_2030_ist', matchedCount: 0, sentCount: 0 };
-    }
-  }
 
   let trackedList = Array.isArray(forceSymbols) ? forceSymbols : null;
   if (!trackedList) {
