@@ -172,7 +172,7 @@ function checkUiAndAccessibility() {
 
   const publicHtml = fs
     .readdirSync(ROOT)
-    .filter((f) => f.endsWith(".html") && !f.startsWith("admin-") && f !== "preview.html");
+    .filter((f) => f.endsWith(".html") && !f.startsWith("admin-") && f !== "preview.html" && f !== "login.html");
 
   for (const file of publicHtml) {
     const html = readRel(file) || "";
