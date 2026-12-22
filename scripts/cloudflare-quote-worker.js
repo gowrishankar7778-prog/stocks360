@@ -2152,7 +2152,7 @@ export default {
                   `Stocks 360 AI — Daily Deals & Insider Summary (${dealDate})`,
                   summaryObj.headline ? `\n${String(summaryObj.headline).trim()}` : '',
                   bullets.length ? `\nKey Highlights:\n${bullets.join('\n')}` : '',
-                  `\nRead full Bulk/Block Deals & Insider flow on Stocks 360:\nhttps://stocks360.web.app/deals.html`
+                  `\nRead full Bulk/Block Deals & Insider flow on Stocks 360:\nhttps://stocks360.web.app/deals.html?summary=1#deals-ai-summary-card`
                 ].filter(Boolean);
 
                 const tgResp = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN.trim()}/sendMessage`, {
@@ -2799,7 +2799,7 @@ export default {
                   summaryObj.headline ? `\n${String(summaryObj.headline).trim()}` : '',
                   `Open: ${Number(totals.openCount || 0)} | Upcoming: ${Number(totals.upcomingCount || 0)} | Recent Listings: ${Number(totals.recentListingCount || 0)}`,
                   keyPoints ? `\nKey Highlights:\n${keyPoints}` : '',
-                  `\nRead full IPO analysis & Deep AI research on Stocks 360:\nhttps://stocks360.web.app/ipo.html?summary=1#ipo-ai-summary-slot`
+                  `\nRead full IPO analysis & Deep AI research on Stocks 360:\nhttps://stocks360.web.app/ipo.html?summary=1#ipo-ai-summary-card`
                 ].filter(Boolean);
 
                 const tgResp = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN.trim()}/sendMessage`, {
