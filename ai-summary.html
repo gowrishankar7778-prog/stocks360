@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>AI Research Summary - Stocks 360</title>
+  <meta name="description" content="Institutional-grade AI summary of official NSE/BSE corporate filings and RHP IPO disclosures on Stocks 360.">
+  <link rel="icon" type="image/svg+xml" href="assets/stocks360-mark.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="stylesheet" href="css/styles.css?v=103">
+</head>
+<body>
+
+  <a class="skip-link" href="#page-heading">Skip to main content</a>
+
+  <header class="top-bar">
+    <div class="container top-bar-flex">
+      <div class="top-controls">
+        <button id="accessibility-toggle" aria-pressed="false" class="a11y-toggle-btn">
+          Turn On Special Accessibility
+        </button>
+      </div>
+      <div id="nav-auth-container" class="top-auth-box"></div>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+    <div class="container">
+      <div class="detail-container">
+
+        <div class="focused-nav-bar" role="navigation" aria-label="AI Summary navigation">
+          <div class="focused-nav-group">
+            <a href="index.html" class="nav-back-btn" id="ai-back-home" aria-label="Go back to Stocks 360 homepage">
+              <span aria-hidden="true">&#8592;</span> Go Back to Home
+            </a>
+          </div>
+        </div>
+
+        <article id="ai-summary-root" aria-live="polite" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; padding:24px; box-shadow:0 2px 8px rgba(15,23,42,0.04);">
+          <h1 id="page-heading" tabindex="-1" style="font-size:clamp(1.4rem,2.2vw,1.9rem); color:#0f172a; margin:0 0 8px 0; font-weight:800;">
+            Loading AI Summary...
+          </h1>
+          <p style="margin:0; color:#475569; font-size:0.95rem;">Fetching verified summary from Stocks 360 AI...</p>
+        </article>
+
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p class="footer-disclaimer" role="note">
+        <strong>Disclaimer:</strong> AI summaries are generated strictly from official NSE/BSE corporate filings and RHP disclosures for educational and research purposes only. Stocks 360 is not a SEBI-registered investment adviser.
+      </p>
+    </div>
+  </footer>
+
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="js/firebase-config.js?v=101"></script>
+  <script src="js/auth.js?v=107"></script>
+  <script src="js/audio-engine.js?v=202612161725"></script>
+  <script src="js/ipo-data.js?v=202612211902"></script>
+  <script src="js/ai-summary.js?v=1"></script>
+  <script src="js/accessibility.js?v=99"></script>
+  <script src="js/smart-assist.js?v=99"></script>
+</body>
+</html>

@@ -776,10 +776,11 @@ async function summarizeMaterialFiling(filingItem, env, { force = false } = {}) 
     throw new Error(`Filing AI summary failed: ${lastErr || 'unknown'}`);
   }
 
-  const filingParam = uid ? `&filing=${encodeURIComponent(uid)}` : '';
-  const stocks360Url = sym
-    ? `https://stocks360.web.app/index.html?symbol=${encodeURIComponent(sym)}${filingParam}`
-    : `https://stocks360.web.app/index.html?symbol=${encodeURIComponent(bseCode)}&exchange=BSE${filingParam}`;
+  const stocks360Url = uid
+    ? `https://stocks360.web.app/ai-summary.html?type=filing&uid=${encodeURIComponent(uid)}`
+    : (sym
+      ? `https://stocks360.web.app/index.html?symbol=${encodeURIComponent(sym)}`
+      : `https://stocks360.web.app/index.html?symbol=${encodeURIComponent(bseCode)}&exchange=BSE`);
 
   const result = {
     uid,
@@ -804,7 +805,7 @@ async function summarizeMaterialFiling(filingItem, env, { force = false } = {}) 
   };
 
   if (uid && env && env.TTS_AUDIO_KV) {
-    await env.TTS_AUDIO_KV.put(kvKey, JSON.stringify(result), { expirationTtl: 60 * 60 * 24 * 14 }).catch(() => {});
+    await env.TTS_AUDIO_KV.put(kvKey, JSON.stringify(result)).catch(() => {});
   }
 
   return { ...result, cached: false };
@@ -2449,7 +2450,7 @@ export default {
         };
 
         if (env && env.TTS_AUDIO_KV) {
-          await env.TTS_AUDIO_KV.put(kvKey, JSON.stringify(result), { expirationTtl: 60 * 60 * 24 * 30 }).catch(() => {});
+          await env.TTS_AUDIO_KV.put(kvKey, JSON.stringify(result)).catch(() => {});
         }
 
         return new Response(JSON.stringify({ ...result, cached: false }), {
@@ -6004,7 +6005,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
                 `\n${deep.companyName} (${sym}) — Opens Tomorrow (${deep.issueStartDate || tmrIso})`,
                 `• Price Band: ${deep.issuePrice || '--'} | Size: ${sizeStr} | Min: ${minStr}`,
                 bullets ? `\nKey Points:\n${bullets}` : '',
-                `\nRead full RHP analysis, financials & listen on Stocks 360:\nhttps://stocks360.web.app/ipo.html?ipo=${encodeURIComponent(sym)}&deep=1`
+                `\nRead full RHP analysis, financials & listen on Stocks 360:\nhttps://stocks360.web.app/ai-summary.html?type=ipo&symbol=${encodeURIComponent(sym)}`
               ].filter(Boolean);
 
               const tgResp = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN.trim()}/sendMessage`, {
