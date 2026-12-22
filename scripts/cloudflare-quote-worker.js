@@ -832,8 +832,17 @@ async function resolveAdminTelegramChatId(env) {
   return adminChatId || null;
 }
 
-async function runWatchlistFilingAlerts(env, { windowMins = 20, forceSymbols = null, dryRun = false } = {}) {
+async function runWatchlistFilingAlerts(env, { windowMins = 20, forceSymbols = null, dryRun = false, ignoreHours = false } = {}) {
   if (!env || !env.TTS_AUDIO_KV) return { ok: false, skipped: 'no_kv' };
+
+  // Enforce 8:30 AM - 8:30 PM IST active window for automatic cron runs
+  if (!forceSymbols && !ignoreHours) {
+    const nowIst = new Date(Date.now() + 330 * 60 * 1000);
+    const istMins = nowIst.getUTCHours() * 60 + nowIst.getUTCMinutes();
+    if (istMins < 510 || istMins > 1230) {
+      return { ok: true, skipped: 'outside_filing_hours_0830_2030_ist', matchedCount: 0, sentCount: 0 };
+    }
+  }
 
   let trackedList = Array.isArray(forceSymbols) ? forceSymbols : null;
   if (!trackedList) {
@@ -856,13 +865,37 @@ async function runWatchlistFilingAlerts(env, { windowMins = 20, forceSymbols = n
     return key && trackedSet.has(key);
   });
 
-  if (matched.length === 0) {
-    return { ok: true, feeds: scan.feeds, matchedCount: 0, sentCount: 0 };
+  // Merge newly matched items into persistent KV queue so peak-hour bursts (>4 filings) are never dropped
+  const queueKey = 'wl:filing:queue';
+  let pendingQueue = [];
+  if (!dryRun && !forceSymbols) {
+    const storedQueue = await env.TTS_AUDIO_KV.get(queueKey, 'json').catch(() => null);
+    if (Array.isArray(storedQueue)) {
+      const cutoffMs = Date.now() - 24 * 60 * 60 * 1000;
+      pendingQueue = storedQueue.filter((q) => q && q.uid && (!q.queuedAt || q.queuedAt >= cutoffMs));
+    }
+    const existingUids = new Set(pendingQueue.map((q) => q.uid));
+    for (const item of matched) {
+      if (!existingUids.has(item.uid)) {
+        pendingQueue.push({ ...item, queuedAt: Date.now() });
+        existingUids.add(item.uid);
+      }
+    }
+    pendingQueue = pendingQueue.slice(0, 40);
+  } else {
+    pendingQueue = matched;
+  }
+
+  if (pendingQueue.length === 0) {
+    return { ok: true, feeds: scan.feeds, matchedCount: 0, queuedCount: 0, sentCount: 0 };
   }
 
   const adminChatId = await resolveAdminTelegramChatId(env);
   if (!adminChatId || !env.TELEGRAM_BOT_TOKEN) {
-    return { ok: false, skipped: 'no_admin_telegram', matchedCount: matched.length, sentCount: 0 };
+    if (!dryRun && !forceSymbols) {
+      await env.TTS_AUDIO_KV.put(queueKey, JSON.stringify(pendingQueue), { expirationTtl: 86400 }).catch(() => {});
+    }
+    return { ok: false, skipped: 'no_admin_telegram', matchedCount: matched.length, queuedCount: pendingQueue.length, sentCount: 0 };
   }
 
   const catLabels = {
@@ -876,7 +909,12 @@ async function runWatchlistFilingAlerts(env, { windowMins = 20, forceSymbols = n
 
   let sentCount = 0;
   const dispatched = [];
-  for (const item of matched.slice(0, 5)) {
+  const batchSize = 4;
+  const batch = pendingQueue.slice(0, batchSize);
+  const remainingQueue = pendingQueue.slice(batchSize);
+
+  for (let idx = 0; idx < batch.length; idx++) {
+    const item = batch[idx];
     const sentKey = `tg:filing:sent:${item.uid}`;
     if (!dryRun) {
       const already = await env.TTS_AUDIO_KV.get(sentKey);
@@ -884,6 +922,10 @@ async function runWatchlistFilingAlerts(env, { windowMins = 20, forceSymbols = n
         dispatched.push({ uid: item.uid, symbol: item.symbol || item.bseCode, status: 'already_sent' });
         continue;
       }
+    }
+
+    if (idx > 0 && !dryRun) {
+      await new Promise((r) => setTimeout(r, 1500));
     }
 
     try {
@@ -922,14 +964,32 @@ async function runWatchlistFilingAlerts(env, { windowMins = 20, forceSymbols = n
         sentCount++;
         dispatched.push({ uid: item.uid, symbol: summary.symbol, status: 'sent' });
       } else {
+        remainingQueue.push(item);
         dispatched.push({ uid: item.uid, symbol: summary.symbol, status: `tg_error_${tgResp.status}` });
       }
     } catch (e) {
+      remainingQueue.push(item);
       dispatched.push({ uid: item.uid, symbol: item.symbol || item.bseCode, status: `error:${String((e && e.message) || e).slice(0, 60)}` });
     }
   }
 
-  return { ok: true, feeds: scan.feeds, matchedCount: matched.length, sentCount, dispatched };
+  if (!dryRun && !forceSymbols) {
+    if (remainingQueue.length > 0) {
+      await env.TTS_AUDIO_KV.put(queueKey, JSON.stringify(remainingQueue.slice(0, 40)), { expirationTtl: 86400 }).catch(() => {});
+    } else {
+      await env.TTS_AUDIO_KV.delete(queueKey).catch(() => {});
+    }
+  }
+
+  return {
+    ok: true,
+    feeds: scan.feeds,
+    matchedCount: matched.length,
+    processedCount: batch.length,
+    remainingQueuedCount: remainingQueue.length,
+    sentCount,
+    dispatched
+  };
 }
 
 export default {
