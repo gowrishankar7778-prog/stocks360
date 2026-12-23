@@ -74,7 +74,7 @@ document.addEventListener("DOMContentLoaded", function () {
   let pendingFilingUid = (urlParams.get("filing") || "").trim();
   if (paramSymbol) {
     if (searchInput) searchInput.value = paramSymbol;
-    setTimeout(() => performSearch(paramSymbol, true), 150);
+    setTimeout(() => performSearch(paramSymbol, true, { pushHistory: false }), 150);
   }
 
   // ---------------- SEARCH LOGIC & SUGGESTIONS ----------------
@@ -479,7 +479,7 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  function performSearch(forcedQuery, shouldScroll = true) {
+  function performSearch(forcedQuery, shouldScroll = true, opts = {}) {
     if (suggestionBox) suggestionBox.style.display = "none";
     const q = (forcedQuery || (searchInput ? searchInput.value : "")).trim();
     if (!q) {
@@ -522,12 +522,22 @@ document.addEventListener("DOMContentLoaded", function () {
       if (typeof searchInput.blur === "function") searchInput.blur();
     }
     try {
-      history.pushState({ symbol: stock.symbol }, "", `index.html?symbol=${encodeURIComponent(stock.symbol)}`);
+      const targetUrl = `index.html?symbol=${encodeURIComponent(stock.symbol)}`;
+      const curParams = new URLSearchParams(window.location.search);
+      const curSym = (curParams.get("symbol") || curParams.get("stock") || "").toUpperCase();
+      if (opts && opts.pushHistory === false) {
+        history.replaceState({ symbol: stock.symbol }, "", window.location.pathname + window.location.search + window.location.hash);
+      } else if (curSym === String(stock.symbol || "").toUpperCase()) {
+        history.replaceState({ symbol: stock.symbol }, "", targetUrl);
+      } else {
+        history.pushState({ symbol: stock.symbol }, "", targetUrl);
+      }
     } catch (_) {}
     renderDetailedCompanyAnalysis(stock, shouldScroll);
   }
 
   function closeCompanyAnalysis() {
+    activeCompanyData = null;
     stopCompanyVoiceOverview();
     stopCompanyDelayedAutoRefresh();
     if (typeof cleanupCompanyJumpTabs === "function") {
@@ -558,7 +568,7 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     }
     try {
-      history.pushState({}, "", "index.html");
+      history.replaceState({}, "", "index.html");
     } catch (_) {}
   }
 
@@ -4735,8 +4745,10 @@ document.addEventListener("DOMContentLoaded", function () {
         }
       });
 
-      // Keyboard handler: collapse ratio information box when Escape is pressed
-      stockResult.addEventListener("keydown", function (e) {
+      // Keyboard handler: collapse ratio information box or close stock analysis when Escape is pressed
+      if (!stockResult.dataset.escBound) {
+        stockResult.dataset.escBound = "1";
+        stockResult.addEventListener("keydown", function (e) {
         if (e.key === "Escape" || e.key === "Esc") {
           const openPeerList = stockResult.querySelector(".peer-compare-listbox:not([hidden])");
           if (openPeerList) {
@@ -4775,9 +4787,11 @@ document.addEventListener("DOMContentLoaded", function () {
             }
           }
           e.preventDefault();
+          e.stopPropagation();
           closeCompanyAnalysis();
         }
       });
+      }
     }
 
     // NSE / BSE Exchange Switcher state (declared before applyVerifiedProfileToView)
@@ -6844,17 +6858,20 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         return;
       }
+      e.preventDefault();
+      e.stopPropagation();
       closeCompanyAnalysis();
     }
   });
 
   // Browser navigation history: popstate syncs stock search view
-  window.addEventListener("popstate", function (e) {
+  window.addEventListener("popstate", function () {
     const p = new URLSearchParams(window.location.search);
     const sym = p.get("symbol") || p.get("stock");
     if (sym) {
-      performSearch(sym, false);
+      performSearch(sym, false, { pushHistory: false });
     } else if (stockResult && !stockResult.hidden) {
+      activeCompanyData = null;
       if (window._stocks360IsSpeakingCompany) {
         stopCompanyVoiceOverview();
       }
@@ -6867,7 +6884,11 @@ document.addEventListener("DOMContentLoaded", function () {
       stockResult.style.display = "none";
       stockResult.innerHTML = "";
       setHomeMainNavVisible(true);
-      if (searchInput) searchInput.value = "";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (searchInput) {
+        searchInput.value = "";
+        try { searchInput.focus({ preventScroll: true }); } catch (_) { searchInput.focus(); }
+      }
     }
   });
 });
