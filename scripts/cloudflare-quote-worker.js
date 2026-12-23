@@ -3361,23 +3361,26 @@ async function tryFetchGiftNiftyQuote() {
   }
 }
 
-async function tryFetchMcxCommodityQuote(rawSym) {
+const TV_PRIMARY_QUOTES = {
+  '^NSEI': { tv: 'NSE:NIFTY', ex: 'INDEX' },
+  '^BSESN': { tv: 'BSE:SENSEX', ex: 'INDEX' },
+  '^NSEBANK': { tv: 'NSE:BANKNIFTY', ex: 'INDEX' },
+  '^INDIAVIX': { tv: 'NSE:INDIAVIX', ex: 'INDEX' },
+  'INR=X': { tv: 'FX_IDC:USDINR', ex: 'FX' },
+  'BZ=F': { tv: 'TVC:UKOIL', ex: 'COMMODITY' },
+};
+
+async function tryFetchTradingViewQuote(tvTicker, symbolOut, exchangeOut, scanType = 'global') {
   try {
-    const cleanSym = String(rawSym || '').toUpperCase().replace(/^MCX:/, '').trim();
-    const ticker = cleanSym === 'GOLD1!' || cleanSym === 'GOLD'
-      ? 'MCX:GOLD1!'
-      : cleanSym === 'SILVER1!' || cleanSym === 'SILVER'
-      ? 'MCX:SILVER1!'
-      : `MCX:${cleanSym}`;
-    const res = await fetch('https://scanner.tradingview.com/futures/scan', {
+    const res = await fetch(`https://scanner.tradingview.com/${scanType}/scan`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
       },
       body: JSON.stringify({
-        symbols: { tickers: [ticker], query: { types: [] } },
-        columns: ['close', 'change', 'change_abs', 'open', 'high', 'low', 'volume', 'price_52_week_high', 'price_52_week_low']
+        symbols: { tickers: [tvTicker], query: { types: [] } },
+        columns: ['close', 'change', 'change_abs', 'open', 'high', 'low', 'volume', 'price_52_week_high', 'price_52_week_low', 'time']
       })
     });
     if (!res.ok) return { ok: false };
@@ -3395,6 +3398,7 @@ async function tryFetchMcxCommodityQuote(rawSym) {
     const volume = typeof row[6] === 'number' && Number.isFinite(row[6]) ? Math.round(row[6]) : 0;
     const high52 = typeof row[7] === 'number' && Number.isFinite(row[7]) ? Number(row[7].toFixed(2)) : null;
     const low52 = typeof row[8] === 'number' && Number.isFinite(row[8]) ? Number(row[8].toFixed(2)) : null;
+    const tvTime = typeof row[9] === 'number' && row[9] > 0 ? row[9] : Math.floor(Date.now() / 1000);
     const dayChange = Number((cmp - prevClose).toFixed(2));
     const dayChangePct = typeof row[1] === 'number' && Number.isFinite(row[1])
       ? Number(row[1].toFixed(2))
@@ -3403,8 +3407,8 @@ async function tryFetchMcxCommodityQuote(rawSym) {
     return {
       ok: true,
       payload: {
-        symbol: ticker.replace(/^MCX:/, ''),
-        exchange: 'MCX',
+        symbol: symbolOut,
+        exchange: exchangeOut,
         cmp,
         dayOpen,
         dayHigh,
@@ -3417,13 +3421,23 @@ async function tryFetchMcxCommodityQuote(rawSym) {
         dayChangePct,
         isGain: dayChange >= 0,
         delayedMinutes: 15,
-        marketTime: Math.floor(Date.now() / 1000),
+        marketTime: tvTime,
         timestamp: Date.now()
       }
     };
   } catch (_) {
     return { ok: false };
   }
+}
+
+async function tryFetchMcxCommodityQuote(rawSym) {
+  const cleanSym = String(rawSym || '').toUpperCase().replace(/^MCX:/, '').trim();
+  const ticker = cleanSym === 'GOLD1!' || cleanSym === 'GOLD'
+    ? 'MCX:GOLD1!'
+    : cleanSym === 'SILVER1!' || cleanSym === 'SILVER'
+    ? 'MCX:SILVER1!'
+    : `MCX:${cleanSym}`;
+  return tryFetchTradingViewQuote(ticker, ticker.replace(/^MCX:/, ''), 'MCX', 'futures');
 }
 
 async function resolveQuotePayload(rawSym, exchange, bseCode) {
@@ -3434,6 +3448,13 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
   if (exchange === 'MCX' || rawSym.startsWith('MCX:')) {
     const mcxAttempt = await tryFetchMcxCommodityQuote(rawSym);
     return mcxAttempt.ok ? mcxAttempt : { ok: false, saw404Equivalent: false };
+  }
+  const tvMapped = TV_PRIMARY_QUOTES[String(rawSym || '').toUpperCase()];
+  if (tvMapped) {
+    const tvAttempt = await tryFetchTradingViewQuote(tvMapped.tv, rawSym, tvMapped.ex, 'global');
+    if (tvAttempt.ok) {
+      return tvAttempt;
+    }
   }
 
   const tickerCandidates = buildTickerCandidates(rawSym, exchange, bseCode);
