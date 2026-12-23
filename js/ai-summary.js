@@ -199,9 +199,10 @@
       </div>
       ${bulletsHtml ? `<h2 style="font-size:1.05rem; color:#0f172a; margin:0 0 8px 0;">Key Takeaways</h2><ul style="margin:0 0 16px 20px; padding:0; color:#0f172a; font-size:0.95rem;">${bulletsHtml}</ul>` : ""}
       ${sectionBlock("Business Overview", data.businessOverview)}
-      ${sectionBlock("Objects of the Issue", data.objectsOfIssue)}
+      ${sectionBlock("Issue Details & Objects of the Issue", data.issueDetails || data.objectsOfIssue)}
       ${sectionBlock("Financials & Valuation", data.financialsAnalysis || data.financialSnapshot)}
-      ${sectionBlock("Peer Comparison", data.peerComparison)}
+      ${sectionBlock("Peer Comparison & Valuation", data.peerValuation || data.peerComparison)}
+      ${sectionBlock("Key Strengths", data.strengths)}
       ${sectionBlock("Key Risks", data.keyRisks || data.risks)}
     `;
 
