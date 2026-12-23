@@ -6128,12 +6128,9 @@ document.addEventListener("DOMContentLoaded", function () {
     return entry;
   }
 
-  function preloadCompanyVoiceOverview(stock) {
+  function preloadCompanyVoiceOverview() {
     try {
-      const narration = getAboutCompanyNarration(stock);
-      const trimmed = String(narration || "").trim().slice(0, 4500);
-      if (!trimmed || typeof fetch !== "function" || typeof URL === "undefined" || !URL.createObjectURL) return;
-      getTtsBlobEntry(trimmed).promise.catch(() => {});
+      warmUpLocalVoice();
     } catch (_) {}
   }
 
@@ -6258,8 +6255,12 @@ document.addEventListener("DOMContentLoaded", function () {
     const sessionId = (window._stocks360SpeechSessionId || 0) + 1;
     window._stocks360SpeechSessionId = sessionId;
 
-    // Play Google Cloud en-IN-Neural2-A MP3 via Worker proxy (falls back to browser speech if offline/error)
-    playCloudNeuralVoice(narration, sessionId);
+    // Use device-native Browser TTS directly (no Cloudflare TTS network delay)
+    const started = playBrowserSpeechFallback(narration, sessionId);
+    if (!started) {
+      window._stocks360IsSpeakingCompany = false;
+      resetListenButtonUI();
+    }
   }
 
   function initRangeHighLowSection(stock, getActiveExch) {
