@@ -1351,6 +1351,233 @@ export default {
     }
 
     // -------------------------------------------------------------
+    // RAZORPAY SUBSCRIPTION CHECKOUT, VERIFICATION & WEBHOOK
+    // -------------------------------------------------------------
+    async function hmacSha256Hex(secret, message) {
+      const enc = new TextEncoder();
+      const key = await crypto.subtle.importKey(
+        'raw',
+        enc.encode(secret),
+        { name: 'HMAC', hash: 'SHA-256' },
+        false,
+        ['sign']
+      );
+      const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message));
+      return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function timingSafeEqualHex(a, b) {
+      if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+      let diff = 0;
+      for (let i = 0; i < a.length; i++) {
+        diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+      }
+      return diff === 0;
+    }
+
+    async function activateProInKv(kv, uid, email, details) {
+      const nowMs = Date.now();
+      const record = {
+        uid,
+        email: email || '',
+        plan: 'pro',
+        status: 'active',
+        amountInr: 963,
+        mode: details.mode || 'test',
+        orderId: details.orderId || '',
+        paymentId: details.paymentId || '',
+        source: details.source || 'verify',
+        activatedAt: new Date(nowMs).toISOString(),
+        expiresAt: new Date(nowMs + 365 * 24 * 60 * 60 * 1000).toISOString()
+      };
+      await kv.put(`sub:user:${uid}`, JSON.stringify(record));
+      return record;
+    }
+
+    if (url.pathname === '/api/subscription-status' && request.method === 'GET') {
+      const user = await verifyFirebaseUser(request);
+      if (!user) {
+        return new Response(JSON.stringify({ active: false, error: 'Authentication required' }), {
+          status: 401,
+          headers: { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+        });
+      }
+      const kv = env && env.TTS_AUDIO_KV;
+      if (!kv) {
+        return new Response(JSON.stringify({ active: false, error: 'KV not configured' }), {
+          status: 500,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      const raw = await kv.get(`sub:user:${user.uid}`);
+      let sub = null;
+      try { sub = raw ? JSON.parse(raw) : null; } catch (_) {}
+      const active = Boolean(sub && sub.status === 'active' && (!sub.expiresAt || Date.parse(sub.expiresAt) > Date.now()));
+      return new Response(JSON.stringify({ active, subscription: sub }), {
+        status: 200,
+        headers: { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+      });
+    }
+
+    if (url.pathname === '/api/razorpay-order' && request.method === 'POST') {
+      const user = await verifyFirebaseUser(request);
+      if (!user) {
+        return new Response(JSON.stringify({ error: 'Authentication required' }), {
+          status: 401,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      if (user.email !== ADMIN_EMAIL) {
+        return new Response(JSON.stringify({ error: 'Razorpay checkout is currently in Admin Test Mode only' }), {
+          status: 403,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      const keyId = env && env.RAZORPAY_KEY_ID ? env.RAZORPAY_KEY_ID.trim() : '';
+      const keySecret = env && env.RAZORPAY_KEY_SECRET ? env.RAZORPAY_KEY_SECRET.trim() : '';
+      if (!keyId || !keySecret) {
+        return new Response(JSON.stringify({ error: 'Razorpay credentials not configured on Worker' }), {
+          status: 500,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      try {
+        const auth = btoa(`${keyId}:${keySecret}`);
+        const receipt = `s360_${String(user.uid).slice(0, 12)}_${Date.now()}`.slice(0, 40);
+        const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
+          method: 'POST',
+          headers: {
+            Authorization: `Basic ${auth}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            amount: 96300,
+            currency: 'INR',
+            receipt,
+            notes: { uid: user.uid, email: user.email || '', plan: 'pro_annual' }
+          })
+        });
+        const rzpData = await rzpRes.json().catch(() => ({}));
+        if (!rzpRes.ok || !rzpData.id) {
+          return new Response(JSON.stringify({ error: rzpData?.error?.description || 'Failed to create Razorpay order' }), {
+            status: 502,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+        return new Response(JSON.stringify({
+          ok: true,
+          keyId,
+          orderId: rzpData.id,
+          amount: rzpData.amount,
+          currency: rzpData.currency,
+          mode: keyId.startsWith('rzp_live_') ? 'live' : 'test'
+        }), {
+          status: 200,
+          headers: { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ error: String((err && err.message) || err) }), {
+          status: 500,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+    }
+
+    if (url.pathname === '/api/razorpay-verify' && request.method === 'POST') {
+      const user = await verifyFirebaseUser(request);
+      if (!user) {
+        return new Response(JSON.stringify({ error: 'Authentication required' }), {
+          status: 401,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      if (user.email !== ADMIN_EMAIL) {
+        return new Response(JSON.stringify({ error: 'Razorpay checkout is currently in Admin Test Mode only' }), {
+          status: 403,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      const keyId = env && env.RAZORPAY_KEY_ID ? env.RAZORPAY_KEY_ID.trim() : '';
+      const keySecret = env && env.RAZORPAY_KEY_SECRET ? env.RAZORPAY_KEY_SECRET.trim() : '';
+      const kv = env && env.TTS_AUDIO_KV;
+      if (!keySecret || !kv) {
+        return new Response(JSON.stringify({ error: 'Worker Razorpay/KV configuration missing' }), {
+          status: 500,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      const body = await request.json().catch(() => ({}));
+      const orderId = String(body.razorpay_order_id || '').trim();
+      const paymentId = String(body.razorpay_payment_id || '').trim();
+      const signature = String(body.razorpay_signature || '').trim().toLowerCase();
+      if (!orderId || !paymentId || !signature) {
+        return new Response(JSON.stringify({ error: 'Missing Razorpay payment verification fields' }), {
+          status: 400,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      const expected = await hmacSha256Hex(keySecret, `${orderId}|${paymentId}`);
+      if (!timingSafeEqualHex(expected, signature)) {
+        return new Response(JSON.stringify({ error: 'Invalid Razorpay payment signature' }), {
+          status: 400,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      const record = await activateProInKv(kv, user.uid, user.email, {
+        orderId,
+        paymentId,
+        mode: keyId.startsWith('rzp_live_') ? 'live' : 'test',
+        source: 'checkout_verify'
+      });
+      return new Response(JSON.stringify({ ok: true, active: true, subscription: record }), {
+        status: 200,
+        headers: { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+      });
+    }
+
+    if (url.pathname === '/api/razorpay-webhook' && request.method === 'POST') {
+      const webhookSecret = env && env.RAZORPAY_WEBHOOK_SECRET ? env.RAZORPAY_WEBHOOK_SECRET.trim() : '';
+      const kv = env && env.TTS_AUDIO_KV;
+      if (!webhookSecret || !kv) {
+        return new Response(JSON.stringify({ error: 'Webhook secret or KV not configured' }), {
+          status: 500,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      const rawBody = await request.text();
+      const sig = String(request.headers.get('X-Razorpay-Signature') || '').trim().toLowerCase();
+      const expected = await hmacSha256Hex(webhookSecret, rawBody);
+      if (!sig || !timingSafeEqualHex(expected, sig)) {
+        return new Response(JSON.stringify({ error: 'Invalid webhook signature' }), {
+          status: 401,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      const eventPayload = JSON.parse(rawBody || '{}');
+      const evt = String(eventPayload.event || '');
+      if (evt === 'payment.captured' || evt === 'order.paid') {
+        const payEntity = eventPayload?.payload?.payment?.entity || {};
+        const ordEntity = eventPayload?.payload?.order?.entity || {};
+        const notes = payEntity.notes || ordEntity.notes || {};
+        const uid = String(notes.uid || '').trim();
+        const email = String(notes.email || payEntity.email || '').trim();
+        if (uid) {
+          const keyId = env && env.RAZORPAY_KEY_ID ? env.RAZORPAY_KEY_ID.trim() : '';
+          await activateProInKv(kv, uid, email, {
+            orderId: String(payEntity.order_id || ordEntity.id || ''),
+            paymentId: String(payEntity.id || ''),
+            mode: keyId.startsWith('rzp_live_') ? 'live' : 'test',
+            source: `webhook_${evt}`
+          });
+        }
+      }
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { ...headers, 'Content-Type': 'application/json' }
+      });
+    }
+
+    // -------------------------------------------------------------
     // SECURE CLOUD TEXT-TO-SPEECH PROXY (en-IN-Neural2 MP3)
     // -------------------------------------------------------------
     if (url.pathname === '/api/tts') {

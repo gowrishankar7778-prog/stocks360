@@ -45,8 +45,9 @@
           </ul>
 
           <div id="admin-pro-checkout-box" class="admin-only-payment-nav" hidden style="margin-top:20px; padding-top:16px; border-top:1px solid #e2e8f0;">
-            <p style="font-size:0.9rem; color:#1e40af; font-weight:600;">Admin Preview Mode: Razorpay Checkout integration will be wired here in Phase 2 &amp; 3.</p>
-            <button type="button" id="btn-admin-upgrade-pro" class="btn-primary" disabled style="opacity:0.7; cursor:not-allowed;">Upgrade to Pro — ₹963/year (Pending Razorpay Keys)</button>
+            <p style="font-size:0.9rem; color:#1e40af; font-weight:600; margin-bottom:10px;">Admin Preview Mode: Razorpay Test Checkout is active for Admin testing.</p>
+            <button type="button" id="btn-admin-upgrade-pro" class="btn-primary">Upgrade to Pro — ₹963/year (Test Mode)</button>
+            <p id="admin-pro-status" role="status" aria-live="polite" style="margin-top:10px; font-size:0.88rem; font-weight:600;"></p>
           </div>
         </div>
 
@@ -81,5 +82,7 @@
   <script src="js/firebase-config.js?v=101"></script>
   <script src="js/auth.js?v=108"></script>
   <script src="js/accessibility.js?v=102"></script>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <script src="js/pricing.js?v=1"></script>
 </body>
 </html>
