@@ -5066,7 +5066,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         'Contrast institutional/global positioning against domestic sector rotation and broader-market breadth, varying sentence openings across every paragraph.',
         'Open with the sharpest market-moving catalyst or level shift of the session before weaving in index moves, breadth, and cross-asset cues.'
       ];
-      const pulseStyleHint = `\nEditorial Style for Today: ${pulseStyleAngles[pulseDaySeed % pulseStyleAngles.length]} Never repeat identical opening phrasing across days.`;
+      const pulseStyleHint = `\nEditorial Style for Today: ${pulseStyleAngles[pulseDaySeed % pulseStyleAngles.length]} Never repeat identical opening phrasing across days.\nVIX RULE: Do NOT mention India VIX routinely; mention India VIX ONLY when it shows a strong movement (e.g., >=4% spike/drop or sharp volatility shift) that meaningfully supports the market move.`;
       const proportionalRule = '\nBe proportional to actual substance: keep quiet sessions tight and concise, and expand naturally only when multiple verified catalysts or filings warrant it.' + pulseStyleHint;
 
       // Primary: Gemini with Google Search Grounding (with Cloudflare 70B/8B automatic fallback)
