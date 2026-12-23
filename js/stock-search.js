@@ -3997,8 +3997,14 @@ document.addEventListener("DOMContentLoaded", function () {
   function bindConcallSummaryActions(containerEl, summary, ctx) {
     if (!containerEl || !summary) return;
     const copyBtn = containerEl.querySelector(".btn-concall-copy");
+    const listenBtn = containerEl.querySelector(".btn-concall-listen");
     const pdfBtn = containerEl.querySelector(".btn-concall-pdf");
     const statusEl = containerEl.querySelector(".concall-action-status");
+
+    if (listenBtn && ctx && ctx.stock && ctx.item) {
+      listenBtn.dataset.restLabel = "Listen";
+      listenBtn.addEventListener("click", () => playConcallSummaryVoice(ctx.stock, ctx.item, listenBtn));
+    }
 
     if (copyBtn) {
       copyBtn.addEventListener("click", async () => {
@@ -4057,10 +4063,11 @@ document.addEventListener("DOMContentLoaded", function () {
         <strong style="color:#0f172a; font-size:0.95rem;">${escapeHtml(summary.headline || "Concall Summary")}</strong>
         <span style="padding:2px 8px; border-radius:999px; font-size:0.78rem; font-weight:700; ${badgeColor}">${escapeHtml(sentiment)} Tone</span>
       </div>
-      <div class="concall-summary-actions" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 10px 0;">
+      <div class="concall-summary-actions" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; margin:0 0 10px 0;">
+        <span class="concall-action-status" role="status" aria-live="polite" style="font-size:0.8rem; color:#15803d; font-weight:600; margin-right:auto;"></span>
         <button type="button" class="btn-concall-copy" style="background:#f8fafc; color:#0f172a; border:1px solid #cbd5e1; border-radius:6px; padding:5px 11px; font-size:0.82rem; font-weight:700; cursor:pointer;">Copy AI Summary</button>
+        <button type="button" class="btn-concall-listen concall-listen-btn" aria-pressed="false" style="background:#f0f9ff; color:#0369a1; border:1px solid #bae6fd; border-radius:6px; padding:5px 11px; font-size:0.82rem; font-weight:700; cursor:pointer;">Listen</button>
         <button type="button" class="btn-concall-pdf" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; border-radius:6px; padding:5px 11px; font-size:0.82rem; font-weight:700; cursor:pointer;">Download PDF</button>
-        <span class="concall-action-status" role="status" aria-live="polite" style="font-size:0.8rem; color:#15803d; font-weight:600;"></span>
       </div>
       ${takeaways ? `<div style="margin-bottom:8px;"><div style="font-weight:700; color:#1e293b; margin-bottom:4px;">Key Takeaways</div><ul style="margin:0; padding-left:18px;">${takeaways}</ul></div>` : ""}
       ${summary.guidance ? `<div style="margin-bottom:8px;"><span style="font-weight:700; color:#1e293b;">Management Outlook:</span> ${escapeHtml(summary.guidance)}</div>` : ""}
@@ -5293,7 +5300,9 @@ document.addEventListener("DOMContentLoaded", function () {
                 bindConcallSummaryActions(bodyEl, summary, {
                   symbol: stock.symbol,
                   quarter: (item && item.quarter) || "Latest",
-                  date: (item && item.date) || ""
+                  date: (item && item.date) || "",
+                  stock,
+                  item
                 });
               })
               .catch((err) => {
@@ -5386,10 +5395,7 @@ document.addEventListener("DOMContentLoaded", function () {
                   <button type="button" id="btn-close-concall-summary-modal" aria-label="Close Concall Summary" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#334155; border-radius:8px; padding:6px 12px; font-weight:700; cursor:pointer;">Close</button>
                 </div>
                 <div style="font-size:0.9rem; color:#334155; line-height:1.55;">${bodyHtml}</div>
-                <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-top:16px; padding-top:12px; border-top:1px solid #e2e8f0;">
-                  <button type="button" id="btn-modal-listen-concall" class="concall-listen-btn" aria-pressed="false" style="background:#f0f9ff; color:#0369a1; border:1px solid #bae6fd; border-radius:8px; padding:7px 14px; font-size:0.85rem; font-weight:700; cursor:pointer;">Listen</button>
-                  ${pdfHref ? `<a href="${escapeHtml(pdfHref)}" target="_blank" rel="noopener noreferrer" style="color:#1d4ed8; font-weight:700; font-size:0.86rem; text-decoration:none;">Open Official PDF &rarr;</a>` : ""}
-                </div>
+                ${pdfHref ? `<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:10px; margin-top:16px; padding-top:12px; border-top:1px solid #e2e8f0;"><a href="${escapeHtml(pdfHref)}" target="_blank" rel="noopener noreferrer" style="color:#1d4ed8; font-weight:700; font-size:0.86rem; text-decoration:none;">Open Official PDF &rarr;</a></div>` : ""}
               </div>
             `;
             const closeBtn = document.getElementById("btn-close-concall-summary-modal");
@@ -5399,11 +5405,6 @@ document.addEventListener("DOMContentLoaded", function () {
                 closeConcallSummaryModal(true);
               });
               closeBtn.focus();
-            }
-            const listenBtn = document.getElementById("btn-modal-listen-concall");
-            if (listenBtn) {
-              listenBtn.dataset.restLabel = "Listen";
-              listenBtn.addEventListener("click", () => playConcallSummaryVoice(stock, latestItem, listenBtn));
             }
           };
 
@@ -5416,7 +5417,9 @@ document.addEventListener("DOMContentLoaded", function () {
                 bindConcallSummaryActions(concallModal, summary, {
                   symbol: stock.symbol,
                   quarter: quarterLabel,
-                  date: latestItem.date || ""
+                  date: latestItem.date || "",
+                  stock,
+                  item: latestItem
                 });
               }
             })
