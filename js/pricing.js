@@ -71,6 +71,9 @@
         throw new Error(orderData.error || "Could not create Razorpay order");
       }
 
+      const selectedMethodEl = document.querySelector('input[name="rzp_pay_method"]:checked');
+      const chosenMethod = selectedMethodEl ? selectedMethodEl.value : "upi";
+
       const user = firebase.auth().currentUser;
       const rzp = new window.Razorpay({
         key: orderData.keyId,
@@ -79,6 +82,21 @@
         name: "Stocks 360",
         description: "Annual Pro Plan (Test Mode)",
         order_id: orderData.orderId,
+        method: chosenMethod,
+        config: {
+          display: {
+            blocks: {
+              selected: {
+                name: chosenMethod === "upi" ? "Pay via UPI" : (chosenMethod === "card" ? "Pay via Card" : "Pay via NetBanking"),
+                instruments: [{ method: chosenMethod }]
+              }
+            },
+            sequence: ["block.selected"],
+            preferences: {
+              show_default_blocks: false
+            }
+          }
+        },
         prefill: {
           email: (user && user.email) || ""
         },
@@ -104,6 +122,7 @@
             setStatus((vErr && vErr.message) || "Verification failed.", true);
           } finally {
             btn.disabled = false;
+            btn.focus();
           }
         },
         modal: {
@@ -111,6 +130,7 @@
             btn.disabled = false;
             btn.textContent = origText;
             setStatus("Checkout closed before payment.", true);
+            btn.focus();
           }
         }
       });

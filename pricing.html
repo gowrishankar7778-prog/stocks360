@@ -45,7 +45,24 @@
           </ul>
 
           <div id="admin-pro-checkout-box" class="admin-only-payment-nav" hidden style="margin-top:20px; padding-top:16px; border-top:1px solid #e2e8f0;">
-            <p style="font-size:0.9rem; color:#1e40af; font-weight:600; margin-bottom:10px;">Admin Preview Mode: Razorpay Test Checkout is active for Admin testing.</p>
+            <p style="font-size:0.9rem; color:#1e40af; font-weight:600; margin-bottom:12px;">Admin Preview Mode: Razorpay Test Checkout is active for Admin testing.</p>
+            <fieldset style="border:1px solid #cbd5e1; border-radius:8px; padding:12px 14px; margin:0 0 14px 0; background:#f8fafc;">
+              <legend style="font-size:0.88rem; font-weight:700; color:#0f172a; padding:0 6px;">Select Payment Method</legend>
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <label style="display:flex; align-items:center; gap:8px; font-size:0.9rem; color:#0f172a; cursor:pointer;">
+                  <input type="radio" name="rzp_pay_method" value="upi" checked>
+                  <span><strong>UPI</strong> — Pay by UPI ID or Dynamic QR</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:8px; font-size:0.9rem; color:#0f172a; cursor:pointer;">
+                  <input type="radio" name="rzp_pay_method" value="card">
+                  <span><strong>Debit / Credit Card</strong> — Visa, Mastercard, RuPay</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:8px; font-size:0.9rem; color:#0f172a; cursor:pointer;">
+                  <input type="radio" name="rzp_pay_method" value="netbanking">
+                  <span><strong>NetBanking</strong> — All major banks</span>
+                </label>
+              </div>
+            </fieldset>
             <button type="button" id="btn-admin-upgrade-pro" class="btn-primary">Upgrade to Pro — ₹963/year (Test Mode)</button>
             <p id="admin-pro-status" role="status" aria-live="polite" style="margin-top:10px; font-size:0.88rem; font-weight:600;"></p>
           </div>
@@ -83,6 +100,6 @@
   <script src="js/auth.js?v=108"></script>
   <script src="js/accessibility.js?v=102"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
-  <script src="js/pricing.js?v=1"></script>
+  <script src="js/pricing.js?v=2"></script>
 </body>
 </html>
