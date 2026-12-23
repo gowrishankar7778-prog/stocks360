@@ -5060,7 +5060,14 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
             ? (eventDensityScore >= 2 ? 3600 : 3200)
             : (eventDensityScore >= 2 ? 3200 : 2800))
           : (eventDensityScore >= 2 ? 2400 : 2000));
-      const proportionalRule = '\nBe proportional to actual substance: keep quiet sessions tight and concise, and expand naturally only when multiple verified catalysts or filings warrant it.';
+      const pulseDaySeed = Number(String(istInfo.eodDateKey || '').replace(/-/g, '')) || new Date().getUTCDate();
+      const pulseStyleAngles = [
+        'Lead with the primary macro, FII/DII, or sectoral driver rather than repeating generic "Indian benchmark indices..." boilerplate.',
+        'Contrast institutional/global positioning against domestic sector rotation and broader-market breadth, varying sentence openings across every paragraph.',
+        'Open with the sharpest market-moving catalyst or level shift of the session before weaving in index moves, breadth, and cross-asset cues.'
+      ];
+      const pulseStyleHint = `\nEditorial Style for Today: ${pulseStyleAngles[pulseDaySeed % pulseStyleAngles.length]} Never repeat identical opening phrasing across days.`;
+      const proportionalRule = '\nBe proportional to actual substance: keep quiet sessions tight and concise, and expand naturally only when multiple verified catalysts or filings warrant it.' + pulseStyleHint;
 
       // Primary: Gemini with Google Search Grounding (with Cloudflare 70B/8B automatic fallback)
       if (env && env.GEMINI_API_KEY) {
@@ -5078,7 +5085,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           try {
             const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
             const budgets = (mode === 'morning' || mode === 'eod')
-              ? [Math.max(aiMaxTokens, 3600), 5200]
+              ? [Math.max(aiMaxTokens, 4400), 5400]
               : [aiMaxTokens, Math.min(4800, aiMaxTokens + 800)];
             for (const gBudget of budgets) {
               const gRes = await fetch(gUrl, {
@@ -5249,7 +5256,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
               if (!adminChatId) return;
 
               const label = mode === 'morning' ? 'Morning Market Outlook' : 'Market Snapshot';
-              const topIdx = (indexRows || [])
+              const topIdxRows = (indexRows || [])
                 .filter((r) => r && /^(?:NIFTY 50|NIFTY BANK|(?:BSE )?SENSEX)$/i.test(String(r.name || '').trim()))
                 .map((r) => {
                   const px = Number(r.last !== undefined ? r.last : r.price);
@@ -5257,8 +5264,18 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
                   const pxStr = Number.isFinite(px) ? px.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '--';
                   const pctStr = Number.isFinite(pct) ? `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%` : '--';
                   return `• ${r.name}: ${pxStr} (${pctStr})`;
-                })
-                .join('\n');
+                });
+              if (mode === 'morning' && giftRes && giftRes.ok && giftRes.payload) {
+                const gPx = Number(giftRes.payload.cmp);
+                const gPct = Number(giftRes.payload.dayChangePct);
+                if (Number.isFinite(gPx)) {
+                  topIdxRows.push(`• GIFT Nifty: ${gPx.toLocaleString('en-IN', { maximumFractionDigits: 2 })} (${Number.isFinite(gPct) ? `${gPct >= 0 ? '+' : ''}${gPct.toFixed(2)}%` : '--'})`);
+                }
+              }
+              const topIdx = topIdxRows.join('\n');
+              const breadthLine = (mode === 'eod' && adv !== '--' && dec !== '--')
+                ? `Breadth: ${adv} Adv / ${dec} Dec`
+                : '';
 
               const rawText = String(finalOut.analysis || '')
                 .replace(/\r/g, '\n')
@@ -5269,16 +5286,21 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
                 .map((s) => s.replace(/\s+/g, ' ').trim())
                 .filter((s) => s.length >= 25);
               const keyPoints = candidateSentences
-                .slice(0, 4)
-                .map((s) => `• ${s.length > 180 ? s.slice(0, 177).replace(/\s+\S*$/, '') + '...' : s}`)
+                .slice(0, 5)
+                .map((s) => `• ${s.length > 240 ? s.slice(0, 237).replace(/\s+\S*$/, '') + '...' : s}`)
                 .join('\n');
+
+              const watchLines = (mode === 'morning' && Array.isArray(finalOut.stocksToWatch) && finalOut.stocksToWatch.length > 0)
+                ? finalOut.stocksToWatch.slice(0, 4).map((w) => `• ${w.symbol}: ${String(w.note || '').slice(0, 140)}`).join('\n')
+                : '';
 
               const lines = [
                 `Stocks 360 AI — ${label}`,
                 finalOut.headline ? `\n${finalOut.headline}` : '',
-                finalOut.mood ? `Mood: ${finalOut.mood}` : '',
+                [finalOut.mood ? `Mood: ${finalOut.mood}` : '', breadthLine].filter(Boolean).join(' | '),
                 topIdx ? `\n${topIdx}` : '',
                 keyPoints ? `\nKey Points:\n${keyPoints}` : '',
+                watchLines ? `\nStocks to Watch:\n${watchLines}` : '',
                 `\nRead full ${label} & listen on Stocks 360:\nhttps://stocks360.web.app/market-mood.html#mm-dispatch`
               ].filter(Boolean);
 
