@@ -101,19 +101,10 @@
     return false;
   }
 
+  // Closing Market Snapshot is strictly official EOD so all 169 indices, circuits,
+  // 52-week lists, breadth, and FII/DII data always match a single closing session.
   function isIndianMarketHours() {
-    try {
-      const now = new Date();
-      const ist = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
-      const day = ist.getDay();
-      if (day === 0 || day === 6) return false;
-      const mins = ist.getHours() * 60 + ist.getMinutes();
-      if (mins < 555) return false; // Before 09:15 IST
-      if (isEodSyncedForToday()) return false; // Automated EOD workflow already synced today
-      return true;
-    } catch (_) {
-      return false;
-    }
+    return false;
   }
 
   const INDEX_YAHOO_MAP = {
