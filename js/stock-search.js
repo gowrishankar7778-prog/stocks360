@@ -4376,9 +4376,6 @@ document.addEventListener("DOMContentLoaded", function () {
                 <strong id="pp-low52" style="font-size:0.92rem; color:#dc2626;">₹ ${fmtPrice(low52)}</strong>
               </div>
             </div>
-            <p id="price-delayed-disclaimer" role="note" hidden style="margin:10px 0 0 0; font-size:0.78rem; color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:7px 11px;">
-              <strong>Note:</strong> Prices shown during market hours are delayed by 15 minutes and are provided strictly for informational and educational reference only.
-            </p>
           </section>
 
           <!-- DELIVERY & VOLUME -->
