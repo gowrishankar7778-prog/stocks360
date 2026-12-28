@@ -6128,6 +6128,19 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
   // Automated 15-minute cron warmer for key indices (09:15-15:45 IST), metals (09:00-23:55 IST),
   // and GIFT Nifty (Mon-Fri 06:30-15:40 & 16:05-23:59 IST, Tue-Sat 00:00-02:45 IST)
   async scheduled(event, env, ctx) {
+    const cronExpr = String((event && event.cron) || '').trim();
+    const CRON_STRIPS = '0,15,30,45 * * * *';
+    const CRON_PULSE = '1,16,31,46 * * * *';
+    const CRON_FILINGS = '2,17,32,47 * * * *';
+    const CRON_DEEP_IPO = '0 14 * * 1-5';
+    // Flip to true once Crons 2-4 are added to wrangler.toml so each cron runs strictly its own job
+    const DEDICATED_CRONS_ENABLED = false;
+
+    const runStripsTick = !DEDICATED_CRONS_ENABLED || cronExpr === CRON_STRIPS;
+    const runPulseTick = !DEDICATED_CRONS_ENABLED || cronExpr === CRON_PULSE;
+    const runFilingsTick = !DEDICATED_CRONS_ENABLED || cronExpr === CRON_FILINGS;
+    const runDeepIpoTick = !DEDICATED_CRONS_ENABLED || cronExpr === CRON_DEEP_IPO;
+
     const now = Date.now();
     const roundedNow = Math.round(now / (15 * 60 * 1000)) * (15 * 60 * 1000);
     let wd = '';
@@ -6266,15 +6279,15 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
     } catch (_) {}
 
-    const shouldWarmIpo = !isWeekend && totalMins >= 585 && totalMins <= 1050;
+    const shouldWarmIpo = runStripsTick && !isWeekend && totalMins >= 585 && totalMins <= 1050;
     const isLive30mTick = totalMins >= 552 && totalMins <= 950 && ((min >= 12 && min <= 22) || (min >= 42 && min <= 52));
-    const shouldWarmAiPulse = !isWeekend && ((totalMins >= 390 && totalMins <= 405) || isLive30mTick || (totalMins >= 960 && totalMins <= 975) || (totalMins >= 1140 && totalMins <= 1155));
-    const shouldSendPreOpenDeepIpo = totalMins >= 1170 && totalMins <= 1185; // 7:30 PM IST
+    const shouldWarmAiPulse = runPulseTick && !isWeekend && ((totalMins >= 390 && totalMins <= 405) || isLive30mTick || (totalMins >= 960 && totalMins <= 975) || (totalMins >= 1140 && totalMins <= 1155));
+    const shouldSendPreOpenDeepIpo = runDeepIpoTick && totalMins >= 1170 && totalMins <= 1185; // 7:30 PM IST
 
-    if (warmList.length === 0 && !shouldWarmIpo && !shouldWarmAiPulse && !shouldSendPreOpenDeepIpo) return;
+    if (warmList.length === 0 && !shouldWarmIpo && !shouldWarmAiPulse && !shouldSendPreOpenDeepIpo && !runFilingsTick) return;
 
-    // On heavy AI cron ticks (6:30 AM Outlook, 4 PM/7 PM Snapshot, 7:30 PM Deep IPO), skip warmList quote fetches to stay well below Cloudflare Free 50-subrequest cap
-    const warmFetches = (shouldWarmAiPulse || shouldSendPreOpenDeepIpo)
+    // On heavy AI cron ticks (when combined mode is active), skip warmList quote fetches to stay well below Cloudflare Free 50-subrequest cap
+    const warmFetches = (!runStripsTick || (!DEDICATED_CRONS_ENABLED && (shouldWarmAiPulse || shouldSendPreOpenDeepIpo)))
       ? []
       : warmList.map((item) =>
           this.fetch(
@@ -6391,7 +6404,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       );
     }
 
-    if (!shouldWarmAiPulse && !shouldSendPreOpenDeepIpo) {
+    if (runFilingsTick && (DEDICATED_CRONS_ENABLED || (!shouldWarmAiPulse && !shouldSendPreOpenDeepIpo))) {
       warmFetches.push(runWatchlistFilingAlerts(env).catch(() => {}));
     }
 
