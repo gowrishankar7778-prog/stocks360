@@ -970,6 +970,39 @@ async function runWatchlistFilingAlerts(env, { windowMins = 20, forceSymbols = n
     } else {
       await env.TTS_AUDIO_KV.delete(queueKey).catch(() => {});
     }
+
+    if (matched.length > 0) {
+      try {
+        const histKey = 'wl:filing:history';
+        const existingHist = await env.TTS_AUDIO_KV.get(histKey, 'json').catch(() => null);
+        const histArr = Array.isArray(existingHist) ? existingHist : [];
+        const byUid = new Map();
+        for (const h of histArr) {
+          if (h && h.uid) byUid.set(h.uid, h);
+        }
+        const nowIso = new Date().toISOString();
+        for (const item of matched) {
+          if (!item || !item.uid) continue;
+          const prev = byUid.get(item.uid) || {};
+          byUid.set(item.uid, {
+            uid: item.uid,
+            symbol: String(item.symbol || prev.symbol || '').trim().toUpperCase(),
+            bseCode: String(item.bseCode || prev.bseCode || '').trim(),
+            company: String(item.company || prev.company || item.symbol || '').trim(),
+            title: String(item.title || prev.title || '').trim(),
+            category: String((item.classification && item.classification.category) || prev.category || '').trim(),
+            exchange: String(item.exchange || prev.exchange || '').trim(),
+            pdfUrl: String(item.pdfUrl || prev.pdfUrl || '').trim(),
+            announcedAt: String(item.announcedAt || prev.announcedAt || nowIso).trim(),
+            savedAt: prev.savedAt || nowIso
+          });
+        }
+        const mergedHist = Array.from(byUid.values())
+          .sort((a, b) => String(b.announcedAt || b.savedAt || '').localeCompare(String(a.announcedAt || a.savedAt || '')))
+          .slice(0, 2000);
+        await env.TTS_AUDIO_KV.put(histKey, JSON.stringify(mergedHist)).catch(() => {});
+      } catch (_) {}
+    }
   }
 
   return {
@@ -5877,6 +5910,46 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           headers: { ...headers, 'Content-Type': 'application/json' }
         });
       }
+    }
+
+    if (url.pathname === '/api/watchlist-filings' && request.method === 'GET') {
+      const user = await verifyFirebaseUser(request);
+      if (!user) {
+        return new Response(JSON.stringify({ error: 'Authentication required' }), {
+          status: 401,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+      const kv = env && env.TTS_AUDIO_KV;
+      if (!kv) {
+        return new Response(JSON.stringify({ ok: true, count: 0, filings: [] }), {
+          status: 200,
+          headers: { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+        });
+      }
+      const symbolsParam = (url.searchParams.get('symbols') || '').trim();
+      let trackedSet = null;
+      if (symbolsParam) {
+        trackedSet = new Set(symbolsParam.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean));
+      } else {
+        const storedWl = await kv.get(user.email === ADMIN_EMAIL ? 'wl:admin:symbols' : `wl:user:${user.uid}:symbols`, 'json').catch(() => null);
+        if (Array.isArray(storedWl) && storedWl.length > 0) {
+          trackedSet = new Set(storedWl.map((s) => String(s || '').trim().toUpperCase()).filter(Boolean));
+        }
+      }
+      const rawHist = await kv.get('wl:filing:history', 'json').catch(() => null);
+      const histArr = Array.isArray(rawHist) ? rawHist : [];
+      const filtered = trackedSet
+        ? histArr.filter((item) => {
+            const k1 = String((item && item.symbol) || '').trim().toUpperCase();
+            const k2 = String((item && item.bseCode) || '').trim().toUpperCase();
+            return (k1 && trackedSet.has(k1)) || (k2 && trackedSet.has(k2));
+          })
+        : [];
+      return new Response(JSON.stringify({ ok: true, count: filtered.length, filings: filtered }), {
+        status: 200,
+        headers: { ...headers, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+      });
     }
 
     if (url.pathname === '/api/watchlist-filings-scan') {
