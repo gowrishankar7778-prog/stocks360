@@ -6136,10 +6136,10 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
     // Flip to true once Crons 2-4 are added to wrangler.toml so each cron runs strictly its own job
     const DEDICATED_CRONS_ENABLED = false;
 
-    const runStripsTick = !DEDICATED_CRONS_ENABLED || cronExpr === CRON_STRIPS;
-    const runPulseTick = !DEDICATED_CRONS_ENABLED || cronExpr === CRON_PULSE;
-    const runFilingsTick = !DEDICATED_CRONS_ENABLED || cronExpr === CRON_FILINGS;
-    const runDeepIpoTick = !DEDICATED_CRONS_ENABLED || cronExpr === CRON_DEEP_IPO;
+    const runStripsTick = cronExpr === CRON_STRIPS || !cronExpr;
+    const runPulseTick = cronExpr === CRON_PULSE;
+    const runFilingsTick = cronExpr === CRON_STRIPS || !cronExpr;
+    const runDeepIpoTick = cronExpr === CRON_STRIPS || !cronExpr;
 
     const now = Date.now();
     const roundedNow = Math.round(now / (15 * 60 * 1000)) * (15 * 60 * 1000);
@@ -6286,8 +6286,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
 
     if (warmList.length === 0 && !shouldWarmIpo && !shouldWarmAiPulse && !shouldSendPreOpenDeepIpo && !runFilingsTick) return;
 
-    // On heavy AI cron ticks (when combined mode is active), skip warmList quote fetches to stay well below Cloudflare Free 50-subrequest cap
-    const warmFetches = (!runStripsTick || (!DEDICATED_CRONS_ENABLED && (shouldWarmAiPulse || shouldSendPreOpenDeepIpo)))
+    // Skip warmList quote fetches on non-strip ticks or when heavy Deep IPO runs on Cron 1
+    const warmFetches = (!runStripsTick || shouldSendPreOpenDeepIpo)
       ? []
       : warmList.map((item) =>
           this.fetch(
@@ -6404,7 +6404,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       );
     }
 
-    if (runFilingsTick && (DEDICATED_CRONS_ENABLED || (!shouldWarmAiPulse && !shouldSendPreOpenDeepIpo))) {
+    if (runFilingsTick && !shouldSendPreOpenDeepIpo) {
       warmFetches.push(runWatchlistFilingAlerts(env).catch(() => {}));
     }
 

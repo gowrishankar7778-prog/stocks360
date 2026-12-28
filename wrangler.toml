@@ -4,8 +4,8 @@ compatibility_date = "2024-11-01"
 workers_dev = true
 
 [triggers]
-# Cron 1: Strips & Live Quotes (0,15,30,45 * * * *)
-crons = ["0,15,30,45 * * * *"]
+# Cron 1: Strips & Live Quotes | Cron 2: Market AI Pulse (Outlook / Live / Snapshot)
+crons = ["0,15,30,45 * * * *", "1,16,31,46 * * * *"]
 
 [[kv_namespaces]]
 binding = "TTS_AUDIO_KV"
