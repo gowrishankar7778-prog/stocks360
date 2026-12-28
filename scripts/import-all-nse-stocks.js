@@ -64,8 +64,10 @@ async function runImport() {
   console.log(`Found ${existingStocks.length} existing stocks in ${sourcePath}.`);
 
   const existingMap = new Map();
+  const existingByIsin = new Map();
   existingStocks.forEach(s => {
     existingMap.set(s.symbol.toUpperCase(), s);
+    if (s.isin) existingByIsin.set(String(s.isin).trim().toUpperCase(), s);
   });
   console.log(`Found ${existingStocks.length} existing stocks with verified live market data.`);
 
@@ -82,7 +84,9 @@ async function runImport() {
   });
 
   // Now import every remaining equity security from the official NSE master list
+  // and upgrade any BSE-tagged dual-listed stock to 'NSE,BSE'
   let importedCount = 0;
+  let upgradedCount = 0;
   for (let i = 1; i < lines.length; i++) {
     const parts = lines[i].split(',').map(p => p.trim());
     if (parts.length < 3) continue;
@@ -90,14 +94,46 @@ async function runImport() {
     const symbol = parts[0];
     const companyName = parts[1];
     const series = parts[2];
-    const isin = parts[6] || '';
+    const isin = (parts[6] || '').trim().toUpperCase();
     const faceValue = Number(parts[7]) || 10;
 
     // Filter to active equity series
     if (series !== 'EQ' && series !== 'BE' && series !== 'BZ') continue;
-    if (!symbol || processedSymbols.has(symbol.toUpperCase())) continue;
+    if (!symbol) continue;
 
-    processedSymbols.add(symbol.toUpperCase());
+    const symUpper = symbol.toUpperCase();
+    const existing = existingMap.get(symUpper) || (isin ? existingByIsin.get(isin) : null);
+    if (existing) {
+      let changed = false;
+      if (existing.exchanges === 'BSE') {
+        existing.exchanges = 'NSE,BSE';
+        changed = true;
+      }
+      if (isin && !existing.isin) {
+        existing.isin = isin;
+        changed = true;
+      }
+      if (!existing.series && series) {
+        existing.series = series;
+        changed = true;
+      }
+      if (!existing.faceValue && faceValue) {
+        existing.faceValue = faceValue;
+        changed = true;
+      }
+      if (!existing.sector || existing.sector === 'Diversified Equities') {
+        const betterSector = detectSector(existing.name || companyName);
+        if (betterSector && betterSector !== 'Diversified Equities') {
+          existing.sector = betterSector;
+          changed = true;
+        }
+      }
+      if (changed) upgradedCount++;
+      continue;
+    }
+
+    if (processedSymbols.has(symUpper)) continue;
+    processedSymbols.add(symUpper);
 
     const newStock = {
       symbol: symbol,
@@ -136,10 +172,10 @@ async function runImport() {
     importedCount++;
   }
 
-  console.log(`Successfully merged ${importedCount} new NSE stocks! Total universe: ${mergedStocks.length} listed equities.`);
+  console.log(`Successfully merged ${importedCount} new NSE stocks and upgraded ${upgradedCount} dual-listed stocks! Total universe: ${mergedStocks.length} listed equities.`);
 
-  if (importedCount === 0) {
-    console.log('No new NSE listings to add. Existing files untouched.');
+  if (importedCount === 0 && upgradedCount === 0) {
+    console.log('No new NSE listings or exchange upgrades needed. Existing files untouched.');
     return;
   }
 

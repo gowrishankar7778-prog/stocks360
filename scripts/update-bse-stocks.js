@@ -413,6 +413,29 @@ async function runBseSync() {
     fs.writeFileSync(path.join(BSE_DIR, `${k}.json`), JSON.stringify(shardObj), 'utf8');
   }
 
+  // Keep data/bse/code-map.json updated with every active BSE code -> symbol mapping
+  const codeMapPath = path.join(BSE_DIR, 'code-map.json');
+  let codeMap = {};
+  try {
+    if (fs.existsSync(codeMapPath)) {
+      codeMap = JSON.parse(fs.readFileSync(codeMapPath, 'utf8')) || {};
+    }
+  } catch (_) {}
+  let codeMapChanged = false;
+  for (const s of stocks) {
+    if (s && s.bseCode && s.symbol) {
+      const codeKey = String(s.bseCode).trim();
+      const symVal = String(s.symbol).trim().toUpperCase();
+      if (codeKey && symVal && codeMap[codeKey] !== symVal) {
+        codeMap[codeKey] = symVal;
+        codeMapChanged = true;
+      }
+    }
+  }
+  if (codeMapChanged) {
+    fs.writeFileSync(codeMapPath, JSON.stringify(codeMap), 'utf8');
+  }
+
   console.log(`✓ Dual-listed NSE+BSE matched by ISIN: ${dualMatched}`);
   console.log(`✓ BSE-exclusive equities added: ${bseExclusiveAdded} (updated: ${bseExclusiveUpdated})`);
   console.log(`✓ Total universe (NSE + BSE): ${stocks.length} listed equities`);
