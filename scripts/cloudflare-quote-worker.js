@@ -4690,6 +4690,99 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       const cacheMaxAge = mode === 'intraday' ? 1800 : 3600;
       const kvTtl = mode === 'intraday' ? 3600 : (mode === 'morning' ? 86400 : 345600);
 
+      const dispatchMarketPulseTelegram = async (pulseObj, giftPayload) => {
+        if (!((mode === 'morning' || mode === 'eod') && env && env.TELEGRAM_BOT_TOKEN && env.TTS_AUDIO_KV && pulseObj)) return;
+        try {
+          const sentKey = `tg:sent:${kvKey}`;
+          const alreadySent = await env.TTS_AUDIO_KV.get(sentKey);
+          if (alreadySent) return;
+
+          let adminChatId = await env.TTS_AUDIO_KV.get('tg:admin:chat');
+          if (!adminChatId) {
+            const listed = await env.TTS_AUDIO_KV.list({ prefix: 'tg:user:', limit: 50 });
+            for (const k of (listed && listed.keys ? listed.keys : [])) {
+              const raw = await env.TTS_AUDIO_KV.get(k.name);
+              if (!raw) continue;
+              try {
+                const info = JSON.parse(raw);
+                if (info && String(info.email || '').toLowerCase() === 'gowrishankar7778@gmail.com' && info.chatId) {
+                  adminChatId = info.chatId;
+                  await env.TTS_AUDIO_KV.put('tg:admin:chat', String(adminChatId));
+                  break;
+                }
+              } catch (_) {}
+            }
+          }
+          if (!adminChatId) return;
+
+          const label = mode === 'morning' ? 'Morning Market Outlook' : 'Market Snapshot';
+          const mData = pulseObj.marketData || {};
+          const topIdxRows = (Array.isArray(mData.indices) ? mData.indices : [])
+            .filter((r) => r && /^(?:NIFTY 50|NIFTY BANK|(?:BSE )?SENSEX)$/i.test(String(r.name || '').trim()))
+            .map((r) => {
+              const px = Number(r.last !== undefined ? r.last : r.price);
+              const pct = Number(r.changePct);
+              const pxStr = Number.isFinite(px) ? px.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '--';
+              const pctStr = Number.isFinite(pct) ? `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%` : '--';
+              return `• ${r.name}: ${pxStr} (${pctStr})`;
+            });
+          const gCues = giftPayload || (mData.globalCues && mData.globalCues.giftNifty ? { cmp: mData.globalCues.giftNifty.last, dayChangePct: mData.globalCues.giftNifty.changePct } : null);
+          if (mode === 'morning' && gCues) {
+            const gPx = Number(gCues.cmp);
+            const gPct = Number(gCues.dayChangePct);
+            if (Number.isFinite(gPx)) {
+              topIdxRows.push(`• GIFT Nifty: ${gPx.toLocaleString('en-IN', { maximumFractionDigits: 2 })} (${Number.isFinite(gPct) ? `${gPct >= 0 ? '+' : ''}${gPct.toFixed(2)}%` : '--'})`);
+            }
+          }
+          const topIdx = topIdxRows.join('\n');
+          const br = mData.breadth || {};
+          const breadthLine = (mode === 'eod' && br.adv != null && br.adv !== '--' && br.dec != null && br.dec !== '--')
+            ? `Breadth: ${br.adv} Adv / ${br.dec} Dec`
+            : '';
+
+          const rawText = String(pulseObj.analysis || '')
+            .replace(/\r/g, '\n')
+            .replace(/[•\-–]\s+/g, '\n')
+            .trim();
+          const candidateSentences = rawText
+            .split(/(?:\n+|(?<=[.!?])\s+(?=[A-Z0-9]))/)
+            .map((s) => s.replace(/\s+/g, ' ').trim())
+            .filter((s) => s.length >= 25);
+          const keyPoints = candidateSentences
+            .slice(0, 5)
+            .map((s) => `• ${s.length > 240 ? s.slice(0, 237).replace(/\s+\S*$/, '') + '...' : s}`)
+            .join('\n');
+
+          const watchLines = (mode === 'morning' && Array.isArray(pulseObj.stocksToWatch) && pulseObj.stocksToWatch.length > 0)
+            ? pulseObj.stocksToWatch.slice(0, 4).map((w) => `• ${w.symbol}: ${String(w.note || '').slice(0, 140)}`).join('\n')
+            : '';
+
+          const lines = [
+            `Stocks 360 AI — ${label}`,
+            pulseObj.headline ? `\n${pulseObj.headline}` : '',
+            [pulseObj.mood ? `Mood: ${pulseObj.mood}` : '', breadthLine].filter(Boolean).join(' | '),
+            topIdx ? `\n${topIdx}` : '',
+            keyPoints ? `\nKey Points:\n${keyPoints}` : '',
+            watchLines ? `\nStocks to Watch:\n${watchLines}` : '',
+            `\nRead full ${label} & listen on Stocks 360:\nhttps://stocks360.web.app/market-mood.html#mm-dispatch`
+          ].filter(Boolean);
+
+          const tgResp = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN.trim()}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chat_id: adminChatId,
+              text: lines.join('\n'),
+              disable_web_page_preview: true
+            })
+          });
+          const tgData = await tgResp.json().catch(() => ({}));
+          if (tgResp.ok && tgData && tgData.ok) {
+            await env.TTS_AUDIO_KV.put(sentKey, new Date().toISOString(), { expirationTtl: 172800 });
+          }
+        } catch (_) {}
+      };
+
       if (env && env.TTS_AUDIO_KV && !forceRefreshPulse) {
         const kvSlot = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
         if (kvSlot && kvSlot.analysis && kvSlot.aiProvider !== 'fallback-template') {
@@ -4702,8 +4795,11 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
               'X-AI-Pulse-Cache': 'KV-HIT'
             }
           });
-          if (cache && ctx && typeof ctx.waitUntil === 'function') {
-            ctx.waitUntil(cache.put(cacheKey, kvRes.clone()));
+          if (ctx && typeof ctx.waitUntil === 'function') {
+            if (cache) ctx.waitUntil(cache.put(cacheKey, kvRes.clone()));
+            if (mode === 'morning' || mode === 'eod') {
+              ctx.waitUntil(dispatchMarketPulseTelegram(kvSlot, null));
+            }
           }
           return kvRes;
         }
@@ -5493,95 +5589,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         if (mode === 'intraday' && liveFeed.length > 0) {
           kvWrites.push(env.TTS_AUDIO_KV.put(liveFeedKvKey, JSON.stringify(liveFeed), { expirationTtl: 86400 }));
         }
-        if ((mode === 'morning' || mode === 'eod') && env.TELEGRAM_BOT_TOKEN) {
-          kvWrites.push((async () => {
-            try {
-              const sentKey = `tg:sent:${kvKey}`;
-              const alreadySent = await env.TTS_AUDIO_KV.get(sentKey);
-              if (alreadySent) return;
-
-              let adminChatId = await env.TTS_AUDIO_KV.get('tg:admin:chat');
-              if (!adminChatId) {
-                const listed = await env.TTS_AUDIO_KV.list({ prefix: 'tg:user:', limit: 50 });
-                for (const k of (listed && listed.keys ? listed.keys : [])) {
-                  const raw = await env.TTS_AUDIO_KV.get(k.name);
-                  if (!raw) continue;
-                  try {
-                    const info = JSON.parse(raw);
-                    if (info && String(info.email || '').toLowerCase() === 'gowrishankar7778@gmail.com' && info.chatId) {
-                      adminChatId = info.chatId;
-                      await env.TTS_AUDIO_KV.put('tg:admin:chat', String(adminChatId));
-                      break;
-                    }
-                  } catch (_) {}
-                }
-              }
-              if (!adminChatId) return;
-
-              const label = mode === 'morning' ? 'Morning Market Outlook' : 'Market Snapshot';
-              const topIdxRows = (indexRows || [])
-                .filter((r) => r && /^(?:NIFTY 50|NIFTY BANK|(?:BSE )?SENSEX)$/i.test(String(r.name || '').trim()))
-                .map((r) => {
-                  const px = Number(r.last !== undefined ? r.last : r.price);
-                  const pct = Number(r.changePct);
-                  const pxStr = Number.isFinite(px) ? px.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '--';
-                  const pctStr = Number.isFinite(pct) ? `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%` : '--';
-                  return `• ${r.name}: ${pxStr} (${pctStr})`;
-                });
-              if (mode === 'morning' && giftRes && giftRes.ok && giftRes.payload) {
-                const gPx = Number(giftRes.payload.cmp);
-                const gPct = Number(giftRes.payload.dayChangePct);
-                if (Number.isFinite(gPx)) {
-                  topIdxRows.push(`• GIFT Nifty: ${gPx.toLocaleString('en-IN', { maximumFractionDigits: 2 })} (${Number.isFinite(gPct) ? `${gPct >= 0 ? '+' : ''}${gPct.toFixed(2)}%` : '--'})`);
-                }
-              }
-              const topIdx = topIdxRows.join('\n');
-              const breadthLine = (mode === 'eod' && adv !== '--' && dec !== '--')
-                ? `Breadth: ${adv} Adv / ${dec} Dec`
-                : '';
-
-              const rawText = String(finalOut.analysis || '')
-                .replace(/\r/g, '\n')
-                .replace(/[•\-–]\s+/g, '\n')
-                .trim();
-              const candidateSentences = rawText
-                .split(/(?:\n+|(?<=[.!?])\s+(?=[A-Z0-9]))/)
-                .map((s) => s.replace(/\s+/g, ' ').trim())
-                .filter((s) => s.length >= 25);
-              const keyPoints = candidateSentences
-                .slice(0, 5)
-                .map((s) => `• ${s.length > 240 ? s.slice(0, 237).replace(/\s+\S*$/, '') + '...' : s}`)
-                .join('\n');
-
-              const watchLines = (mode === 'morning' && Array.isArray(finalOut.stocksToWatch) && finalOut.stocksToWatch.length > 0)
-                ? finalOut.stocksToWatch.slice(0, 4).map((w) => `• ${w.symbol}: ${String(w.note || '').slice(0, 140)}`).join('\n')
-                : '';
-
-              const lines = [
-                `Stocks 360 AI — ${label}`,
-                finalOut.headline ? `\n${finalOut.headline}` : '',
-                [finalOut.mood ? `Mood: ${finalOut.mood}` : '', breadthLine].filter(Boolean).join(' | '),
-                topIdx ? `\n${topIdx}` : '',
-                keyPoints ? `\nKey Points:\n${keyPoints}` : '',
-                watchLines ? `\nStocks to Watch:\n${watchLines}` : '',
-                `\nRead full ${label} & listen on Stocks 360:\nhttps://stocks360.web.app/market-mood.html#mm-dispatch`
-              ].filter(Boolean);
-
-              const tgResp = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN.trim()}/sendMessage`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  chat_id: adminChatId,
-                  text: lines.join('\n'),
-                  disable_web_page_preview: true
-                })
-              });
-              const tgData = await tgResp.json().catch(() => ({}));
-              if (tgResp.ok && tgData && tgData.ok) {
-                await env.TTS_AUDIO_KV.put(sentKey, new Date().toISOString(), { expirationTtl: 172800 });
-              }
-            } catch (_) {}
-          })());
+        if (mode === 'morning' || mode === 'eod') {
+          kvWrites.push(dispatchMarketPulseTelegram(finalOut, giftRes && giftRes.ok ? giftRes.payload : null));
         }
         ctx.waitUntil(Promise.all(kvWrites));
       }
@@ -6382,7 +6391,9 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       );
     }
 
-    warmFetches.push(runWatchlistFilingAlerts(env).catch(() => {}));
+    if (!shouldWarmAiPulse && !shouldSendPreOpenDeepIpo) {
+      warmFetches.push(runWatchlistFilingAlerts(env).catch(() => {}));
+    }
 
     ctx.waitUntil(Promise.all(warmFetches));
   }
