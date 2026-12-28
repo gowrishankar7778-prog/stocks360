@@ -4931,8 +4931,8 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         : (bseSparkCloses.length >= 2 && bseSparkCloses[bseSparkCloses.length - 2] > 0
           ? ((bseSparkCloses[bseSparkCloses.length - 1] - bseSparkCloses[bseSparkCloses.length - 2]) / bseSparkCloses[bseSparkCloses.length - 2]) * 100
           : null);
-      const sensexVal = bseSparkPrice !== null ? bseSparkPrice : (sensexRes.ok ? sensexRes.payload.cmp : null);
-      const sensexPct = bseSparkPct !== null ? bseSparkPct : (sensexRes.ok ? sensexRes.payload.dayChangePct : null);
+      const sensexVal = sensexRes.ok ? sensexRes.payload.cmp : bseSparkPrice;
+      const sensexPct = sensexRes.ok ? sensexRes.payload.dayChangePct : bseSparkPct;
 
       const sectorNames = ['NIFTY IT', 'NIFTY AUTO', 'NIFTY PHARMA', 'NIFTY PSU BANK', 'NIFTY METAL', 'NIFTY ENERGY', 'NIFTY FMCG', 'NIFTY REALTY', 'NIFTY MEDIA', 'NIFTY FIN SERVICE'];
       const sectors = sectorNames
@@ -4986,8 +4986,20 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         }
       }
       const stockRows = yahooRows.sort((a, b) => b.pChange - a.pChange);
-      const topStockGainers = stockRows.slice(0, 5).map((s) => `${s.symbol} (${s.pChange >= 0 ? '+' : ''}${s.pChange.toFixed(2)}%)`);
-      const topStockLosers = stockRows.slice(-5).reverse().map((s) => `${s.symbol} (${s.pChange >= 0 ? '+' : ''}${s.pChange.toFixed(2)}%)`);
+      const NIFTY_50_SET = new Set([
+        'ADANIENT', 'ADANIPORTS', 'APOLLOHOSP', 'ASIANPAINT', 'AXISBANK', 'BAJAJ-AUTO', 'BAJFINANCE', 'BAJAJFINSV',
+        'BEL', 'BHARTIARTL', 'CIPLA', 'COALINDIA', 'DRREDDY', 'EICHERMOT', 'ETERNAL', 'GRASIM',
+        'HCLTECH', 'HDFCBANK', 'HDFCLIFE', 'HEROMOTOCO', 'HINDALCO', 'HINDUNILVR', 'ICICIBANK',
+        'INDIGO', 'INFY', 'ITC', 'JIOFIN', 'JSWSTEEL', 'KOTAKBANK', 'LT', 'M&M', 'MARUTI', 'MAXHEALTH',
+        'NESTLEIND', 'NTPC', 'ONGC', 'POWERGRID', 'RELIANCE', 'SBILIFE', 'SBIN', 'SHRIRAMFIN',
+        'SUNPHARMA', 'TATACONSUM', 'TATAMOTORS', 'TATASTEEL', 'TCS', 'TECHM', 'TITAN', 'TRENT', 'ULTRACEMCO', 'WIPRO'
+      ]);
+      const nifty50StockRows = stockRows.filter((s) => NIFTY_50_SET.has(String(s.symbol).toUpperCase()));
+      const broaderStockRows = stockRows.filter((s) => !NIFTY_50_SET.has(String(s.symbol).toUpperCase()));
+      const topNiftyGainers = nifty50StockRows.slice(0, 5).map((s) => `${s.symbol} (${s.pChange >= 0 ? '+' : ''}${s.pChange.toFixed(2)}%)`);
+      const topNiftyLosers = nifty50StockRows.slice(-5).reverse().map((s) => `${s.symbol} (${s.pChange >= 0 ? '+' : ''}${s.pChange.toFixed(2)}%)`);
+      const topBroaderGainers = broaderStockRows.slice(0, 5).map((s) => `${s.symbol} (${s.pChange >= 0 ? '+' : ''}${s.pChange.toFixed(2)}%)`);
+      const topBroaderLosers = broaderStockRows.slice(-5).reverse().map((s) => `${s.symbol} (${s.pChange >= 0 ? '+' : ''}${s.pChange.toFixed(2)}%)`);
 
       const trackedIndexNames = ['NIFTY 50', 'NIFTY BANK', 'NIFTY NEXT 50', 'NIFTY 100', 'NIFTY 500', 'NIFTY MIDCAP 100', 'NIFTY SMLCAP 100', 'INDIA VIX'];
       const indexRows = [];
@@ -5020,12 +5032,13 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         last: typeof s.last === 'number' ? s.last : null,
         changePct: s.percentChange
       }));
-      const stockGainerObjs = stockRows.slice(0, 5).map((s) => ({
+      const gainerSourceRows = nifty50StockRows.length ? nifty50StockRows : stockRows;
+      const stockGainerObjs = gainerSourceRows.slice(0, 5).map((s) => ({
         symbol: String(s.symbol).trim(),
         last: typeof s.lastPrice === 'number' ? s.lastPrice : null,
         changePct: s.pChange
       }));
-      const stockLoserObjs = stockRows.slice(-5).reverse().map((s) => ({
+      const stockLoserObjs = gainerSourceRows.slice(-5).reverse().map((s) => ({
         symbol: String(s.symbol).trim(),
         last: typeof s.lastPrice === 'number' ? s.lastPrice : null,
         changePct: s.pChange
@@ -5130,7 +5143,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       ];
 
       const leadSignals = [];
-      if (typeof vixPct === 'number' && Math.abs(vixPct) >= 2.5) {
+      if (typeof vixPct === 'number' && Math.abs(vixPct) >= 4.0) {
         leadSignals.push(`Highlight the sharp ${fmtPct(vixPct)} move in India VIX (${typeof vixVal === 'number' ? vixVal.toFixed(2) : ''}) and what it signals for risk appetite.`);
       }
       if (n50 && typeof n50.high === 'number' && typeof n50.low === 'number' && typeof niftyVal === 'number' && n50.high > n50.low) {
@@ -5233,8 +5246,10 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
         adv !== null && dec !== null ? `Nifty 50 Breadth: ${adv} Advances, ${dec} Declines` : '',
         topGainers.length ? `Leading Sectors: ${topGainers.join(', ')}` : '',
         topLaggards.length ? `Lagging Sectors: ${topLaggards.join(', ')}` : '',
-        (mode !== 'morning' && topStockGainers.length) ? `Top Nifty 50 Gainers: ${topStockGainers.join(', ')}` : '',
-        (mode !== 'morning' && topStockLosers.length) ? `Top Nifty 50 Losers: ${topStockLosers.join(', ')}` : '',
+        (mode !== 'morning' && topNiftyGainers.length) ? `Top Nifty 50 Gainers (strictly Nifty 50 constituents only): ${topNiftyGainers.join(', ')}` : '',
+        (mode !== 'morning' && topNiftyLosers.length) ? `Top Nifty 50 Losers (strictly Nifty 50 constituents only): ${topNiftyLosers.join(', ')}` : '',
+        (mode !== 'morning' && topBroaderGainers.length) ? `Notable Broader NSE Gainers (outside Nifty 50 — NEVER label as Nifty 50): ${topBroaderGainers.join(', ')}` : '',
+        (mode !== 'morning' && topBroaderLosers.length) ? `Notable Broader NSE Losers (outside Nifty 50 — NEVER label as Nifty 50): ${topBroaderLosers.join(', ')}` : '',
         (mode === 'morning' && morningStocksToWatchCtx) ? `Pre-Market Stocks to Watch Catalysts (${istInfo.morningDisplayDate}):\n${morningStocksToWatchCtx}` : '',
         (mode !== 'morning' && annList.length) ? `Recent NSE Filings:\n- ${annList.join('\n- ')}` : '',
         (mode === 'morning' && morningMacroContext) ? `Landmark India Macro, Trade & Policy Context (${istInfo.eodDisplayDate} - ${istInfo.morningDisplayDate}):\n${morningMacroContext}` : '',
