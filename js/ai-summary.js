@@ -73,7 +73,7 @@
         const done = () => {
           btnCopy.textContent = "Copied!";
           if (statusEl) statusEl.textContent = "Summary copied to clipboard.";
-          setTimeout(() => { btnCopy.textContent = "Copy Summary"; }, 1800);
+          setTimeout(() => { btnCopy.textContent = "Copy AI Summary"; }, 1800);
         };
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(copyText).then(done).catch(() => {});
@@ -127,8 +127,8 @@
       <p style="margin:0 0 10px 0; font-size:1.05rem; font-weight:700; color:#0f172a; line-height:1.45;">${esc(data.headline || "")}</p>
       ${metaParts.length ? `<div style="font-size:0.84rem; color:#475569; font-weight:600; margin-bottom:14px;">${esc(metaParts.join("  ·  "))}</div>` : ""}
       <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:18px;">
-        <button type="button" id="btn-ai-listen" style="padding:7px 14px; border-radius:7px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; font-weight:700; font-size:0.84rem; cursor:pointer;">Listen</button>
-        <button type="button" id="btn-ai-copy" style="padding:7px 14px; border-radius:7px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; font-weight:700; font-size:0.84rem; cursor:pointer;">Copy Summary</button>
+        <button type="button" id="btn-ai-copy" style="padding:7px 14px; border-radius:7px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; font-weight:700; font-size:0.84rem; cursor:pointer;">Copy AI Summary</button>
+        <button type="button" id="btn-ai-listen" style="padding:7px 14px; border-radius:7px; border:1px solid #bae6fd; background:#f0f9ff; color:#0369a1; font-weight:700; font-size:0.84rem; cursor:pointer;">Listen</button>
         ${data.pdfUrl ? `<a href="${esc(data.pdfUrl)}" target="_blank" rel="noopener noreferrer" style="padding:7px 14px; border-radius:7px; background:#0f172a; color:#ffffff; font-weight:700; font-size:0.84rem; text-decoration:none;">Official PDF ↗</a>` : ""}
         <a href="${esc(companyHref)}" style="padding:7px 14px; border-radius:7px; border:1px solid #1d4ed8; background:#eff6ff; color:#1d4ed8; font-weight:700; font-size:0.84rem; text-decoration:none;">Open Full Company Dashboard →</a>
         <span id="ai-action-status" role="status" aria-live="polite" style="font-size:0.82rem; color:#475569;"></span>

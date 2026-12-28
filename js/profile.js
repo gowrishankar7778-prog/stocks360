@@ -6,8 +6,12 @@
   const ENABLE_PUBLIC_SUBSCRIPTION = false;
   const ADMIN_SUBSCRIPTION_EMAILS = ["gowrishankar7778@gmail.com"];
   const profileShardCache = new Map();
+  const newsShardCache = new Map();
   let mfDatasetCache = null;
   let activeProfileTab = "watchlist";
+  let wlFilingsLoadedForKey = "";
+  let wlFilingsItems = [];
+  let wlFilingsVisible = 15;
 
   function canViewSubscriptionTab(user) {
     if (ENABLE_PUBLIC_SUBSCRIPTION) return true;
@@ -776,6 +780,11 @@
     const wl = StocksAuth.getWatchlist();
     renderWatchedStocks(wl.stocks);
     renderWatchedMutualFunds(wl.mutualFunds);
+    wlFilingsLoadedForKey = "";
+    const wlFilingsPanel = document.getElementById("wl-filings-panel");
+    if (wlFilingsPanel && !wlFilingsPanel.hidden) {
+      loadAndRenderWatchlistFilings(user, wl.stocks);
+    }
     renderSavedScreeners(user);
     if (allowSub) {
       renderSubscription();
@@ -783,6 +792,170 @@
       const subContainer = document.getElementById("profile-subscription-container");
       if (subContainer) subContainer.innerHTML = "";
     }
+  }
+
+  async function fetchNewsShard(symbol) {
+    const key = getShardKey(symbol);
+    if (!newsShardCache.has(key)) {
+      newsShardCache.set(
+        key,
+        fetch(`data/news/${key}.json`, { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null)
+      );
+    }
+    return newsShardCache.get(key);
+  }
+
+  function renderWatchlistFilingsTable() {
+    const container = document.getElementById("profile-wl-filings-container");
+    const statusEl = document.getElementById("profile-wl-filings-status");
+    if (!container) return;
+
+    if (!wlFilingsItems.length) {
+      if (statusEl) statusEl.textContent = "No recent filings found for your watchlist stocks.";
+      container.innerHTML = `<div style="padding:14px 16px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; color:#475569; font-size:0.9rem;">Add stocks to your watchlist to see their latest NSE &amp; BSE corporate filings and AI summaries here.</div>`;
+      return;
+    }
+
+    const total = wlFilingsItems.length;
+    const shownCount = Math.min(wlFilingsVisible, total);
+    const slice = wlFilingsItems.slice(0, shownCount);
+    if (statusEl) statusEl.textContent = `Showing ${shownCount} of ${total} watchlist filings.`;
+
+    const rowsHtml = slice.map((item) => {
+      const sym = String(item.symbol || "").trim().toUpperCase();
+      const compLabel = item.company && item.company !== sym ? `${item.company} (${sym})` : sym;
+      const stockHref = item.exchange === "BSE" && item.bseCode
+        ? `index.html?symbol=${encodeURIComponent(item.bseCode)}&exchange=BSE`
+        : `index.html?symbol=${encodeURIComponent(sym)}`;
+      const aiHref = `ai-summary.html?type=filing&uid=${encodeURIComponent(item.uid || "")}`;
+      return `
+        <tr style="border-bottom:1px solid #e2e8f0;">
+          <td style="padding:10px 12px; vertical-align:top;">
+            <a href="${esc(stockHref)}" style="font-weight:700; color:#0f172a; text-decoration:none;">${esc(compLabel)}</a>
+            <div style="font-size:0.8rem; color:#475569; margin-top:2px;">${esc(item.announcedAt || "")}${item.title ? ` — ${esc(item.title)}` : ""}</div>
+          </td>
+          <td style="padding:10px 12px; vertical-align:top; white-space:nowrap;">
+            ${item.pdfUrl
+              ? `<a href="${esc(item.pdfUrl)}" target="_blank" rel="noopener noreferrer" style="color:#1d4ed8; font-weight:700; font-size:0.85rem; text-decoration:underline;">Official PDF ↗</a>`
+              : `<span style="color:#64748b; font-size:0.85rem;">--</span>`}
+          </td>
+          <td style="padding:10px 12px; vertical-align:top; white-space:nowrap;">
+            <a href="${esc(aiHref)}" class="btn-secondary" style="display:inline-block; padding:6px 12px; font-size:0.82rem; font-weight:700; text-decoration:none; border-radius:6px;">AI Summary</a>
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+    const hasMore = shownCount < total;
+    container.innerHTML = `
+      <div class="table-responsive-wrapper" style="overflow-x:auto; background:#ffffff; border:1px solid #cbd5e1; border-radius:10px;">
+        <table class="stocks360-data-table" style="width:100%; border-collapse:collapse; font-size:0.88rem;">
+          <thead>
+            <tr style="background:#f8fafc; border-bottom:1px solid #cbd5e1; color:#334155; text-align:left;">
+              <th scope="col" style="padding:10px 12px;">Company Name</th>
+              <th scope="col" style="padding:10px 12px;">Official Filing Link</th>
+              <th scope="col" style="padding:10px 12px;">AI Summary</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+      ${hasMore ? `
+        <div style="margin-top:12px; display:flex; align-items:center; gap:12px;">
+          <button type="button" id="btn-wl-filings-more" class="btn-secondary">
+            See More (${shownCount} of ${total})
+          </button>
+        </div>
+      ` : ""}
+    `;
+
+    const moreBtn = document.getElementById("btn-wl-filings-more");
+    if (moreBtn) {
+      moreBtn.addEventListener("click", () => {
+        wlFilingsVisible += 15;
+        renderWatchlistFilingsTable();
+      });
+    }
+  }
+
+  async function loadAndRenderWatchlistFilings(user, watchedStocks) {
+    const statusEl = document.getElementById("profile-wl-filings-status");
+    const container = document.getElementById("profile-wl-filings-container");
+    const list = Array.isArray(watchedStocks) ? watchedStocks.map((s) => String(s || "").trim().toUpperCase()).filter(Boolean) : [];
+    const cacheKey = `${(user && user.uid) || ""}:${list.join(",")}`;
+    if (wlFilingsLoadedForKey === cacheKey && wlFilingsItems.length > 0) {
+      renderWatchlistFilingsTable();
+      return;
+    }
+    if (!list.length) {
+      wlFilingsItems = [];
+      wlFilingsLoadedForKey = cacheKey;
+      renderWatchlistFilingsTable();
+      return;
+    }
+
+    if (statusEl) statusEl.textContent = "Loading recent filings for your watchlist stocks...";
+    if (container) container.innerHTML = "";
+
+    const byKey = new Map();
+    const dataset = typeof window !== "undefined" && Array.isArray(window.STOCKS_SCREENER_DATASET) ? window.STOCKS_SCREENER_DATASET : [];
+    const nameMap = new Map();
+    dataset.forEach((s) => {
+      if (s && s.symbol) nameMap.set(String(s.symbol).toUpperCase(), s.name || s.symbol);
+    });
+
+    try {
+      const token = user && typeof user.getIdToken === "function" ? await user.getIdToken() : "";
+      if (token) {
+        const res = await fetch(`https://stocks360-quotes.stocks360-app.workers.dev/api/watchlist-filings?symbols=${encodeURIComponent(list.join(","))}`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          for (const f of (Array.isArray(data.filings) ? data.filings : [])) {
+            if (!f || !f.uid) continue;
+            const ts = Date.parse(f.announcedAt || f.savedAt || "") || 0;
+            byKey.set(f.uid, { ...f, ts });
+          }
+        }
+      }
+    } catch (_) {}
+
+    const shardPromises = Array.from(new Set(list.map(getShardKey))).map((k) => fetchNewsShard(k));
+    const shards = await Promise.all(shardPromises);
+    const shardByLetter = new Map();
+    Array.from(new Set(list.map(getShardKey))).forEach((k, idx) => shardByLetter.set(k, shards[idx]));
+
+    for (const sym of list) {
+      const shard = shardByLetter.get(getShardKey(sym));
+      const arr = shard && Array.isArray(shard[sym]) ? shard[sym] : [];
+      for (const n of arr) {
+        if (!n) continue;
+        const uid = n.id ? `nse:${n.id}` : `nse:${sym}:${n.link || n.date}`;
+        const pdf = String(n.link || "").trim();
+        const existing = byKey.get(uid) || (pdf ? Array.from(byKey.values()).find((x) => x.pdfUrl === pdf) : null);
+        if (!existing) {
+          byKey.set(uid, {
+            uid,
+            symbol: sym,
+            company: nameMap.get(sym) || sym,
+            title: String(n.headline || "").trim(),
+            category: String(n.category || "").trim(),
+            exchange: "NSE",
+            pdfUrl: pdf,
+            announcedAt: String(n.date || "").trim(),
+            ts: Number(n.ts) || 0
+          });
+        }
+      }
+    }
+
+    wlFilingsItems = Array.from(byKey.values()).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    wlFilingsVisible = 15;
+    wlFilingsLoadedForKey = cacheKey;
+    renderWatchlistFilingsTable();
   }
 
   function init() {
@@ -804,6 +977,32 @@
     const tgTestBtn = document.getElementById("btn-test-telegram");
     if (tgTestBtn) {
       tgTestBtn.addEventListener("click", handleTestTelegramClick);
+    }
+    const wlFilingsToggle = document.getElementById("btn-toggle-wl-filings");
+    const wlFilingsPanel = document.getElementById("wl-filings-panel");
+    if (wlFilingsToggle && wlFilingsPanel) {
+      const openFilingsPanel = () => {
+        wlFilingsPanel.hidden = false;
+        wlFilingsPanel.removeAttribute("hidden");
+        wlFilingsToggle.setAttribute("aria-expanded", "true");
+        const cur = typeof StocksAuth !== "undefined" ? StocksAuth.getCurrentUser() : null;
+        const wl = typeof StocksAuth !== "undefined" ? StocksAuth.getWatchlist() : { stocks: [] };
+        if (cur) loadAndRenderWatchlistFilings(cur, wl.stocks);
+      };
+      wlFilingsToggle.addEventListener("click", (e) => {
+        e.preventDefault();
+        const isClosed = wlFilingsPanel.hidden || wlFilingsPanel.hasAttribute("hidden");
+        if (isClosed) {
+          openFilingsPanel();
+        } else {
+          wlFilingsPanel.hidden = true;
+          wlFilingsPanel.setAttribute("hidden", "");
+          wlFilingsToggle.setAttribute("aria-expanded", "false");
+        }
+      });
+      if (window.location.hash === "#wl-filings-panel" || window.location.hash === "#wl-filings-section") {
+        openFilingsPanel();
+      }
     }
     window.addEventListener("focus", () => {
       const cur = typeof StocksAuth !== "undefined" ? StocksAuth.getCurrentUser() : null;
