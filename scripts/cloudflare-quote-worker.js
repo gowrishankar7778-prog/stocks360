@@ -6131,15 +6131,13 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
     const cronExpr = String((event && event.cron) || '').trim();
     const CRON_STRIPS = '0,15,30,45 * * * *';
     const CRON_PULSE = '1,16,31,46 * * * *';
-    const CRON_FILINGS = '2,17,32,47 * * * *';
+    const CRON_FILINGS = '2,7,12,17,22,27,32,37,42,47,52,57 * * * *';
     const CRON_DEEP_IPO = '0 14 * * 1-5';
-    // Flip to true once Crons 2-4 are added to wrangler.toml so each cron runs strictly its own job
-    const DEDICATED_CRONS_ENABLED = false;
 
     const runStripsTick = cronExpr === CRON_STRIPS || !cronExpr;
     const runPulseTick = cronExpr === CRON_PULSE;
-    const runFilingsTick = cronExpr === CRON_STRIPS || !cronExpr;
-    const runDeepIpoTick = cronExpr === CRON_STRIPS || !cronExpr;
+    const runFilingsTick = cronExpr === CRON_FILINGS;
+    const runDeepIpoTick = cronExpr === CRON_DEEP_IPO;
 
     const now = Date.now();
     const roundedNow = Math.round(now / (15 * 60 * 1000)) * (15 * 60 * 1000);
@@ -6404,7 +6402,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       );
     }
 
-    if (runFilingsTick && !shouldSendPreOpenDeepIpo) {
+    if (runFilingsTick) {
       warmFetches.push(runWatchlistFilingAlerts(env).catch(() => {}));
     }
 
