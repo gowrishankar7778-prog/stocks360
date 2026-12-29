@@ -903,6 +903,7 @@ const StocksAudioEngine = (function () {
       if (seekSlider && !isSeeking && total > 0) {
         const pct = Math.max(0, Math.min(100, (current / total) * 100));
         seekSlider.value = pct.toFixed(2);
+        seekSlider.setAttribute("aria-valuetext", `${formatTime(current)} of ${formatTime(total)}`);
         updateSliderFill(pct);
       }
     }
@@ -1261,6 +1262,37 @@ const StocksAudioEngine = (function () {
       }
     }
 
+    let sliderDigitBuffer = "";
+    let sliderDigitTimer = null;
+
+    function handleSliderKeydown(e) {
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        const total = getTotalDuration();
+        const nextSec = total > 0 ? Math.min(total, getCurrentTime() + 20) : getCurrentTime() + 20;
+        seekToSeconds(nextSec);
+        return;
+      }
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        seekToSeconds(Math.max(0, getCurrentTime() - 20));
+        return;
+      }
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        sliderDigitBuffer += e.key;
+        clearTimeout(sliderDigitTimer);
+        const mins = parseInt(sliderDigitBuffer, 10);
+        const total = getTotalDuration();
+        const targetSec = total > 0 ? Math.min(total, mins * 60) : mins * 60;
+        seekToSeconds(targetSec);
+        sliderDigitTimer = setTimeout(() => {
+          sliderDigitBuffer = "";
+        }, 650);
+      }
+    }
+
     if (triggerBtn) triggerBtn.addEventListener("click", handleTriggerClick);
     if (playPauseBtn) playPauseBtn.addEventListener("click", handlePlayPauseClick);
     if (rewind10Btn) rewind10Btn.addEventListener("click", handleRewind10);
@@ -1268,6 +1300,7 @@ const StocksAudioEngine = (function () {
     if (seekSlider) {
       seekSlider.addEventListener("input", handleSliderInput);
       seekSlider.addEventListener("change", handleSliderChange);
+      seekSlider.addEventListener("keydown", handleSliderKeydown);
     }
     if (speedSelect) {
       speedSelect.addEventListener("change", handleSpeedChange);
