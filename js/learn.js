@@ -169,6 +169,78 @@ document.addEventListener("DOMContentLoaded", function () {
       .trim();
   }
 
+  function parsePracticalScenarios(md) {
+    if (!md) return [];
+    const norm = String(md).replace(/\r\n?/g, "\n");
+    const blocks = norm.split(/\n(?=(?:###\s*)?Scenario\s+\d+[:.\s])/i).filter((b) => b.trim());
+    const out = [];
+    for (const block of blocks) {
+      const lines = block.split("\n");
+      const titleMatch = lines[0].match(/^(?:###\s*)?(Scenario\s+\d+[:.\s].+)$/i);
+      if (!titleMatch) continue;
+      const title = titleMatch[1].trim();
+      const rest = lines.slice(1).join("\n");
+      const optStart = rest.search(/(?:^|\n)Option\s+A[:.)]/i);
+      if (optStart < 0) continue;
+      const preOpts = rest.slice(0, optStart).trim();
+      const qLabelMatch = preOpts.match(/(?:^|\n)Question:\s*([\s\S]+)$/i);
+      const scenarioBody = qLabelMatch ? preOpts.slice(0, qLabelMatch.index).trim() : preOpts;
+      const question = qLabelMatch ? qLabelMatch[1].trim() : "";
+
+      const optMatches = [...rest.matchAll(/(?:^|\n)Option\s+([A-D])[:.)]\s*([^\n]+)/gi)];
+      const ansMatch = rest.match(/(?:^|\n)(?:Correct\s+)?Answer:\s*(?:Option\s*)?([A-D])\b/i);
+      const expMatch = rest.match(/(?:^|\n)(?:Answer\s+)?Explanation:\s*([\s\S]*?)$/i);
+      if (optMatches.length >= 2 && ansMatch) {
+        out.push({
+          title,
+          scenarioBody,
+          question,
+          options: optMatches.map((m) => `Option ${m[1].toUpperCase()}: ${m[2].trim()}`),
+          correctIndex: ansMatch[1].toUpperCase().charCodeAt(0) - 65,
+          explanation: expMatch ? expMatch[1].trim() : ""
+        });
+      }
+    }
+    return out;
+  }
+
+  function bindPracticalQuizHandlers(suId, scenarios) {
+    if (!scenarios || scenarios.length === 0) return;
+
+    function evaluateScenario(idx) {
+      const sc = scenarios[idx];
+      const name = `prac-${suId}-${idx}`;
+      const selected = subunitBody.querySelector(`input[name="${CSS.escape(name)}"]:checked`);
+      const fb = document.getElementById(`prac-fb-${suId}-${idx}`);
+      if (!fb) return;
+
+      const chosenIdx = selected ? Number(selected.value) : -1;
+      const isCorrect = chosenIdx === sc.correctIndex;
+      fb.hidden = false;
+      fb.style.background = isCorrect ? "#ecfdf5" : "#fef2f2";
+      fb.style.border = isCorrect ? "1px solid #6ee7b7" : "1px solid #fca5a5";
+      fb.style.color = isCorrect ? "#065f46" : "#991b1b";
+      const correctLabel = sc.options[sc.correctIndex] || "";
+      fb.innerHTML = `
+        <strong>${isCorrect ? "Correct!" : (chosenIdx === -1 ? "Please select an option first." : "Incorrect.")}</strong>
+        ${chosenIdx !== -1 && !isCorrect ? `<div><strong>Correct Answer:</strong> ${escapeHtml(correctLabel)}</div>` : ""}
+        ${chosenIdx !== -1 && sc.explanation ? `<div style="margin-top:6px; color:#1e293b;"><strong>Explanation:</strong> ${escapeHtml(sc.explanation)}</div>` : ""}
+      `;
+    }
+
+    scenarios.forEach((_, idx) => {
+      const btn = document.getElementById(`prac-check-${suId}-${idx}`);
+      if (btn) btn.addEventListener("click", () => evaluateScenario(idx));
+    });
+
+    const checkAllBtn = document.getElementById(`prac-check-all-${suId}`);
+    if (checkAllBtn) {
+      checkAllBtn.addEventListener("click", () => {
+        scenarios.forEach((_, idx) => evaluateScenario(idx));
+      });
+    }
+  }
+
   function setAskDrawerOpen(open) {
     if (!ask360Box || !ask360Btn) return;
     if (open) {
@@ -354,15 +426,46 @@ document.addEventListener("DOMContentLoaded", function () {
         </div>
       `);
     }
+    let parsedScenarios = [];
     if (su.practicalQuestionsMd) {
-      sectionsHtml.push(`
-        <div style="margin-bottom:24px; padding:16px; background:#fefce8; border:1px solid #fde68a; border-radius:10px;">
-          <h2 style="margin:0 0 10px 0; font-size:1.1rem; color:#854d0e;">Practical Questions</h2>
-          ${renderMarkdown(su.practicalQuestionsMd)}
-        </div>
-      `);
+      parsedScenarios = parsePracticalScenarios(su.practicalQuestionsMd);
+      if (parsedScenarios.length > 0) {
+        const scenarioCards = parsedScenarios.map((sc, idx) => {
+          const optsHtml = sc.options.map((opt, optIdx) => `
+            <label style="display:block; padding:8px 10px; margin:6px 0; border:1px solid #e2e8f0; border-radius:8px; cursor:pointer; background:#ffffff;">
+              <input type="radio" name="prac-${escapeHtml(su.id)}-${idx}" value="${optIdx}" style="margin-right:8px;">
+              <span>${escapeHtml(opt)}</span>
+            </label>
+          `).join("");
+          return `
+            <fieldset style="margin:14px 0; padding:14px; border:1px solid #fde68a; border-radius:10px; background:#ffffff;">
+              <legend style="font-weight:700; color:#854d0e; padding:0 6px;">${escapeHtml(sc.title)}</legend>
+              ${sc.scenarioBody ? `<p style="margin:8px 0; line-height:1.6; color:#0f172a;">${escapeHtml(sc.scenarioBody)}</p>` : ""}
+              ${sc.question ? `<p style="margin:8px 0 10px 0; font-weight:600; color:#0f172a;">${escapeHtml(sc.question)}</p>` : ""}
+              <div>${optsHtml}</div>
+              <button type="button" id="prac-check-${escapeHtml(su.id)}-${idx}" class="btn-secondary" style="margin-top:8px;">Check Answer</button>
+              <div id="prac-fb-${escapeHtml(su.id)}-${idx}" aria-live="polite" hidden style="margin-top:10px; padding:10px 12px; border-radius:8px; font-size:0.95rem;"></div>
+            </fieldset>
+          `;
+        }).join("\n");
+        sectionsHtml.push(`
+          <div style="margin-bottom:24px; padding:16px; background:#fefce8; border:1px solid #fde68a; border-radius:10px;">
+            <h2 style="margin:0 0 10px 0; font-size:1.1rem; color:#854d0e;">Practical Questions</h2>
+            ${scenarioCards}
+            <button type="button" id="prac-check-all-${escapeHtml(su.id)}" class="btn-primary" style="margin-top:8px;">Check All ${parsedScenarios.length} Answers</button>
+          </div>
+        `);
+      } else {
+        sectionsHtml.push(`
+          <div style="margin-bottom:24px; padding:16px; background:#fefce8; border:1px solid #fde68a; border-radius:10px;">
+            <h2 style="margin:0 0 10px 0; font-size:1.1rem; color:#854d0e;">Practical Questions</h2>
+            ${renderMarkdown(su.practicalQuestionsMd)}
+          </div>
+        `);
+      }
     }
     subunitBody.innerHTML = sectionsHtml.join("\n");
+    bindPracticalQuizHandlers(su.id, parsedScenarios);
 
     const quizList = Array.isArray(unit.comprehensiveQuiz) ? unit.comprehensiveQuiz : [];
     const isLastLesson = index === unit.subunits.length - 1;
