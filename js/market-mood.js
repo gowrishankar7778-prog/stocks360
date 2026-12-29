@@ -201,7 +201,7 @@ document.addEventListener("DOMContentLoaded", function () {
   function renderData(data) {
     if (!data) return;
     latestData = data;
-    if (titleEl) titleEl.textContent = data.buttonLabel || "Powered by Market Tracking Stocks 360 AI";
+    if (titleEl) titleEl.textContent = data.buttonLabel || "Powered by Stocks 360 AI Market Tracking Desk";
     if (tsEl) tsEl.textContent = data.timestampLabel || data.updatedIst || "";
     if (copyBtnEl) copyBtnEl.textContent = getCopyLabel(data.mode);
     if (badgeEl) {

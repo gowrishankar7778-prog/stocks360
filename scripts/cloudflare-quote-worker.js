@@ -5215,7 +5215,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }) + ' IST';
       const buttonLabel = mode === 'morning'
         ? `Market Outlook for ${istInfo.morningDisplayDate}`
-        : (mode === 'intraday' ? 'Powered by Market Tracking Stocks 360 AI' : `Market Snapshot as on ${istInfo.eodDisplayDate}`);
+        : (mode === 'intraday' ? 'Powered by Stocks 360 AI Market Tracking Desk' : `Market Snapshot as on ${istInfo.eodDisplayDate}`);
       const timestampLabel = mode === 'morning'
         ? '06:30 am IST by Stocks 360 AI'
         : (mode === 'intraday'
