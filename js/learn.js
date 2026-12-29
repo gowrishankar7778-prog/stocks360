@@ -298,11 +298,18 @@ document.addEventListener("DOMContentLoaded", function () {
   function stripMarkdownForSpeech(md) {
     if (!md) return "";
     return String(md)
+      .replace(/\r\n?/g, "\n")
+      .replace(/^---+\s*$/gm, "")
+      .replace(/^\|[\s:|-]+\|\s*$/gm, "")
       .replace(/^#{1,4}\s+/gm, "")
+      .replace(/^\s*[-*]\s+/gm, "")
       .replace(/\*\*([^*]+)\*\*/g, "$1")
       .replace(/\*([^*]+)\*/g, "$1")
       .replace(/`([^`]+)`/g, "$1")
-      .replace(/\|/g, " ")
+      .replace(/(\d+)\s*[-–—]\s*(\d+)/g, "$1 to $2")
+      .replace(/\s+[-–—]+\s+/g, ": ")
+      .replace(/^\s*[-–—]+\s*/gm, "")
+      .replace(/\|/g, ", ")
       .replace(/\n{2,}/g, "\n")
       .trim();
   }
