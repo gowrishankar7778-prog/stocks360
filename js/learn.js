@@ -1,21 +1,21 @@
-// learn.js - Connected to data/course/index.json & unit-*.json (Admin-gated until public launch)
+// learn.js - Clean Unit/Sub-Unit/Quiz navigation + Cloudflare Llama Ask AI (Admin-gated until public launch)
 document.addEventListener("DOMContentLoaded", function () {
   const ENABLE_PUBLIC_LEARN = false;
   const ADMIN_LEARN_EMAIL = "gowrishankar7778@gmail.com";
+  const LEARN_AI_ENDPOINT = "https://stocks360-quotes.stocks360-app.workers.dev/api/learn-ask-ai";
 
   let courseIndex = null;
   const unitCache = new Map();
   let currentUnitId = null;
   let currentSubIndex = 0;
+  let learnAiHistory = [];
 
   const adminGate = document.getElementById("learn-admin-gate");
   const learnSignInBtn = document.getElementById("btn-learn-signin");
   const unitsList = document.getElementById("units-list");
   const subunitsList = document.getElementById("subunits-list");
   const unitTitle = document.getElementById("unit-title");
-  const unitDescription = document.getElementById("unit-description");
   const subunitsUl = document.getElementById("subunits-ul");
-  const unitQuizCtaCard = document.getElementById("unit-quiz-cta-card");
   const backToUnits = document.getElementById("back-to-units");
 
   const subunitDetail = document.getElementById("subunit-detail");
@@ -53,11 +53,6 @@ document.addEventListener("DOMContentLoaded", function () {
   const currentTimeEl = document.getElementById("learn-audio-current-time");
   const totalDurationEl = document.getElementById("learn-audio-total-duration");
   const speedSelect = document.getElementById("learn-audio-speed-select");
-
-  const commentsList = document.getElementById("comments-list");
-  const commentName = document.getElementById("comment-name");
-  const commentInput = document.getElementById("comment-input");
-  const postCommentBtn = document.getElementById("post-comment-btn");
 
   function escapeHtml(str) {
     if (!str) return "";
@@ -105,7 +100,6 @@ document.addEventListener("DOMContentLoaded", function () {
         continue;
       }
 
-      // Markdown table
       if (trimmed.startsWith("|") && i + 1 < lines.length && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1])) {
         const headers = trimmed.slice(1, -1).split("|").map((c) => c.trim());
         i += 2;
@@ -118,7 +112,6 @@ document.addEventListener("DOMContentLoaded", function () {
         continue;
       }
 
-      // Blockquote
       if (trimmed.startsWith(">")) {
         const quoteLines = [];
         while (i < lines.length && lines[i].trim().startsWith(">")) {
@@ -129,7 +122,6 @@ document.addEventListener("DOMContentLoaded", function () {
         continue;
       }
 
-      // Unordered list
       if (/^[-*]\s+/.test(trimmed)) {
         const items = [];
         while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
@@ -140,7 +132,6 @@ document.addEventListener("DOMContentLoaded", function () {
         continue;
       }
 
-      // Ordered list
       if (/^\d+\.\s+/.test(trimmed)) {
         const items = [];
         while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
@@ -151,7 +142,6 @@ document.addEventListener("DOMContentLoaded", function () {
         continue;
       }
 
-      // Paragraph
       const para = [];
       while (
         i < lines.length &&
@@ -177,6 +167,28 @@ document.addEventListener("DOMContentLoaded", function () {
       .replace(/\|/g, " ")
       .replace(/\n{2,}/g, "\n")
       .trim();
+  }
+
+  function setAskDrawerOpen(open) {
+    if (!ask360Box || !ask360Btn) return;
+    if (open) {
+      ask360Box.hidden = false;
+      ask360Box.removeAttribute("hidden");
+      requestAnimationFrame(() => {
+        ask360Box.classList.add("is-open");
+      });
+      ask360Btn.setAttribute("aria-expanded", "true");
+      if (ask360Input) ask360Input.focus();
+    } else {
+      ask360Box.classList.remove("is-open");
+      ask360Btn.setAttribute("aria-expanded", "false");
+      setTimeout(() => {
+        if (!ask360Box.classList.contains("is-open")) {
+          ask360Box.hidden = true;
+          ask360Box.setAttribute("hidden", "");
+        }
+      }, 280);
+    }
   }
 
   async function loadCourseIndex() {
@@ -205,51 +217,34 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   async function renderUnitsList() {
-    const ul = document.getElementById("units-ul") || (unitsList && unitsList.querySelector("ul"));
+    const ul = document.getElementById("units-ul");
     if (!ul) return;
 
-    ul.innerHTML = `<li style="padding:20px; text-align:center; color:#64748b;">Loading Stock Market Course modules...</li>`;
+    ul.innerHTML = `<li style="padding:14px; color:#64748b;">Loading units...</li>`;
     try {
       const idxData = await loadCourseIndex();
       const units = idxData.units || [];
       ul.innerHTML = "";
 
       if (units.length === 0) {
-        ul.innerHTML = `<li style="padding:20px; text-align:center; color:#64748b;">No learning modules published yet.</li>`;
+        ul.innerHTML = `<li style="padding:14px; color:#64748b;">No units published yet.</li>`;
         return;
       }
 
       units.forEach((u) => {
         const li = document.createElement("li");
-        li.className = "unit-card-item";
-        const lessonCount = u.subUnitCount || (u.subunits ? u.subunits.length : 0);
-        const quizBadge = u.quizCount > 0
-          ? `${u.quizCount}-Question Unit Quiz Ready`
-          : "Unit Quiz Coming Soon";
-        li.innerHTML = `
-          <div class="unit-card">
-            <div class="unit-badge">Unit ${u.id}</div>
-            <h2><a href="#" class="unit-link" data-unit-id="${u.id}">${escapeHtml(u.title)}</a></h2>
-            <p class="unit-desc">${escapeHtml(u.description || "Foundational concepts for stock market learners.")}</p>
-            <div class="unit-footer">
-              <span class="lesson-count-badge">${lessonCount} Lessons &bull; ${quizBadge}</span>
-              <a href="#" class="start-unit-link" data-unit-id="${u.id}">Open Unit &rarr;</a>
-            </div>
-          </div>
-        `;
-        ul.appendChild(li);
-      });
-
-      ul.querySelectorAll("[data-unit-id]").forEach((link) => {
-        link.addEventListener("click", function (e) {
+        li.className = "learn-clean-list-item";
+        li.innerHTML = `<a href="#unit-${u.id}" data-unit-id="${u.id}">${escapeHtml(u.title)}</a>`;
+        li.querySelector("a").addEventListener("click", function (e) {
           e.preventDefault();
           const id = Number(this.getAttribute("data-unit-id"));
           history.pushState({ view: "subunits", unitId: id }, "", "#unit-" + id);
           showSubunits(id);
         });
+        ul.appendChild(li);
       });
     } catch (err) {
-      ul.innerHTML = `<li style="padding:20px; color:#b91c1c;">Could not load course modules. Please refresh.</li>`;
+      ul.innerHTML = `<li style="padding:14px; color:#b91c1c;">Could not load units. Please refresh.</li>`;
     }
   }
 
@@ -269,30 +264,21 @@ document.addEventListener("DOMContentLoaded", function () {
     currentUnitId = Number(unitId);
     hideAllLearnViews();
     if (subunitsList) subunitsList.hidden = false;
-    subunitsUl.innerHTML = `<li style="padding:15px; color:#64748b;">Loading lessons...</li>`;
-    if (unitQuizCtaCard) unitQuizCtaCard.hidden = true;
+    subunitsUl.innerHTML = `<li style="padding:14px; color:#64748b;">Loading sub-units...</li>`;
 
     try {
       const unit = await loadUnitData(currentUnitId);
       unitTitle.textContent = unit.title;
-      if (unitDescription) {
-        unitDescription.textContent = `${unit.description} (${unit.subUnitCount} lessons, ${Number(unit.totalWords || 0).toLocaleString("en-IN")} words)`;
-      }
       subunitsUl.innerHTML = "";
 
       const lessons = unit.subunits || [];
       if (lessons.length === 0) {
-        subunitsUl.innerHTML = `<li style="padding:15px; color:#64748b;">No lessons added to this unit yet.</li>`;
+        subunitsUl.innerHTML = `<li style="padding:14px; color:#64748b;">No sub-units added to this unit yet.</li>`;
       } else {
         lessons.forEach(function (su, index) {
           const li = document.createElement("li");
-          li.className = "lesson-list-item";
-          li.innerHTML = `
-            <a href="#" class="lesson-heading-link">
-              <span class="lesson-num">${escapeHtml(su.id)}</span>
-              <span class="lesson-name">${escapeHtml(su.title)}</span>
-            </a>
-          `;
+          li.className = "learn-clean-list-item";
+          li.innerHTML = `<a href="#su-${escapeHtml(su.id)}">${escapeHtml(su.id)}: ${escapeHtml(su.title)}</a>`;
           li.querySelector("a").addEventListener("click", function (ev) {
             ev.preventDefault();
             history.pushState({ view: "subunit", unitId: currentUnitId, index: index }, "", "#su-" + su.id);
@@ -302,38 +288,25 @@ document.addEventListener("DOMContentLoaded", function () {
         });
       }
 
-      if (unitQuizCtaCard) {
-        const quizList = Array.isArray(unit.comprehensiveQuiz) ? unit.comprehensiveQuiz : [];
-        unitQuizCtaCard.hidden = false;
-        if (quizList.length > 0) {
-          unitQuizCtaCard.innerHTML = `
-            <h3 style="margin:0 0 6px 0; color:#0f172a;">Unit ${unit.id} Comprehensive Quiz</h3>
-            <p style="margin:0 0 12px 0; color:#475569; font-size:0.95rem;">
-              Test your mastery across all ${lessons.length} lessons in this unit with ${quizList.length} tough scenario-based questions.
-            </p>
-            <button type="button" id="btn-open-unit-quiz" class="btn-primary">
-              Start Unit ${unit.id} Comprehensive Quiz (${quizList.length} Questions)
-            </button>
-          `;
-          const startBtn = document.getElementById("btn-open-unit-quiz");
-          if (startBtn) {
-            startBtn.addEventListener("click", () => {
-              history.pushState({ view: "quiz", unitId: currentUnitId }, "", "#unit-" + currentUnitId + "-quiz");
-              showUnitQuiz(currentUnitId);
-            });
-          }
-        } else {
-          unitQuizCtaCard.innerHTML = `
-            <h3 style="margin:0 0 6px 0; color:#0f172a;">Unit ${unit.id} Comprehensive Quiz</h3>
-            <p style="margin:0; color:#64748b; font-size:0.95rem;">Comprehensive unit quiz is currently being authored and will unlock soon.</p>
-          `;
-        }
+      const quizList = Array.isArray(unit.comprehensiveQuiz) ? unit.comprehensiveQuiz : [];
+      const quizLi = document.createElement("li");
+      quizLi.className = "learn-clean-list-item is-quiz";
+      if (quizList.length > 0) {
+        quizLi.innerHTML = `<a href="#unit-${unit.id}-quiz">Unit ${unit.id} Comprehensive Quiz (${quizList.length} Questions)</a>`;
+        quizLi.querySelector("a").addEventListener("click", function (ev) {
+          ev.preventDefault();
+          history.pushState({ view: "quiz", unitId: currentUnitId }, "", "#unit-" + currentUnitId + "-quiz");
+          showUnitQuiz(currentUnitId);
+        });
+      } else {
+        quizLi.innerHTML = `<span style="display:block; padding:14px 18px; border:1px dashed #cbd5e1; border-radius:10px; color:#64748b;">Unit ${unit.id} Comprehensive Quiz (Coming Soon)</span>`;
       }
+      subunitsUl.appendChild(quizLi);
 
       window.scrollTo({ top: 0, behavior: "smooth" });
       if (unitTitle) unitTitle.focus();
     } catch (err) {
-      subunitsUl.innerHTML = `<li style="padding:15px; color:#b91c1c;">Failed to load unit lessons.</li>`;
+      subunitsUl.innerHTML = `<li style="padding:14px; color:#b91c1c;">Failed to load unit sub-units.</li>`;
     }
   }
 
@@ -343,8 +316,19 @@ document.addEventListener("DOMContentLoaded", function () {
 
     currentSubIndex = index;
     const su = unit.subunits[index];
+    learnAiHistory = [];
 
     subunitTitle.textContent = `${su.id}: ${su.title}`;
+
+    // Reset smooth collapsible Ask AI drawer
+    if (ask360Box) {
+      ask360Box.classList.remove("is-open");
+      ask360Box.hidden = true;
+      ask360Box.setAttribute("hidden", "");
+      if (ask360Btn) ask360Btn.setAttribute("aria-expanded", "false");
+      if (ask360Input) ask360Input.value = "";
+      if (ask360Response) ask360Response.innerHTML = "";
+    }
 
     const sectionsHtml = [];
     if (su.learningObjectivesMd) {
@@ -357,7 +341,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     if (su.mainContentMd) {
       sectionsHtml.push(`
-        <section aria-label="Main Lesson Content" style="margin-bottom:24px;">
+        <section aria-label="Main Sub-Unit Content" style="margin-bottom:24px;">
           ${renderMarkdown(su.mainContentMd)}
         </section>
       `);
@@ -373,7 +357,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (su.practicalQuestionsMd) {
       sectionsHtml.push(`
         <section aria-label="Practical Practice Questions" style="margin-bottom:24px; padding:16px; background:#fefce8; border:1px solid #fde68a; border-radius:10px;">
-          <h2 style="margin:0 0 10px 0; font-size:1.1rem; color:#854d0e;">Practical Lesson Questions</h2>
+          <h2 style="margin:0 0 10px 0; font-size:1.1rem; color:#854d0e;">Practical Questions</h2>
           ${renderMarkdown(su.practicalQuestionsMd)}
         </section>
       `);
@@ -384,15 +368,15 @@ document.addEventListener("DOMContentLoaded", function () {
     const isLastLesson = index === unit.subunits.length - 1;
     if (isLastLesson && quizList.length > 0 && subunitTakeaways) {
       subunitTakeaways.innerHTML = `
-        <strong>Completed all ${unit.subunits.length} lessons in Unit ${unit.id}!</strong><br>
-        <button type="button" id="lesson-end-start-quiz-btn" class="btn-primary" style="margin-top:10px;">
+        <a href="#unit-${unit.id}-quiz" id="lesson-end-start-quiz-link" class="btn-primary" style="display:inline-block; text-decoration:none;">
           Take Unit ${unit.id} Comprehensive Quiz (${quizList.length} Questions) &rarr;
-        </button>
+        </a>
       `;
       subunitTakeaways.hidden = false;
-      const quizBtn = document.getElementById("lesson-end-start-quiz-btn");
-      if (quizBtn) {
-        quizBtn.addEventListener("click", () => {
+      const quizLink = document.getElementById("lesson-end-start-quiz-link");
+      if (quizLink) {
+        quizLink.addEventListener("click", (ev) => {
+          ev.preventDefault();
           history.pushState({ view: "quiz", unitId: currentUnitId }, "", "#unit-" + currentUnitId + "-quiz");
           showUnitQuiz(currentUnitId);
         });
@@ -403,15 +387,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
     if (prevBtn) prevBtn.disabled = index === 0;
     if (nextBtn) nextBtn.disabled = index === unit.subunits.length - 1;
-
-    if (ask360Box) {
-      ask360Box.hidden = true;
-      if (ask360Btn) ask360Btn.setAttribute("aria-expanded", "false");
-      if (ask360Input) ask360Input.value = "";
-      if (ask360Response) ask360Response.innerHTML = "";
-    }
-
-    loadComments(su.id);
 
     hideAllLearnViews();
     if (subunitDetail) subunitDetail.hidden = false;
@@ -481,7 +456,7 @@ document.addEventListener("DOMContentLoaded", function () {
           return `
             <fieldset id="fieldset-${escapeHtml(q.id)}" style="margin-bottom:20px; padding:16px; border:1px solid #cbd5e1; border-radius:10px; background:#f8fafc;">
               <legend style="font-weight:700; color:#0f172a; padding:0 6px;">
-                Question ${idx + 1} of ${questions.length} (Lesson ${escapeHtml(q.subunitRef || "")})
+                Question ${idx + 1} of ${questions.length} (Sub-Unit ${escapeHtml(q.subunitRef || "")})
               </legend>
               <p style="margin:8px 0 12px 0; line-height:1.6; color:#0f172a;">${escapeHtml(q.question)}</p>
               <div class="quiz-options-group">${optsHtml}</div>
@@ -556,64 +531,10 @@ document.addEventListener("DOMContentLoaded", function () {
     if (unitQuizHeading) unitQuizHeading.focus();
   }
 
-  function loadComments(lessonId) {
-    if (!commentsList) return;
-    try {
-      const saved = JSON.parse(localStorage.getItem("stocks360_comments_" + lessonId) || "[]");
-      if (saved.length === 0) {
-        commentsList.innerHTML = `<p style="color:#64748b; font-style:italic;">No questions posted yet. Be the first learner to ask a question!</p>`;
-      } else {
-        commentsList.innerHTML = "";
-        saved.forEach((c) => {
-          const div = document.createElement("div");
-          div.className = "learner-comment-card";
-          div.innerHTML = `
-            <div class="comment-author-name"><strong>${escapeHtml(c.name)}</strong> <span class="comment-time">${escapeHtml(c.date)}</span></div>
-            <p class="comment-body">${escapeHtml(c.text)}</p>
-          `;
-          commentsList.appendChild(div);
-        });
-      }
-    } catch (e) {
-      commentsList.innerHTML = "<p>No comments yet.</p>";
-    }
-  }
-
-  if (postCommentBtn) {
-    postCommentBtn.addEventListener("click", async function () {
-      const name = commentName ? commentName.value.trim() : "Anonymous Learner";
-      const text = commentInput ? commentInput.value.trim() : "";
-
-      if (!text) {
-        alert("Please write your question or thought before submitting.");
-        return;
-      }
-
-      const unit = currentUnitId ? await loadUnitData(currentUnitId) : null;
-      const lesson = unit && unit.subunits ? unit.subunits[currentSubIndex] : null;
-      const lessonId = lesson ? lesson.id : "general";
-
-      try {
-        const key = "stocks360_comments_" + lessonId;
-        const existing = JSON.parse(localStorage.getItem(key) || "[]");
-        existing.unshift({
-          name: name || "Learner",
-          text: text,
-          date: new Date().toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" })
-        });
-        localStorage.setItem(key, JSON.stringify(existing));
-        loadComments(lessonId);
-        if (commentInput) commentInput.value = "";
-      } catch (e) {
-        alert("Comment saved for this session.");
-      }
-    });
-  }
-
   if (backToUnits) {
     backToUnits.addEventListener("click", function (e) {
       e.preventDefault();
-      history.pushState({ view: "units" }, "", "learn.html");
+      history.pushState({ view: "units" }, "", "learn-stock-market.html");
       showUnits();
     });
   }
@@ -630,7 +551,7 @@ document.addEventListener("DOMContentLoaded", function () {
   if (lessonBackToModules) {
     lessonBackToModules.addEventListener("click", function (e) {
       e.preventDefault();
-      history.pushState({ view: "units" }, "", "learn.html");
+      history.pushState({ view: "units" }, "", "learn-stock-market.html");
       showUnits();
     });
   }
@@ -646,16 +567,15 @@ document.addEventListener("DOMContentLoaded", function () {
   if (quizBackToUnits) {
     quizBackToUnits.addEventListener("click", function (e) {
       e.preventDefault();
-      history.pushState({ view: "units" }, "", "learn.html");
+      history.pushState({ view: "units" }, "", "learn-stock-market.html");
       showUnits();
     });
   }
 
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" || e.key === "Esc") {
-      if (ask360Box && !ask360Box.hidden) {
-        ask360Box.hidden = true;
-        if (ask360Btn) ask360Btn.setAttribute("aria-expanded", "false");
+      if (ask360Box && ask360Box.classList.contains("is-open")) {
+        setAskDrawerOpen(false);
         if (ask360Btn) ask360Btn.focus();
         return;
       }
@@ -670,7 +590,7 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
       }
       if (subunitsList && !subunitsList.hidden) {
-        history.pushState({ view: "units" }, "", "learn.html");
+        history.pushState({ view: "units" }, "", "learn-stock-market.html");
         showUnits();
         return;
       }
@@ -680,6 +600,10 @@ document.addEventListener("DOMContentLoaded", function () {
   if (prevBtn) {
     prevBtn.addEventListener("click", function () {
       if (currentSubIndex > 0) {
+        const prevSu = unitCache.get(currentUnitId)?.subunits?.[currentSubIndex - 1];
+        if (prevSu) {
+          history.pushState({ view: "subunit", unitId: currentUnitId, index: currentSubIndex - 1 }, "", "#su-" + prevSu.id);
+        }
         showSubunit(currentSubIndex - 1);
       }
     });
@@ -689,6 +613,10 @@ document.addEventListener("DOMContentLoaded", function () {
     nextBtn.addEventListener("click", async function () {
       const unit = await loadUnitData(currentUnitId);
       if (unit && unit.subunits && currentSubIndex < unit.subunits.length - 1) {
+        const nextSu = unit.subunits[currentSubIndex + 1];
+        if (nextSu) {
+          history.pushState({ view: "subunit", unitId: currentUnitId, index: currentSubIndex + 1 }, "", "#su-" + nextSu.id);
+        }
         showSubunit(currentSubIndex + 1);
       }
     });
@@ -696,10 +624,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
   if (ask360Btn) {
     ask360Btn.addEventListener("click", function () {
-      const isHidden = ask360Box.hidden;
-      ask360Box.hidden = !isHidden;
-      ask360Btn.setAttribute("aria-expanded", isHidden ? "true" : "false");
-      if (isHidden && ask360Input) ask360Input.focus();
+      const isOpen = ask360Box && ask360Box.classList.contains("is-open");
+      setAskDrawerOpen(!isOpen);
     });
   }
 
@@ -707,7 +633,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!ask360Input || !ask360Response) return;
     const q = ask360Input.value.trim();
     if (!q) {
-      ask360Response.innerHTML = `<p class="ask360-error">Please type your question about this lesson first.</p>`;
+      ask360Response.innerHTML = `<p class="ask360-error">Please type your question about this sub-unit first.</p>`;
       return;
     }
 
@@ -716,36 +642,55 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!su) return;
 
     ask360Input.value = "";
-    const existingStream = ask360Response.querySelector(".ai-chat-stream");
-    if (existingStream) {
-      const tempTurn = document.createElement("div");
-      tempTurn.style.marginBottom = "10px";
-      tempTurn.innerHTML = `<p style="color:#2563eb; font-size:0.9rem; font-weight:500; margin:6px 0;">Thinking...</p>`;
-      existingStream.appendChild(tempTurn);
-      existingStream.scrollTop = existingStream.scrollHeight;
-    } else {
-      ask360Response.innerHTML = `<div class="ask360-ai-card" style="padding:12px 16px;"><p style="color:#2563eb; font-weight:500; margin:0;">Thinking...</p></div>`;
-    }
+    const statusEl = document.createElement("p");
+    statusEl.style.cssText = "color:#2563eb; font-size:0.9rem; font-weight:600; margin:6px 0;";
+    statusEl.textContent = "Thinking with Stocks 360 AI (Llama)...";
+    ask360Response.appendChild(statusEl);
 
-    if (typeof StocksGeminiAI !== "undefined") {
-      const lessonContext = {
-        id: su.id,
-        title: (unit ? unit.title + " — " : "") + su.title,
-        content: stripMarkdownForSpeech(su.mainContentMd || ""),
-        takeaways: stripMarkdownForSpeech(su.learningObjectivesMd || "")
-      };
-      const result = await StocksGeminiAI.askGroundedContentQuestion(
-        q,
-        lessonContext,
-        "learning module lesson"
-      );
-      if (result) {
-        StocksGeminiAI.renderAiResponseCard(ask360Response, result, function (followUpQ) {
-          ask360Input.value = followUpQ;
-          handleLearnLessonAsk();
-        });
+    try {
+      const lessonContext = [
+        su.learningObjectivesMd,
+        su.mainContentMd,
+        su.vocabularyMd
+      ].filter(Boolean).join("\n\n");
+
+      const res = await fetch(LEARN_AI_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: q,
+          title: `${su.id}: ${su.title}`,
+          content: stripMarkdownForSpeech(lessonContext),
+          history: learnAiHistory
+        })
+      });
+      const data = await res.json();
+      statusEl.remove();
+
+      if (!res.ok || !data || !data.ok || !data.answer) {
+        const errP = document.createElement("p");
+        errP.style.cssText = "color:#b91c1c; margin:6px 0;";
+        errP.textContent = (data && data.error) || "Could not reach Stocks 360 AI right now.";
+        ask360Response.appendChild(errP);
         return;
       }
+
+      learnAiHistory.push({ role: "user", content: q }, { role: "assistant", content: data.answer });
+      if (learnAiHistory.length > 8) learnAiHistory = learnAiHistory.slice(-8);
+
+      const turnDiv = document.createElement("div");
+      turnDiv.style.cssText = "margin:10px 0; padding:12px 14px; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px;";
+      turnDiv.innerHTML = `
+        <div style="font-weight:700; color:#1e3a8a; margin-bottom:6px;">You: ${escapeHtml(q)}</div>
+        <div>${renderMarkdown(data.answer)}</div>
+      `;
+      ask360Response.appendChild(turnDiv);
+    } catch (err) {
+      statusEl.remove();
+      const errP = document.createElement("p");
+      errP.style.cssText = "color:#b91c1c; margin:6px 0;";
+      errP.textContent = "Network error while contacting Stocks 360 AI.";
+      ask360Response.appendChild(errP);
     }
   }
 
@@ -762,6 +707,33 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
+  async function routeFromHash() {
+    const hash = window.location.hash || "";
+    const quizMatch = hash.match(/^#unit-(\d+)-quiz$/);
+    if (quizMatch) {
+      await showUnitQuiz(Number(quizMatch[1]));
+      return true;
+    }
+    const suMatch = hash.match(/^#su-(\d+)\.(\d+)$/);
+    if (suMatch) {
+      const unitId = Number(suMatch[1]);
+      const suId = `${suMatch[1]}.${suMatch[2]}`;
+      currentUnitId = unitId;
+      const unit = await loadUnitData(unitId);
+      const idx = (unit.subunits || []).findIndex((s) => s.id === suId);
+      if (idx >= 0) {
+        await showSubunit(idx);
+        return true;
+      }
+    }
+    const unitMatch = hash.match(/^#unit-(\d+)$/);
+    if (unitMatch) {
+      await showSubunits(Number(unitMatch[1]));
+      return true;
+    }
+    return false;
+  }
+
   window.addEventListener("popstate", function (e) {
     if (e.state) {
       if (e.state.view === "quiz") {
@@ -775,7 +747,9 @@ document.addEventListener("DOMContentLoaded", function () {
         showUnits();
       }
     } else {
-      showUnits();
+      routeFromHash().then((handled) => {
+        if (!handled) showUnits();
+      });
     }
   });
 
@@ -793,15 +767,19 @@ document.addEventListener("DOMContentLoaded", function () {
       else adminGate.removeAttribute("hidden");
     }
     if (allowed) {
-      const noViewOpen =
-        (!subunitsList || subunitsList.hidden) &&
-        (!subunitDetail || subunitDetail.hidden) &&
-        (!unitQuizView || unitQuizView.hidden);
-      if (unitsList && noViewOpen) {
-        unitsList.hidden = false;
-        unitsList.removeAttribute("hidden");
-      }
       renderUnitsList();
+      routeFromHash().then((handled) => {
+        if (!handled) {
+          const noViewOpen =
+            (!subunitsList || subunitsList.hidden) &&
+            (!subunitDetail || subunitDetail.hidden) &&
+            (!unitQuizView || unitQuizView.hidden);
+          if (unitsList && noViewOpen) {
+            unitsList.hidden = false;
+            unitsList.removeAttribute("hidden");
+          }
+        }
+      });
     } else {
       hideAllLearnViews();
     }

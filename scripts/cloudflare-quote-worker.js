@@ -6137,6 +6137,84 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
     }
 
+    if (url.pathname === '/api/learn-ask-ai' && request.method === 'POST') {
+      try {
+        if (!env.AI) {
+          return new Response(JSON.stringify({ ok: false, error: 'Workers AI binding unavailable' }), {
+            status: 503,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+        const body = await request.json().catch(() => ({}));
+        const question = String(body && body.question || '').trim().slice(0, 1000);
+        const title = String(body && body.title || 'Stock Market Lesson').trim().slice(0, 200);
+        const lessonContent = String(body && body.content || '').trim().slice(0, 18000);
+        const history = Array.isArray(body && body.history) ? body.history.slice(-6) : [];
+
+        if (!question) {
+          return new Response(JSON.stringify({ ok: false, error: 'Question is required' }), {
+            status: 400,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+
+        const systemPrompt = [
+          'You are Stocks 360 AI Tutor, an expert Indian stock market educator.',
+          `Answer the learner's question strictly using the provided sub-unit "${title}".`,
+          'Explain clearly in simple, well-structured paragraphs or bullet points with Indian market context (SEBI, NSE, BSE, INR) where present in the lesson.',
+          'If the lesson does not cover something the user asks, briefly note that and stick to educational facts without giving personalized investment advice.'
+        ].join(' ');
+
+        const messages = [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: `SUB-UNIT CONTENT (${title}):\n${lessonContent}` },
+          { role: 'assistant', content: 'I have read the sub-unit content and am ready to answer questions about it.' }
+        ];
+        for (const turn of history) {
+          if (turn && (turn.role === 'user' || turn.role === 'assistant') && typeof turn.content === 'string') {
+            messages.push({ role: turn.role, content: turn.content.slice(0, 2000) });
+          }
+        }
+        messages.push({ role: 'user', content: question });
+
+        const aiModels = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast'];
+        let answer = '';
+        let usedModel = '';
+        for (const model of aiModels) {
+          try {
+            const res = await env.AI.run(model, {
+              messages,
+              max_tokens: 900,
+              temperature: 0.25
+            });
+            const text = (res && (res.response || (res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content))) || '';
+            if (String(text).trim()) {
+              answer = String(text).trim();
+              usedModel = model;
+              break;
+            }
+          } catch (_) {}
+        }
+
+        if (!answer) {
+          return new Response(JSON.stringify({ ok: false, error: 'Llama AI did not return a response' }), {
+            status: 502,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+
+        return new Response(JSON.stringify({ ok: true, answer, model: usedModel }), {
+          status: 200,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ ok: false, error: String((err && err.message) || err) }), {
+          status: 500,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+    }
+
     if (url.pathname !== '/quote' && url.pathname !== '/') {
       return new Response(JSON.stringify({ error: 'Not found' }), {
         status: 404,

@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Learn Stock Market - Stocks 360</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/svg+xml" href="assets/stocks360-mark.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="stylesheet" href="css/styles.css?v=99">
+  <style>
+    .learn-collapsible-drawer {
+      overflow: hidden;
+      max-height: 0;
+      opacity: 0;
+      transition: max-height 0.32s ease, opacity 0.25s ease, padding 0.25s ease, margin 0.25s ease;
+      padding: 0 16px;
+      margin: 0;
+      border: 0 solid transparent;
+    }
+    .learn-collapsible-drawer.is-open {
+      max-height: 1600px;
+      opacity: 1;
+      padding: 16px;
+      margin: 10px 0 16px 0;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      background: #f8fafc;
+    }
+    .learn-clean-list {
+      list-style: none;
+      padding: 0;
+      margin: 16px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .learn-clean-list-item a {
+      display: block;
+      padding: 14px 18px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      color: #0f172a;
+      font-weight: 600;
+      font-size: 1.05rem;
+      text-decoration: none;
+    }
+    .learn-clean-list-item a:hover,
+    .learn-clean-list-item a:focus-visible {
+      border-color: #2563eb;
+      background: #eff6ff;
+      color: #1e3a8a;
+    }
+    .learn-clean-list-item.is-quiz a {
+      border-color: #93c5fd;
+      background: #eff6ff;
+      color: #1e3a8a;
+    }
+    .learn-sub-nav-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: space-between;
+      margin: 16px 0 20px 0;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. SKIP TO MAIN CONTENT LINK -->
+  <a class="skip-link" href="#page-heading">Skip to main content</a>
+
+  <!-- 2. TOP ACCESSIBILITY BUTTON & HEADER BAR -->
+  <header class="top-bar">
+    <div class="container top-bar-flex">
+      <div class="top-controls">
+        <button id="accessibility-toggle" aria-pressed="false" class="a11y-toggle-btn">
+          Turn On Special Accessibility
+        </button>
+      </div>
+      <div id="nav-auth-container" class="top-auth-box"></div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <div class="container">
+
+      <!-- ADMIN-ONLY PREVIEW GATE -->
+      <section id="learn-admin-gate" aria-labelledby="learn-gate-heading" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; padding:24px; margin:16px 0; max-width:680px;">
+        <h1 id="learn-gate-heading" tabindex="-1" style="margin:0 0 8px 0; font-size:1.35rem; color:#0f172a;">Learn Stock Market</h1>
+        <p style="margin:0 0 14px 0; color:#475569; font-size:0.95rem;">
+          This 5-unit Stock Market Course is currently in Admin Preview mode only.
+        </p>
+        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+          <button type="button" id="btn-learn-signin" class="btn-primary">Sign In (Admin Preview)</button>
+          <a href="index.html" class="nav-back-btn">Go Back to Home</a>
+        </div>
+      </section>
+
+      <!-- STEP 1: UNITS LIST (CLEAN UNIT LINKS ONLY) -->
+      <section id="units-list" hidden aria-labelledby="page-heading">
+        <div class="focused-nav-bar" role="navigation" aria-label="Learn Stock Market navigation">
+          <div class="focused-nav-group">
+            <a href="index.html" class="nav-back-btn" id="learn-list-back-home" aria-label="Go back to Stocks 360 homepage">
+              <span aria-hidden="true">&#8592;</span> Go Back to Home
+            </a>
+          </div>
+        </div>
+
+        <div class="page-title-banner">
+          <h1 id="page-heading" tabindex="-1">Learn Stock Market</h1>
+        </div>
+
+        <ul id="units-ul" class="learn-clean-list">
+          <!-- Injected dynamically by learn.js -->
+        </ul>
+      </section>
+
+      <!-- STEP 2: SUBUNITS LIST (CLEAN SUB-UNIT LINKS + QUIZ LINK AT END) -->
+      <section id="subunits-list" hidden aria-labelledby="unit-title">
+        <div class="focused-nav-bar" role="navigation" aria-label="Unit navigation">
+          <div class="focused-nav-group">
+            <button type="button" id="back-to-units" class="nav-back-btn primary-back" aria-label="Go back to all units">
+              <span aria-hidden="true">&#8592;</span> Go Back to All Units
+            </button>
+            <a href="index.html" class="nav-back-btn" aria-label="Go back to Stocks 360 homepage">
+              <span aria-hidden="true">&#8592;</span> Go Back to Home
+            </a>
+          </div>
+        </div>
+
+        <h1 id="unit-title" tabindex="-1" style="margin:12px 0 8px 0; font-size:1.5rem; color:#0f172a;">Unit Title</h1>
+        <ul id="subunits-ul" class="learn-clean-list">
+          <!-- Injected dynamically by learn.js -->
+        </ul>
+      </section>
+
+      <!-- STEP 3: SUBUNIT DETAIL -->
+      <section id="subunit-detail" hidden aria-labelledby="subunit-title">
+        <div class="detail-container">
+          <div class="focused-nav-bar" role="navigation" aria-label="Sub-unit navigation">
+            <div class="focused-nav-group">
+              <button type="button" id="back-to-subunits" class="nav-back-btn primary-back" aria-label="Go back to unit sub-units list">
+                <span aria-hidden="true">&#8592;</span> Go Back to Sub-Units
+              </button>
+              <button type="button" id="lesson-back-to-modules" class="nav-back-btn" aria-label="Go back to all units">
+                <span aria-hidden="true">&#8592;</span> Go Back to All Units
+              </button>
+              <a href="index.html" class="nav-back-btn" aria-label="Go back to Stocks 360 homepage">
+                <span aria-hidden="true">&#8592;</span> Go Back to Home
+              </a>
+            </div>
+          </div>
+
+          <article class="lesson-article-view">
+            <!-- 1. SUB-UNIT NAME -->
+            <h1 id="subunit-title" tabindex="-1">Sub-Unit Title</h1>
+
+            <!-- 2. SMOOTH COLLAPSIBLE ASK STOCKS 360 AI ABOUT THIS SUB-UNIT (CLOUDFLARE LLAMA) -->
+            <div class="learn-ask-wrapper" style="margin:12px 0;">
+              <button type="button" id="learn-ask360-btn" class="ask360-trigger-btn" aria-expanded="false" aria-controls="learn-ask360-box">
+                Ask Stocks 360 AI about this Sub-Unit
+              </button>
+
+              <div id="learn-ask360-box" class="learn-collapsible-drawer" hidden>
+                <label for="learn-ask360-input" class="search-label" style="display:block; margin-bottom:6px; font-weight:600;">
+                  Ask a question about this sub-unit
+                </label>
+                <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                  <input type="text" id="learn-ask360-input" placeholder="Ask for a simpler explanation or example from this sub-unit..." style="flex:1; min-width:220px;">
+                  <button type="button" id="learn-ask360-send" class="btn-primary">Ask Stocks 360 AI</button>
+                </div>
+                <div id="learn-ask360-response" aria-live="polite" style="margin-top:12px;"></div>
+              </div>
+            </div>
+
+            <!-- 3. LISTEN TO THE SUB-UNIT BUTTON & EXPANDABLE AUDIO CONTROLS -->
+            <div class="article-listen-wrapper">
+              <button type="button" id="learn-listen-article-btn" class="listen-article-trigger-btn" aria-expanded="false" aria-controls="learn-audio-player-card">
+                Listen to the Sub-Unit
+              </button>
+
+              <section id="learn-audio-player-card" class="news-audio-player-card" aria-label="Sub-Unit Audio Controls" hidden>
+                <audio id="learn-html5-audio" preload="none" hidden></audio>
+
+                <div class="audio-controls-bar">
+                  <div class="audio-transport-group">
+                    <button type="button" id="learn-audio-play-pause-btn" class="audio-btn audio-btn-play" aria-label="Pause">
+                      <span id="learn-audio-play-icon" aria-hidden="true">&#10074;&#10074;</span>
+                      <span id="learn-audio-play-label">Pause</span>
+                    </button>
+
+                    <button type="button" id="learn-audio-rewind-10-btn" class="audio-btn audio-btn-skip" aria-label="Rewind 10 seconds" title="Rewind 10 seconds">
+                      &#8630; -10s
+                    </button>
+
+                    <button type="button" id="learn-audio-forward-10-btn" class="audio-btn audio-btn-skip" aria-label="Fast forward 10 seconds" title="Fast forward 10 seconds">
+                      +10s &#8631;
+                    </button>
+                  </div>
+
+                  <div class="audio-seek-group">
+                    <span id="learn-audio-current-time" class="audio-time-label" aria-live="off">0:00</span>
+                    <label for="learn-audio-seek-slider" class="visually-hidden">Seek position</label>
+                    <input type="range" id="learn-audio-seek-slider" class="audio-seek-slider" min="0" max="100" step="0.1" value="0" aria-label="Seek position">
+                    <span id="learn-audio-total-duration" class="audio-time-label">0:00</span>
+                  </div>
+
+                  <div class="audio-speed-group">
+                    <label for="learn-audio-speed-select" class="audio-speed-label">Speed:</label>
+                    <select id="learn-audio-speed-select" class="audio-speed-select" aria-label="Playback speed">
+                      <option value="0.75">0.75x</option>
+                      <option value="1" selected>1x</option>
+                      <option value="1.25">1.25x</option>
+                      <option value="1.5">1.5x</option>
+                      <option value="2">2x</option>
+                    </select>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <!-- 4. PREVIOUS SUB-UNIT & NEXT SUB-UNIT (BETWEEN LISTEN & LEARNING OBJECTIVES) -->
+            <nav class="learn-sub-nav-row" aria-label="Sub-unit sequence navigation">
+              <button type="button" id="prev-btn" class="btn-secondary">&larr; Previous Sub-Unit</button>
+              <button type="button" id="next-btn" class="btn-primary">Next Sub-Unit &rarr;</button>
+            </nav>
+
+            <!-- 5. LEARNING OBJECTIVES, MAIN CONTENT, VOCABULARY, PRACTICAL QUESTIONS -->
+            <div id="subunit-body" class="lesson-body-content"></div>
+
+            <div id="subunit-takeaways" class="lesson-takeaways-card" hidden></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- STEP 4: UNIT COMPREHENSIVE QUIZ -->
+      <section id="unit-quiz-view" hidden aria-labelledby="unit-quiz-heading">
+        <div class="focused-nav-bar" role="navigation" aria-label="Unit quiz navigation">
+          <div class="focused-nav-group">
+            <button type="button" id="quiz-back-to-subunits" class="nav-back-btn primary-back" aria-label="Go back to unit sub-units list">
+              <span aria-hidden="true">&#8592;</span> Go Back to Sub-Units
+            </button>
+            <button type="button" id="quiz-back-to-units" class="nav-back-btn" aria-label="Go back to all units">
+              <span aria-hidden="true">&#8592;</span> Go Back to All Units
+            </button>
+          </div>
+        </div>
+        <article class="lesson-article-view">
+          <h1 id="unit-quiz-heading" tabindex="-1">Unit Comprehensive Quiz</h1>
+          <p id="unit-quiz-subtitle" class="subtitle" style="margin-bottom:16px;"></p>
+          <div id="unit-quiz-score-banner" aria-live="polite" hidden style="margin-bottom:20px; padding:16px; border-radius:10px; border:1px solid #cbd5e1; background:#f8fafc;"></div>
+          <form id="unit-quiz-form" novalidate></form>
+        </article>
+      </section>
+
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p class="footer-disclaimer" role="note"><strong>Disclaimer:</strong> Any article or learning material published on this website is purely meant for educational purposes only and does not constitute investment advice in any manner.</p>
+    </div>
+  </footer>
+
+  <!-- Firebase Cloud SDKs & Configuration -->
+  <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="js/firebase-config.js?v=101"></script>
+  <script src="js/auth.js?v=108"></script>
+  <script src="js/main.js?v=99"></script>
+  <script src="js/accessibility.js?v=99"></script>
+  <script src="js/audio-engine.js?v=99"></script>
+  <script src="js/learn.js?v=102"></script>
+  <script src="js/smart-assist.js?v=99"></script>
+</body>
+</html>
