@@ -1266,20 +1266,22 @@ const StocksAudioEngine = (function () {
     let sliderDigitTimer = null;
 
     function handleSliderKeydown(e) {
-      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.altKey || e.metaKey) return;
       if (e.key === "ArrowRight") {
         e.preventDefault();
+        const stepSec = e.ctrlKey ? 60 : (e.shiftKey ? 5 : 20);
         const total = getTotalDuration();
-        const nextSec = total > 0 ? Math.min(total, getCurrentTime() + 20) : getCurrentTime() + 20;
+        const nextSec = total > 0 ? Math.min(total, getCurrentTime() + stepSec) : getCurrentTime() + stepSec;
         seekToSeconds(nextSec);
         return;
       }
       if (e.key === "ArrowLeft") {
         e.preventDefault();
-        seekToSeconds(Math.max(0, getCurrentTime() - 20));
+        const stepSec = e.ctrlKey ? 60 : (e.shiftKey ? 5 : 20);
+        seekToSeconds(Math.max(0, getCurrentTime() - stepSec));
         return;
       }
-      if (/^[0-9]$/.test(e.key)) {
+      if (!e.ctrlKey && !e.shiftKey && /^[0-9]$/.test(e.key)) {
         e.preventDefault();
         sliderDigitBuffer += e.key;
         clearTimeout(sliderDigitTimer);
