@@ -802,7 +802,7 @@ document.addEventListener("DOMContentLoaded", function () {
           unitQuizForm.innerHTML = `
             <fieldset style="margin-bottom:16px; padding:16px; border:1px solid #cbd5e1; border-radius:10px; background:#f8fafc;">
               <legend id="active-quiz-legend" tabindex="-1" style="font-weight:700; color:#0f172a; padding:0 6px;">
-                Question ${qIndex + 1} of ${questions.length} (Sub-Unit ${escapeHtml(q.subunitRef || "")})${isMarked ? " — Marked for Review" : ""}
+                Question ${qIndex + 1} of ${questions.length}${isMarked ? " — Marked for Review" : ""}
               </legend>
               <p style="margin:8px 0 12px 0; line-height:1.6; color:#0f172a;">${escapeHtml(q.question)}</p>
               <div class="quiz-options-group">${optsHtml}</div>
