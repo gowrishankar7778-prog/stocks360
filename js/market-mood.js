@@ -198,6 +198,33 @@ document.addEventListener("DOMContentLoaded", function () {
     return lines.join("\n");
   }
 
+  function formatAnalysisParagraphs(rawText) {
+    const lines = String(rawText || "")
+      .split(/\r?\n+/)
+      .map(function (p) { return p.trim(); })
+      .filter(Boolean);
+    const out = [];
+    lines.forEach(function (block) {
+      if (block.length <= 450) {
+        out.push(block);
+        return;
+      }
+      const sentences = block.split(/(?<=[.!?])\s+(?=[A-Z0-9])/);
+      let chunk = "";
+      sentences.forEach(function (s) {
+        const next = chunk ? chunk + " " + s : s;
+        if (chunk && next.length > 420) {
+          out.push(chunk);
+          chunk = s;
+        } else {
+          chunk = next;
+        }
+      });
+      if (chunk) out.push(chunk);
+    });
+    return out;
+  }
+
   function renderData(data) {
     if (!data) return;
     latestData = data;
@@ -232,15 +259,15 @@ document.addEventListener("DOMContentLoaded", function () {
         singleArticleEl.hidden = true;
         liveFeedEl.innerHTML = data.liveFeed.map(function (item) {
           const palette = getMoodBadgeColors(item.mood);
-          const paras = String(item.analysis || "").split(/\n{2,}/).map(function (p) { return p.trim(); }).filter(Boolean);
+          const paras = formatAnalysisParagraphs(item.analysis);
           return `<article style="padding:16px 18px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px;">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
               <h2 style="margin:0; font-size:1.05rem; font-weight:800; color:#0f172a;">${esc(item.updatedIst || "Live Update")}</h2>
               <span style="font-size:0.78rem; font-weight:700; padding:3px 10px; border-radius:999px; background:${palette.bg}; color:${palette.color}; border:1px solid ${palette.border};">${esc(item.mood || "Range-Bound")}</span>
             </div>
-            ${item.headline ? `<p style="margin:0 0 10px 0; font-size:1.02rem; font-weight:700; color:#0f172a; line-height:1.4;">${esc(item.headline)}</p>` : ""}
-            <div style="display:flex; flex-direction:column; gap:10px; font-size:0.96rem; color:#1e293b; line-height:1.7;">
-              ${paras.map(function (p) { return `<p style="margin:0;">${esc(p)}</p>`; }).join("")}
+            ${item.headline ? `<p style="margin:0 0 10px 0; font-size:1.02rem; font-weight:700; color:#0f172a; line-height:1.4; overflow-wrap:break-word;">${esc(item.headline)}</p>` : ""}
+            <div style="display:flex; flex-direction:column; gap:10px; font-size:0.96rem; color:#1e293b; line-height:1.7; overflow-wrap:break-word;">
+              ${paras.map(function (p) { return `<p style="margin:0; overflow-wrap:break-word;">${esc(p)}</p>`; }).join("")}
             </div>
           </article>`;
         }).join("");
@@ -260,12 +287,9 @@ document.addEventListener("DOMContentLoaded", function () {
       headlineEl.hidden = !data.headline;
     }
     if (bodyEl) {
-      const paragraphs = String(data.analysis || "")
-        .split(/\n{2,}/)
-        .map(function (p) { return p.trim(); })
-        .filter(Boolean);
+      const paragraphs = formatAnalysisParagraphs(data.analysis);
       bodyEl.innerHTML = paragraphs.map(function (p) {
-        return `<p style="margin:0;">${esc(p)}</p>`;
+        return `<p style="margin:0; overflow-wrap:break-word;">${esc(p)}</p>`;
       }).join("");
     }
 
