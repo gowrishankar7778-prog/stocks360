@@ -341,9 +341,9 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     if (su.mainContentMd) {
       sectionsHtml.push(`
-        <section aria-label="Main Sub-Unit Content" style="margin-bottom:24px;">
+        <div style="margin-bottom:24px;">
           ${renderMarkdown(su.mainContentMd)}
-        </section>
+        </div>
       `);
     }
     if (su.vocabularyMd) {
