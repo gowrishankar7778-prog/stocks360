@@ -797,7 +797,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const statusEl = document.createElement("p");
     statusEl.style.cssText = "color:#2563eb; font-size:0.9rem; font-weight:600; margin:6px 0;";
     statusEl.textContent = "Thinking with Stocks 360 AI (Llama)...";
-    ask360Response.prepend(statusEl);
+    ask360Response.appendChild(statusEl);
 
     try {
       const lessonContext = [
@@ -823,7 +823,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const errP = document.createElement("p");
         errP.style.cssText = "color:#b91c1c; margin:6px 0;";
         errP.textContent = (data && data.error) || "Could not reach Stocks 360 AI right now.";
-        ask360Response.prepend(errP);
+        ask360Response.appendChild(errP);
         return;
       }
 
@@ -894,7 +894,7 @@ document.addEventListener("DOMContentLoaded", function () {
         readBtn.addEventListener("click", () => speakWithBrowserTts(data.answer, readBtn));
       }
 
-      ask360Response.prepend(turnDiv);
+      ask360Response.appendChild(turnDiv);
       const qHeading = turnDiv.querySelector(".learn-ai-q-heading");
       if (qHeading) qHeading.focus();
     } catch (err) {
@@ -902,7 +902,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const errP = document.createElement("p");
       errP.style.cssText = "color:#b91c1c; margin:6px 0;";
       errP.textContent = "Network error while contacting Stocks 360 AI.";
-      ask360Response.prepend(errP);
+      ask360Response.appendChild(errP);
     }
   }
 
