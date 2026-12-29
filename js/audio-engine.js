@@ -671,7 +671,7 @@ const StocksAudioEngine = (function () {
       (article.id && BUNDLED_AUDIO_IDS[article.id] ? "assets/audio/" + article.id + ".mp3" : "");
 
     if (staticUrl) {
-      if (article.id && typeof StocksFirebase !== "undefined" && StocksFirebase.isReady()) {
+      if (article.id && !article.skipFirestoreBackfill && typeof StocksFirebase !== "undefined" && StocksFirebase.isReady()) {
         // Asynchronously compress & store into Firebase Firestore on first play if not in Firestore yet
         setTimeout(async function () {
           try {
