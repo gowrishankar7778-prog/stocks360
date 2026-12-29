@@ -99,10 +99,31 @@
         </div>
 
         <h2 id="unit-title" tabindex="-1">Unit Title</h2>
-        <p class="instruction">Choose a lesson below to begin reading:</p>
+        <p id="unit-description" class="instruction">Choose a lesson below to begin reading:</p>
         <ul id="subunits-ul" class="subunits-list-wrapper">
           <!-- Injected dynamically by learn.js -->
         </ul>
+        <div id="unit-quiz-cta-card" style="margin-top:24px; padding:20px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px;" hidden></div>
+      </section>
+
+      <!-- STEP 4: UNIT COMPREHENSIVE QUIZ -->
+      <section id="unit-quiz-view" hidden aria-labelledby="unit-quiz-heading">
+        <div class="focused-nav-bar" role="navigation" aria-label="Unit quiz navigation">
+          <div class="focused-nav-group">
+            <button type="button" id="quiz-back-to-subunits" class="nav-back-btn primary-back" aria-label="Go back to lessons list">
+              <span aria-hidden="true">&#8592;</span> Go Back to Lessons List
+            </button>
+            <button type="button" id="quiz-back-to-units" class="nav-back-btn" aria-label="Go back to all learn modules">
+              <span aria-hidden="true">&#8592;</span> Go Back to All Learn Modules
+            </button>
+          </div>
+        </div>
+        <article class="lesson-article-view">
+          <h1 id="unit-quiz-heading" tabindex="-1">Unit Comprehensive Quiz</h1>
+          <p id="unit-quiz-subtitle" class="subtitle" style="margin-bottom:16px;"></p>
+          <div id="unit-quiz-score-banner" aria-live="polite" hidden style="margin-bottom:20px; padding:16px; border-radius:10px; border:1px solid #cbd5e1; background:#f8fafc;"></div>
+          <form id="unit-quiz-form" novalidate></form>
+        </article>
       </section>
 
       <!-- STEP 3: SUBUNIT DETAIL -->
@@ -230,13 +251,13 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="js/firebase-config.js?v=101"></script>
-  <script src="js/auth.js?v=107"></script>
+  <script src="js/auth.js?v=108"></script>
   <script src="js/data-store.js?v=99"></script>
   <script src="js/gemini-ai.js?v=116"></script>
   <script src="js/main.js?v=99"></script>
   <script src="js/accessibility.js?v=99"></script>
   <script src="js/audio-engine.js?v=99"></script>
-  <script src="js/learn.js?v=100"></script>
+  <script src="js/learn.js?v=101"></script>
   <script src="js/smart-assist.js?v=99"></script>
 </body>
 </html>

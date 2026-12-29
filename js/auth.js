@@ -796,7 +796,7 @@ const StocksAuth = (function () {
       });
     }
     const adminPayAllowed = isAdminUser();
-    document.querySelectorAll(".admin-only-payment-nav").forEach((el) => {
+    document.querySelectorAll(".admin-only-payment-nav, .admin-only-learn-nav").forEach((el) => {
       el.hidden = !adminPayAllowed;
       if (adminPayAllowed) el.removeAttribute("hidden");
       else el.setAttribute("hidden", "");

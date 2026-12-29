@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T05:57:57.908Z",
+  "generatedAt": "2026-12-29T06:04:58.355Z",
   "totalUnits": 5,
   "totalSubUnits": 45,
   "totalWords": 162347,
@@ -10,41 +10,42 @@
       "description": "Economic role of markets, SEBI/NSDL/CDSL, NSE/BSE indices, IPOs, 3-in-1 accounts, T+1 settlement, and beginner traps.",
       "subUnitCount": 7,
       "totalWords": 18318,
+      "quizCount": 15,
       "dataFile": "data/course/unit-1.json",
       "subunits": [
         {
           "id": "1.1",
-          "title": "STOCKS 360 | INVESTOR EDUCATION PROGRAM",
+          "title": "Why Companies and Investors Need Stock Markets",
           "wordCount": 3762
         },
         {
           "id": "1.2",
-          "title": "STOCKS 360 | INVESTOR EDUCATION PROGRAM",
+          "title": "Market Ecosystem and Investor Protection SEBI NSDL CDSL",
           "wordCount": 2853
         },
         {
           "id": "1.3",
-          "title": "STOCKS 360 | INVESTOR EDUCATION PROGRAM",
+          "title": "Indian Stock Exchanges and Market Indices",
           "wordCount": 2645
         },
         {
           "id": "1.4",
-          "title": "STOCKS 360 | INVESTOR EDUCATION PROGRAM",
+          "title": "Primary Market IPOs vs Secondary Market",
           "wordCount": 2651
         },
         {
           "id": "1.5",
-          "title": "STOCKS 360 | INVESTOR EDUCATION PROGRAM",
+          "title": "The 3-in-1 Account Setup Bank Trading Demat",
           "wordCount": 2250
         },
         {
           "id": "1.6",
-          "title": "STOCKS 360 | INVESTOR EDUCATION PROGRAM",
+          "title": "How a Trade Executes T+1 Settlement and Order Types",
           "wordCount": 2159
         },
         {
           "id": "1.7",
-          "title": "STOCKS 360 | INVESTOR EDUCATION PROGRAM",
+          "title": "Investing vs Trading and Avoiding Beginner Traps",
           "wordCount": 1998
         }
       ]
@@ -55,36 +56,37 @@
       "description": "Share capital hierarchy, corporate actions, daily trading terms, fixed income/bonds, commodities, and derivatives/F&O terminology.",
       "subUnitCount": 6,
       "totalWords": 12254,
+      "quizCount": 0,
       "dataFile": "data/course/unit-2.json",
       "subunits": [
         {
           "id": "2.1",
-          "title": "STOCKS 360 | INVESTOR EDUCATION PROGRAM",
+          "title": "Share Capital Hierarchy Equity vs Preference Shares",
           "wordCount": 2533
         },
         {
           "id": "2.2",
-          "title": "STOCKS 360 | INVESTOR EDUCATION PROGRAM",
+          "title": "Corporate Actions",
           "wordCount": 2178
         },
         {
           "id": "2.3",
-          "title": "STOCKS 360 | INVESTOR EDUCATION PROGRAM",
+          "title": "Market and Daily Trading Terminology",
           "wordCount": 2205
         },
         {
           "id": "2.4",
-          "title": "STOCKS 360 | INVESTOR EDUCATION PROGRAM",
+          "title": "Fixed Income and Bond Terminology",
           "wordCount": 1923
         },
         {
           "id": "2.5",
-          "title": "STOCKS 360 | INVESTOR EDUCATION PROGRAM",
+          "title": "Commodity Market Terminology",
           "wordCount": 1600
         },
         {
           "id": "2.6",
-          "title": "STOCKS 360 | INVESTOR EDUCATION PROGRAM",
+          "title": "Derivatives and Market Sentiment Terminology",
           "wordCount": 1815
         }
       ]
@@ -95,56 +97,57 @@
       "description": "EIC analysis, Annual Reports, Balance Sheet, P&L, Cash Flow, DuPont ratios, intrinsic valuation, forensics, and AI workflows.",
       "subUnitCount": 10,
       "totalWords": 41793,
+      "quizCount": 0,
       "dataFile": "data/course/unit-3.json",
       "subunits": [
         {
           "id": "3.1",
-          "title": "STOCKS 360 | INVESTOR EDUCATION PROGRAM",
+          "title": "Economic Analysis",
           "wordCount": 5003
         },
         {
           "id": "3.2",
-          "title": "STOCKS 360 | INVESTOR EDUCATION PROGRAM",
+          "title": "Industry Analysis",
           "wordCount": 4843
         },
         {
           "id": "3.3",
-          "title": "STOCKS 360 | INVESTOR EDUCATION PROGRAM",
+          "title": "Annual Report Architecture Qualitative Company Analysis",
           "wordCount": 4007
         },
         {
           "id": "3.4",
-          "title": "STOCKS 360 | INVESTOR EDUCATION PROGRAM",
+          "title": "Balance Sheet Demystified Assets Liabilities Equity",
           "wordCount": 4479
         },
         {
           "id": "3.5",
-          "title": "STOCKS 360 | INVESTOR EDUCATION PROGRAM",
+          "title": "Profit and Loss Statement Topline to Bottomline Operating Leverage",
           "wordCount": 5073
         },
         {
           "id": "3.6",
-          "title": "STOCKS 360 | INVESTOR EDUCATION PROGRAM",
+          "title": "Cash Flow Statement Real Truth Behind Paper Profits",
           "wordCount": 5168
         },
         {
           "id": "3.7",
-          "title": "STOCKS 360 | INVESTOR EDUCATION PROGRAM",
+          "title": "Financial Ratios in Depth and DuPont Analysis",
           "wordCount": 4463
         },
         {
           "id": "3.8",
-          "title": "STOCKS 360 | INVESTOR EDUCATION PROGRAM",
+          "title": "Intrinsic Valuation Economic Moats and Forensics",
           "wordCount": 3943
         },
         {
           "id": "3.9",
-          "title": "STOCKS 360 | INVESTOR EDUCATION PROGRAM",
+          "title": "Effective and Responsible Use of AI in Fundamental Analysis",
           "wordCount": 2743
         },
         {
           "id": "3.10",
-          "title": "STOCKS 360 | INVESTOR EDUCATION PROGRAM",
+          "title": "Capstone Integrated EIC and Fundamental Decision Matrix",
           "wordCount": 2071
         }
       ]
@@ -155,6 +158,7 @@
       "description": "Market structure, OHLC/candlesticks, support/resistance, volume & delivery VSA, moving averages, oscillators, breakouts, and execution.",
       "subUnitCount": 11,
       "totalWords": 44937,
+      "quizCount": 0,
       "dataFile": "data/course/unit-4.json",
       "subunits": [
         {
@@ -220,6 +224,7 @@
       "description": "Emergency reserves, insurance, passive/active mutual funds, fixed income, retirement, asset allocation, Indian tax, goals, and estate planning.",
       "subUnitCount": 11,
       "totalWords": 45045,
+      "quizCount": 0,
       "dataFile": "data/course/unit-5.json",
       "subunits": [
         {

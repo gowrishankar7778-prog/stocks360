@@ -41,7 +41,7 @@ const UNIT_META = [
 
 function cleanTitleFromMd(md, fallbackFilename) {
   const h1 = md.match(/^#\s+(.+)$/m);
-  if (h1 && h1[1]) {
+  if (h1 && h1[1] && !/STOCKS\s*360\s*\|\s*INVESTOR EDUCATION PROGRAM/i.test(h1[1])) {
     return h1[1]
       .replace(/^Unit\s+\d+\s*[-:—]\s*/i, '')
       .replace(/^Module\s+\d+\.\d+\s*[-:—]\s*/i, '')
@@ -51,6 +51,8 @@ function cleanTitleFromMd(md, fallbackFilename) {
     .replace(/^\d+_/, '')
     .replace(/\.md$/i, '')
     .replace(/_/g, ' ')
+    .replace(/\bT1\b/g, 'T+1')
+    .replace(/\b3 in 1\b/gi, '3-in-1')
     .trim();
 }
 
@@ -159,6 +161,15 @@ function main() {
       });
     });
 
+    const unitOutPath = path.join(OUT_DIR, `unit-${unit.id}.json`);
+    let existingQuiz = [];
+    if (fs.existsSync(unitOutPath)) {
+      try {
+        const prev = JSON.parse(fs.readFileSync(unitOutPath, 'utf8'));
+        if (Array.isArray(prev.comprehensiveQuiz)) existingQuiz = prev.comprehensiveQuiz;
+      } catch (_) {}
+    }
+
     const unitPayload = {
       id: unit.id,
       title: unit.title,
@@ -166,13 +177,12 @@ function main() {
       subUnitCount: subunits.length,
       totalWords: unitWords,
       subunits,
-      comprehensiveQuiz: []
+      comprehensiveQuiz: existingQuiz
     };
 
-    const unitOutPath = path.join(OUT_DIR, `unit-${unit.id}.json`);
     fs.writeFileSync(unitOutPath, JSON.stringify(unitPayload), 'utf8');
     const kb = (fs.statSync(unitOutPath).size / 1024).toFixed(1);
-    console.log(`OK unit-${unit.id}.json: ${subunits.length} sub-units, ${unitWords} words (${kb} KB)`);
+    console.log(`OK unit-${unit.id}.json: ${subunits.length} sub-units, ${unitWords} words, quiz=${existingQuiz.length} (${kb} KB)`);
 
     courseIndex.totalSubUnits += subunits.length;
     courseIndex.totalWords += unitWords;
@@ -182,6 +192,7 @@ function main() {
       description: unit.description,
       subUnitCount: subunits.length,
       totalWords: unitWords,
+      quizCount: existingQuiz.length,
       dataFile: `data/course/unit-${unit.id}.json`,
       subunits: subunits.map((s) => ({ id: s.id, title: s.title, wordCount: s.wordCount }))
     });
