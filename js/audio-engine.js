@@ -903,7 +903,9 @@ const StocksAudioEngine = (function () {
       if (seekSlider && !isSeeking && total > 0) {
         const pct = Math.max(0, Math.min(100, (current / total) * 100));
         seekSlider.value = pct.toFixed(2);
-        seekSlider.setAttribute("aria-valuetext", `${formatTime(current)} of ${formatTime(total)}`);
+        if (document.activeElement === seekSlider) {
+          seekSlider.setAttribute("aria-valuetext", `${formatTime(current)} of ${formatTime(total)}`);
+        }
         updateSliderFill(pct);
       }
     }
@@ -1234,7 +1236,9 @@ const StocksAudioEngine = (function () {
       isSeeking = true;
       const pct = parseFloat(seekSlider.value) || 0;
       updateSliderFill(pct);
-      const previewSec = (pct / 100) * getTotalDuration();
+      const total = getTotalDuration();
+      const previewSec = (pct / 100) * total;
+      seekSlider.setAttribute("aria-valuetext", `${formatTime(previewSec)} of ${formatTime(total)}`);
       if (currentTimeEl) currentTimeEl.textContent = formatTime(previewSec);
     }
 
