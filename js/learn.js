@@ -815,7 +815,7 @@ document.addEventListener("DOMContentLoaded", function () {
               </button>
               ${!isLast
                 ? `<button type="button" id="btn-quiz-next" class="btn-primary">Next Question &rarr;</button>`
-                : `<button type="submit" id="btn-submit-unit-quiz" class="btn-primary">Submit Comprehensive Quiz</button>`
+                : `<button type="submit" id="btn-submit-unit-quiz" class="btn-primary">Submit</button>`
               }
             </div>
             ${markedHtml}
