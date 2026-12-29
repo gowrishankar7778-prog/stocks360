@@ -72,7 +72,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
   const unitQuizView = document.getElementById("unit-quiz-view");
   const unitQuizHeading = document.getElementById("unit-quiz-heading");
-  const unitQuizSubtitle = document.getElementById("unit-quiz-subtitle");
   const unitQuizScoreBanner = document.getElementById("unit-quiz-score-banner");
   const unitQuizForm = document.getElementById("unit-quiz-form");
   const quizBackToSubunits = document.getElementById("quiz-back-to-subunits");
@@ -702,9 +701,6 @@ document.addEventListener("DOMContentLoaded", function () {
     hideAllLearnViews();
     if (unitQuizView) unitQuizView.hidden = false;
     if (unitQuizHeading) unitQuizHeading.textContent = `Unit ${unit.id} Comprehensive Quiz`;
-    if (unitQuizSubtitle) {
-      unitQuizSubtitle.textContent = `${unit.title} — ${questions.length} tough context-driven questions.`;
-    }
     if (unitQuizScoreBanner) {
       unitQuizScoreBanner.hidden = true;
       unitQuizScoreBanner.innerHTML = "";
