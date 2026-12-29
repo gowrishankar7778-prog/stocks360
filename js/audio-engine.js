@@ -174,7 +174,160 @@ const StocksAudioEngine = (function () {
     if (takeaways && takeaways.trim()) {
       parts.push("Key Takeaways. " + cleanHtmlToText(takeaways));
     }
-    return parts.join(" ").replace(/\s+/g, " ").trim();
+    return parts
+      .join(" ")
+      .replace(/(\d+)\s*[-–—]\s*(\d+)/g, "$1 to $2")
+      .replace(/\s+[-–—]+\s+/g, ": ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function ensureAccessibleSpeedComboBox(speedSelectEl) {
+    if (!speedSelectEl || speedSelectEl.tagName !== "SELECT") return;
+    if (speedSelectEl.dataset && speedSelectEl.dataset.s360ComboUpgraded === "1") return;
+    if (speedSelectEl.dataset) speedSelectEl.dataset.s360ComboUpgraded = "1";
+
+    const parent = speedSelectEl.parentElement;
+    if (!parent) return;
+    parent.style.position = "relative";
+
+    const optsData = Array.from(speedSelectEl.options || []).map((o) => ({
+      value: o.value,
+      label: o.value === "1" && o.textContent.trim() === "1x" ? "1x (Normal)" : o.textContent.trim()
+    }));
+    const curVal = speedSelectEl.value || "1";
+    const curOpt = optsData.find((o) => o.value === curVal) || optsData[0] || { value: "1", label: "1x (Normal)" };
+
+    const labelEl = parent.querySelector(`label[for="${speedSelectEl.id}"]`);
+    if (labelEl) {
+      if (!labelEl.id) labelEl.id = `${speedSelectEl.id}-label`;
+      labelEl.textContent = "Playback Speed:";
+    }
+
+    speedSelectEl.hidden = true;
+    speedSelectEl.setAttribute("tabindex", "-1");
+    speedSelectEl.setAttribute("aria-hidden", "true");
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = `${speedSelectEl.id}-btn`;
+    btn.className = speedSelectEl.className || "audio-speed-select";
+    btn.setAttribute("aria-haspopup", "listbox");
+    btn.setAttribute("aria-expanded", "false");
+    const listboxId = `${speedSelectEl.id}-listbox`;
+    btn.setAttribute("aria-controls", listboxId);
+    if (labelEl && labelEl.id) {
+      btn.setAttribute("aria-labelledby", `${labelEl.id} ${btn.id}`);
+    } else {
+      btn.setAttribute("aria-label", "Playback Speed");
+    }
+    btn.textContent = curOpt.label;
+
+    const listbox = document.createElement("ul");
+    listbox.id = listboxId;
+    listbox.setAttribute("role", "listbox");
+    listbox.setAttribute("aria-label", "Playback Speed Options");
+    listbox.hidden = true;
+    listbox.style.cssText = "position:absolute; right:0; top:100%; z-index:40; min-width:140px; margin:4px 0 0 0; padding:4px; list-style:none; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 6px 18px rgba(15,23,42,0.12);";
+
+    const optionEls = optsData.map((o) => {
+      const li = document.createElement("li");
+      li.setAttribute("role", "option");
+      li.setAttribute("data-value", o.value);
+      li.setAttribute("tabindex", "-1");
+      const isSel = o.value === curVal;
+      li.setAttribute("aria-selected", isSel ? "true" : "false");
+      li.style.cssText = `padding:8px 10px; border-radius:6px; cursor:pointer; background:${isSel ? "#eff6ff" : "#ffffff"}; font-weight:${isSel ? "600" : "400"};`;
+      li.textContent = o.label;
+      listbox.appendChild(li);
+      return li;
+    });
+
+    parent.appendChild(btn);
+    parent.appendChild(listbox);
+
+    function openCombo(focusIdx) {
+      listbox.hidden = false;
+      listbox.removeAttribute("hidden");
+      btn.setAttribute("aria-expanded", "true");
+      const val = speedSelectEl.value || "1";
+      const targetIdx = typeof focusIdx === "number"
+        ? focusIdx
+        : Math.max(0, optionEls.findIndex((o) => o.getAttribute("data-value") === val));
+      if (optionEls[targetIdx]) optionEls[targetIdx].focus();
+    }
+
+    function collapseCombo(restoreFocus) {
+      listbox.hidden = true;
+      listbox.setAttribute("hidden", "");
+      btn.setAttribute("aria-expanded", "false");
+      if (restoreFocus) btn.focus();
+    }
+
+    function selectOption(optEl) {
+      if (!optEl) return;
+      const val = optEl.getAttribute("data-value") || "1";
+      const label = optEl.textContent.trim();
+      speedSelectEl.value = val;
+      btn.textContent = label;
+      optionEls.forEach((o) => {
+        const isSel = o === optEl;
+        o.setAttribute("aria-selected", isSel ? "true" : "false");
+        o.style.background = isSel ? "#eff6ff" : "#ffffff";
+        o.style.fontWeight = isSel ? "600" : "400";
+      });
+      collapseCombo(false);
+      btn.blur();
+      speedSelectEl.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (listbox.hidden) openCombo();
+      else collapseCombo(false);
+    });
+
+    btn.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        if (listbox.hidden) openCombo();
+        else collapseCombo(false);
+      } else if ((e.key === "Escape" || e.key === "Esc") && !listbox.hidden) {
+        e.preventDefault();
+        collapseCombo(true);
+      }
+    });
+
+    optionEls.forEach((optEl, idx) => {
+      optEl.addEventListener("click", (e) => {
+        e.stopPropagation();
+        selectOption(optEl);
+      });
+      optEl.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown" || e.key === "Down") {
+          e.preventDefault();
+          optionEls[(idx + 1) % optionEls.length].focus();
+        } else if (e.key === "ArrowUp" || e.key === "Up") {
+          e.preventDefault();
+          optionEls[(idx - 1 + optionEls.length) % optionEls.length].focus();
+        } else if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          selectOption(optEl);
+        } else if (e.key === "Escape" || e.key === "Esc") {
+          e.preventDefault();
+          collapseCombo(false);
+          btn.blur();
+        } else if (e.key === "Tab") {
+          collapseCombo(false);
+        }
+      });
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!listbox.hidden && !btn.contains(e.target) && !listbox.contains(e.target)) {
+        collapseCombo(false);
+      }
+    });
   }
 
   function cleanHtmlToText(html) {
@@ -777,6 +930,10 @@ const StocksAudioEngine = (function () {
     } = elements || {};
 
     if (!containerEl || !audioEl) return;
+
+    if (speedSelect) {
+      ensureAccessibleSpeedComboBox(speedSelect);
+    }
 
     // Initially keep audio controls hidden and show ONLY the "Listen to the Article" button
     containerEl.hidden = true;
