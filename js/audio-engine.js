@@ -895,6 +895,8 @@ const StocksAudioEngine = (function () {
       return Math.min(getTotalDuration(), elapsedBefore + inChunk);
     }
 
+    let lastSliderValuePct = -1;
+
     function syncProgressUI(cur, tot) {
       const current = cur !== undefined ? cur : getCurrentTime();
       const total = tot !== undefined ? tot : getTotalDuration();
@@ -902,11 +904,13 @@ const StocksAudioEngine = (function () {
       if (totalDurationEl && total > 0) totalDurationEl.textContent = formatTime(total);
       if (seekSlider && !isSeeking && total > 0) {
         const pct = Math.max(0, Math.min(100, (current / total) * 100));
-        seekSlider.value = pct.toFixed(2);
-        if (document.activeElement === seekSlider) {
-          seekSlider.setAttribute("aria-valuetext", `${formatTime(current)} of ${formatTime(total)}`);
-        }
         updateSliderFill(pct);
+        // Avoid mutating seekSlider.value or aria-valuetext on every 250ms tick
+        // so NVDA/JAWS Browse Mode never chatters when cursor leaves the slider.
+        if (lastSliderValuePct < 0 || Math.abs(pct - lastSliderValuePct) >= 5) {
+          seekSlider.value = pct.toFixed(1);
+          lastSliderValuePct = pct;
+        }
       }
     }
 
@@ -1277,12 +1281,20 @@ const StocksAudioEngine = (function () {
         const total = getTotalDuration();
         const nextSec = total > 0 ? Math.min(total, getCurrentTime() + stepSec) : getCurrentTime() + stepSec;
         seekToSeconds(nextSec);
+        if (total > 0) {
+          seekSlider.setAttribute("aria-valuetext", `${formatTime(nextSec)} of ${formatTime(total)}`);
+        }
         return;
       }
       if (e.key === "ArrowLeft") {
         e.preventDefault();
         const stepSec = e.shiftKey ? 5 : 20;
-        seekToSeconds(Math.max(0, getCurrentTime() - stepSec));
+        const total = getTotalDuration();
+        const nextSec = Math.max(0, getCurrentTime() - stepSec);
+        seekToSeconds(nextSec);
+        if (total > 0) {
+          seekSlider.setAttribute("aria-valuetext", `${formatTime(nextSec)} of ${formatTime(total)}`);
+        }
         return;
       }
       if (!e.shiftKey && /^[0-9]$/.test(e.key)) {
@@ -1293,6 +1305,9 @@ const StocksAudioEngine = (function () {
         const total = getTotalDuration();
         const targetSec = total > 0 ? Math.min(total, mins * 60) : mins * 60;
         seekToSeconds(targetSec);
+        if (total > 0) {
+          seekSlider.setAttribute("aria-valuetext", `${formatTime(targetSec)} of ${formatTime(total)}`);
+        }
         sliderDigitTimer = setTimeout(() => {
           sliderDigitBuffer = "";
         }, 650);
