@@ -9,6 +9,50 @@ document.addEventListener("DOMContentLoaded", function () {
   let currentUnitId = null;
   let currentSubIndex = 0;
   let learnAiHistory = [];
+  let activeReadAloudBtn = null;
+
+  function stopAiReadAloud() {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch (_) {}
+    }
+    if (activeReadAloudBtn) {
+      activeReadAloudBtn.textContent = "Read Aloud";
+      activeReadAloudBtn.setAttribute("aria-pressed", "false");
+      activeReadAloudBtn = null;
+    }
+  }
+
+  function speakWithBrowserTts(text, btn) {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      alert("Browser text-to-speech is not supported on this device.");
+      return;
+    }
+    const wasSameActive = activeReadAloudBtn === btn;
+    stopAiReadAloud();
+    if (wasSameActive) return;
+
+    const clean = stripMarkdownForSpeech(text);
+    if (!clean) return;
+    const utter = new SpeechSynthesisUtterance(clean);
+    const voices = window.speechSynthesis.getVoices() || [];
+    const enIn = voices.find((v) => /en[-_]?IN/i.test(v.lang)) || voices.find((v) => /^en/i.test(v.lang));
+    if (enIn) utter.voice = enIn;
+    utter.lang = (enIn && enIn.lang) || "en-IN";
+    utter.rate = 1.0;
+
+    activeReadAloudBtn = btn;
+    btn.textContent = "Stop Reading";
+    btn.setAttribute("aria-pressed", "true");
+    utter.onend = () => {
+      if (activeReadAloudBtn === btn) stopAiReadAloud();
+    };
+    utter.onerror = () => {
+      if (activeReadAloudBtn === btn) stopAiReadAloud();
+    };
+    window.speechSynthesis.speak(utter);
+  }
 
   const adminGate = document.getElementById("learn-admin-gate");
   const learnSignInBtn = document.getElementById("btn-learn-signin");
@@ -321,6 +365,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function showUnits() {
+    stopAiReadAloud();
     if (typeof StocksAudioEngine !== "undefined") {
       StocksAudioEngine.stopActivePlayer();
     }
@@ -330,6 +375,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   async function showSubunits(unitId) {
+    stopAiReadAloud();
     if (typeof StocksAudioEngine !== "undefined") {
       StocksAudioEngine.stopActivePlayer();
     }
@@ -383,6 +429,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   async function showSubunit(index) {
+    stopAiReadAloud();
     const unit = await loadUnitData(currentUnitId);
     if (!unit || !unit.subunits || !unit.subunits[index]) return;
 
@@ -505,6 +552,8 @@ document.addEventListener("DOMContentLoaded", function () {
           id: su.id,
           title: su.title,
           content: speechBody,
+          audioUrl: su.audioUrl || "",
+          skipFirestoreBackfill: true,
           takeaways: ""
         },
         {
@@ -748,7 +797,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const statusEl = document.createElement("p");
     statusEl.style.cssText = "color:#2563eb; font-size:0.9rem; font-weight:600; margin:6px 0;";
     statusEl.textContent = "Thinking with Stocks 360 AI (Llama)...";
-    ask360Response.appendChild(statusEl);
+    ask360Response.prepend(statusEl);
 
     try {
       const lessonContext = [
@@ -774,7 +823,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const errP = document.createElement("p");
         errP.style.cssText = "color:#b91c1c; margin:6px 0;";
         errP.textContent = (data && data.error) || "Could not reach Stocks 360 AI right now.";
-        ask360Response.appendChild(errP);
+        ask360Response.prepend(errP);
         return;
       }
 
@@ -782,18 +831,78 @@ document.addEventListener("DOMContentLoaded", function () {
       if (learnAiHistory.length > 8) learnAiHistory = learnAiHistory.slice(-8);
 
       const turnDiv = document.createElement("div");
-      turnDiv.style.cssText = "margin:10px 0; padding:12px 14px; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px;";
+      turnDiv.className = "learn-ai-turn";
+      turnDiv.style.cssText = "margin:12px 0; padding:14px; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px;";
       turnDiv.innerHTML = `
-        <div style="font-weight:700; color:#1e3a8a; margin-bottom:6px;">You: ${escapeHtml(q)}</div>
-        <div>${renderMarkdown(data.answer)}</div>
+        <h1 class="learn-ai-q-heading" tabindex="-1" style="margin:0 0 8px 0; font-size:1.2rem; color:#0f172a;">${escapeHtml(q)}</h1>
+        <button type="button" class="btn-secondary learn-ai-copy-q" style="margin-bottom:12px;">Copy Question</button>
+        <h2 class="learn-ai-a-heading" style="margin:0 0 8px 0; font-size:1.05rem; color:#1e3a8a;">Stocks 360 AI said</h2>
+        <div class="learn-ai-a-body">${renderMarkdown(data.answer)}</div>
+        <div class="learn-ai-a-actions" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">
+          <button type="button" class="btn-secondary learn-ai-copy-a">Copy Response</button>
+          <button type="button" class="btn-secondary learn-ai-like" aria-pressed="false">Like Response</button>
+          <button type="button" class="btn-secondary learn-ai-dislike" aria-pressed="false">Dislike Response</button>
+          <button type="button" class="btn-secondary learn-ai-read" aria-pressed="false">Read Aloud</button>
+        </div>
       `;
-      ask360Response.appendChild(turnDiv);
+
+      const copyQBtn = turnDiv.querySelector(".learn-ai-copy-q");
+      const copyABtn = turnDiv.querySelector(".learn-ai-copy-a");
+      const likeBtn = turnDiv.querySelector(".learn-ai-like");
+      const dislikeBtn = turnDiv.querySelector(".learn-ai-dislike");
+      const readBtn = turnDiv.querySelector(".learn-ai-read");
+
+      if (copyQBtn) {
+        copyQBtn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(q);
+            copyQBtn.textContent = "Copied Question!";
+            setTimeout(() => { copyQBtn.textContent = "Copy Question"; }, 1800);
+          } catch (_) {}
+        });
+      }
+      if (copyABtn) {
+        copyABtn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(stripMarkdownForSpeech(data.answer));
+            copyABtn.textContent = "Copied Response!";
+            setTimeout(() => { copyABtn.textContent = "Copy Response"; }, 1800);
+          } catch (_) {}
+        });
+      }
+      if (likeBtn && dislikeBtn) {
+        likeBtn.addEventListener("click", () => {
+          const next = likeBtn.getAttribute("aria-pressed") !== "true";
+          likeBtn.setAttribute("aria-pressed", next ? "true" : "false");
+          likeBtn.textContent = next ? "Liked Response" : "Like Response";
+          if (next) {
+            dislikeBtn.setAttribute("aria-pressed", "false");
+            dislikeBtn.textContent = "Dislike Response";
+          }
+        });
+        dislikeBtn.addEventListener("click", () => {
+          const next = dislikeBtn.getAttribute("aria-pressed") !== "true";
+          dislikeBtn.setAttribute("aria-pressed", next ? "true" : "false");
+          dislikeBtn.textContent = next ? "Disliked Response" : "Dislike Response";
+          if (next) {
+            likeBtn.setAttribute("aria-pressed", "false");
+            likeBtn.textContent = "Like Response";
+          }
+        });
+      }
+      if (readBtn) {
+        readBtn.addEventListener("click", () => speakWithBrowserTts(data.answer, readBtn));
+      }
+
+      ask360Response.prepend(turnDiv);
+      const qHeading = turnDiv.querySelector(".learn-ai-q-heading");
+      if (qHeading) qHeading.focus();
     } catch (err) {
       statusEl.remove();
       const errP = document.createElement("p");
       errP.style.cssText = "color:#b91c1c; margin:6px 0;";
       errP.textContent = "Network error while contacting Stocks 360 AI.";
-      ask360Response.appendChild(errP);
+      ask360Response.prepend(errP);
     }
   }
 
