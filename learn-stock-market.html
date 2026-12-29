@@ -246,15 +246,17 @@
                     <span id="learn-audio-total-duration" class="audio-time-label">0:00</span>
                   </div>
 
-                  <div class="audio-speed-group">
-                    <label for="learn-audio-speed-select" class="audio-speed-label">Playback Speed</label>
-                    <select id="learn-audio-speed-select" class="audio-speed-select">
-                      <option value="0.75">0.75x</option>
-                      <option value="1" selected>1x (Normal)</option>
-                      <option value="1.25">1.25x</option>
-                      <option value="1.5">1.5x</option>
-                      <option value="2">2x</option>
-                    </select>
+                  <div class="audio-speed-group" style="position:relative;">
+                    <span id="learn-audio-speed-label" class="audio-speed-label">Playback Speed:</span>
+                    <input type="hidden" id="learn-audio-speed-select" value="1">
+                    <button type="button" id="learn-audio-speed-btn" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="learn-audio-speed-listbox" aria-labelledby="learn-audio-speed-label learn-audio-speed-btn" class="audio-speed-select">1x (Normal) &#9662;</button>
+                    <ul id="learn-audio-speed-listbox" role="listbox" aria-label="Playback Speed Options" hidden style="position:absolute; right:0; top:100%; z-index:40; min-width:140px; margin:4px 0 0 0; padding:4px; list-style:none; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 6px 18px rgba(15,23,42,0.12);">
+                      <li role="option" data-value="0.75" tabindex="-1" aria-selected="false" style="padding:8px 10px; border-radius:6px; cursor:pointer;">0.75x</li>
+                      <li role="option" data-value="1" tabindex="-1" aria-selected="true" style="padding:8px 10px; border-radius:6px; cursor:pointer; background:#eff6ff; font-weight:600;">1x (Normal)</li>
+                      <li role="option" data-value="1.25" tabindex="-1" aria-selected="false" style="padding:8px 10px; border-radius:6px; cursor:pointer;">1.25x</li>
+                      <li role="option" data-value="1.5" tabindex="-1" aria-selected="false" style="padding:8px 10px; border-radius:6px; cursor:pointer;">1.5x</li>
+                      <li role="option" data-value="2" tabindex="-1" aria-selected="false" style="padding:8px 10px; border-radius:6px; cursor:pointer;">2x</li>
+                    </ul>
                   </div>
                 </div>
               </div>
@@ -313,7 +315,7 @@
   <script src="js/main.js?v=99"></script>
   <script src="js/accessibility.js?v=99"></script>
   <script src="js/audio-engine.js?v=105"></script>
-  <script src="js/learn.js?v=109"></script>
+  <script src="js/learn.js?v=110"></script>
   <script src="js/smart-assist.js?v=100"></script>
 </body>
 </html>

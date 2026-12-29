@@ -99,6 +99,97 @@ document.addEventListener("DOMContentLoaded", function () {
   const currentTimeEl = document.getElementById("learn-audio-current-time");
   const totalDurationEl = document.getElementById("learn-audio-total-duration");
   const speedSelect = document.getElementById("learn-audio-speed-select");
+  const speedBtn = document.getElementById("learn-audio-speed-btn");
+  const speedListbox = document.getElementById("learn-audio-speed-listbox");
+
+  function initSpeedComboBox() {
+    if (!speedBtn || !speedListbox || !speedSelect) return;
+    const options = Array.from(speedListbox.querySelectorAll('[role="option"]'));
+
+    function openCombo(focusIdx) {
+      speedListbox.hidden = false;
+      speedListbox.removeAttribute("hidden");
+      speedBtn.setAttribute("aria-expanded", "true");
+      const curVal = speedSelect.value || "1";
+      const targetIdx = typeof focusIdx === "number"
+        ? focusIdx
+        : Math.max(0, options.findIndex((o) => o.getAttribute("data-value") === curVal));
+      if (options[targetIdx]) options[targetIdx].focus();
+    }
+
+    function collapseCombo(restoreFocus) {
+      speedListbox.hidden = true;
+      speedListbox.setAttribute("hidden", "");
+      speedBtn.setAttribute("aria-expanded", "false");
+      if (restoreFocus) speedBtn.focus();
+    }
+
+    function selectOption(optEl, restoreFocus) {
+      if (!optEl) return;
+      const val = optEl.getAttribute("data-value") || "1";
+      const label = optEl.textContent.trim();
+      speedSelect.value = val;
+      speedBtn.innerHTML = `${escapeHtml(label)} &#9662;`;
+      options.forEach((o) => {
+        const isSel = o === optEl;
+        o.setAttribute("aria-selected", isSel ? "true" : "false");
+        o.style.background = isSel ? "#eff6ff" : "#ffffff";
+        o.style.fontWeight = isSel ? "600" : "400";
+      });
+      collapseCombo(restoreFocus);
+      speedSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    speedBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (speedListbox.hidden) openCombo();
+      else collapseCombo(false);
+    });
+
+    speedBtn.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "Down") {
+        e.preventDefault();
+        openCombo();
+      } else if (e.key === "ArrowUp" || e.key === "Up") {
+        e.preventDefault();
+        openCombo(options.length - 1);
+      } else if ((e.key === "Escape" || e.key === "Esc") && !speedListbox.hidden) {
+        e.preventDefault();
+        collapseCombo(true);
+      }
+    });
+
+    options.forEach((optEl, idx) => {
+      optEl.addEventListener("click", (e) => {
+        e.stopPropagation();
+        selectOption(optEl, true);
+      });
+      optEl.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown" || e.key === "Down") {
+          e.preventDefault();
+          options[(idx + 1) % options.length].focus();
+        } else if (e.key === "ArrowUp" || e.key === "Up") {
+          e.preventDefault();
+          options[(idx - 1 + options.length) % options.length].focus();
+        } else if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          selectOption(optEl, true);
+        } else if (e.key === "Escape" || e.key === "Esc") {
+          e.preventDefault();
+          collapseCombo(true);
+        } else if (e.key === "Tab") {
+          collapseCombo(false);
+        }
+      });
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!speedListbox.hidden && !speedBtn.contains(e.target) && !speedListbox.contains(e.target)) {
+        collapseCombo(false);
+      }
+    });
+  }
+  initSpeedComboBox();
 
   function escapeHtml(str) {
     if (!str) return "";
@@ -744,6 +835,15 @@ document.addEventListener("DOMContentLoaded", function () {
 
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" || e.key === "Esc") {
+      if (speedListbox && !speedListbox.hidden) {
+        speedListbox.hidden = true;
+        speedListbox.setAttribute("hidden", "");
+        if (speedBtn) {
+          speedBtn.setAttribute("aria-expanded", "false");
+          speedBtn.focus();
+        }
+        return;
+      }
       if (ask360Box && ask360Box.classList.contains("is-open")) {
         setAskDrawerOpen(false);
         if (ask360Btn) ask360Btn.focus();
