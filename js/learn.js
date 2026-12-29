@@ -82,7 +82,9 @@ document.addEventListener("DOMContentLoaded", function () {
   const ask360Box = document.getElementById("learn-ask360-box");
   const ask360Input = document.getElementById("learn-ask360-input");
   const ask360Send = document.getElementById("learn-ask360-send");
+  const ask360Close = document.getElementById("learn-ask360-close");
   const ask360Response = document.getElementById("learn-ask360-response");
+  const ask360Wrapper = document.querySelector(".learn-ask-wrapper");
 
   // Audio Player DOM Elements
   const listenArticleBtn = document.getElementById("learn-listen-article-btn");
@@ -290,20 +292,36 @@ document.addEventListener("DOMContentLoaded", function () {
     if (open) {
       ask360Box.hidden = false;
       ask360Box.removeAttribute("hidden");
+      ask360Box.style.overflow = "hidden";
+      ask360Box.style.maxHeight = "0px";
+      ask360Box.classList.add("is-open");
       requestAnimationFrame(() => {
-        ask360Box.classList.add("is-open");
+        ask360Box.style.maxHeight = ask360Box.scrollHeight + "px";
       });
+      setTimeout(() => {
+        if (ask360Box.classList.contains("is-open")) {
+          ask360Box.style.maxHeight = "none";
+          ask360Box.style.overflow = "visible";
+        }
+      }, 300);
       ask360Btn.setAttribute("aria-expanded", "true");
       if (ask360Input) ask360Input.focus();
     } else {
-      ask360Box.classList.remove("is-open");
+      if (!ask360Box.classList.contains("is-open") && ask360Box.hidden) return;
+      ask360Box.style.overflow = "hidden";
+      ask360Box.style.maxHeight = ask360Box.scrollHeight + "px";
+      requestAnimationFrame(() => {
+        ask360Box.classList.remove("is-open");
+        ask360Box.style.maxHeight = "0px";
+      });
       ask360Btn.setAttribute("aria-expanded", "false");
       setTimeout(() => {
         if (!ask360Box.classList.contains("is-open")) {
           ask360Box.hidden = true;
           ask360Box.setAttribute("hidden", "");
+          ask360Box.style.maxHeight = "";
         }
-      }, 280);
+      }, 300);
     }
   }
 
@@ -778,6 +796,37 @@ document.addEventListener("DOMContentLoaded", function () {
     ask360Btn.addEventListener("click", function () {
       const isOpen = ask360Box && ask360Box.classList.contains("is-open");
       setAskDrawerOpen(!isOpen);
+    });
+  }
+
+  if (ask360Close) {
+    ask360Close.addEventListener("click", function () {
+      setAskDrawerOpen(false);
+      if (ask360Btn) ask360Btn.focus();
+    });
+  }
+
+  if (listenArticleBtn) {
+    listenArticleBtn.addEventListener("click", function () {
+      if (ask360Box && ask360Box.classList.contains("is-open")) {
+        setAskDrawerOpen(false);
+      }
+    });
+  }
+
+  if (ask360Wrapper) {
+    ask360Wrapper.addEventListener("focusout", function () {
+      setTimeout(() => {
+        if (
+          ask360Box &&
+          ask360Box.classList.contains("is-open") &&
+          document.activeElement &&
+          document.activeElement !== document.body &&
+          !ask360Wrapper.contains(document.activeElement)
+        ) {
+          setAskDrawerOpen(false);
+        }
+      }, 120);
     });
   }
 
