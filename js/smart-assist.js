@@ -171,15 +171,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // Keyboard shortcuts
   document.addEventListener("keydown", function (e) {
-    // Ctrl = Stop speech (ignore if user just clicked Listen to Company Overview within 800ms)
-    if (e.key === "Control") {
-      if (window._stocks360SpeechStartedAt && (Date.now() - window._stocks360SpeechStartedAt < 800)) {
-        return;
-      }
-      stopSpeech();
-      return;
-    }
-
     // Alt + 3 → Synonyms (word under cursor)
     if (e.altKey && (e.key === "3" || e.code === "Digit3")) {
       e.preventDefault();
