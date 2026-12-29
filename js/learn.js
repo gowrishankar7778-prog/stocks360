@@ -129,7 +129,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const val = optEl.getAttribute("data-value") || "1";
       const label = optEl.textContent.trim();
       speedSelect.value = val;
-      speedBtn.innerHTML = `${escapeHtml(label)} &#9662;`;
+      speedBtn.textContent = label;
       options.forEach((o) => {
         const isSel = o === optEl;
         o.setAttribute("aria-selected", isSel ? "true" : "false");
@@ -147,7 +147,11 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     speedBtn.addEventListener("keydown", (e) => {
-      if ((e.key === "Escape" || e.key === "Esc") && !speedListbox.hidden) {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        if (speedListbox.hidden) openCombo();
+        else collapseCombo(false);
+      } else if ((e.key === "Escape" || e.key === "Esc") && !speedListbox.hidden) {
         e.preventDefault();
         collapseCombo(true);
       }
