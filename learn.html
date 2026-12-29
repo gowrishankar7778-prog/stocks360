@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Learn Stock Market - Stocks 360</title>
+  <meta name="robots" content="noindex, nofollow">
   <link rel="icon" type="image/svg+xml" href="assets/stocks360-mark.svg">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0f172a">
@@ -52,8 +53,20 @@
   <main id="main-content">
     <div class="container">
 
+      <!-- ADMIN-ONLY PREVIEW GATE (ENABLED FOR ALL USERS ONCE COURSE IS COMPLETE) -->
+      <section id="learn-admin-gate" aria-labelledby="learn-gate-heading" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; padding:24px; margin:16px 0; max-width:680px;">
+        <h1 id="learn-gate-heading" tabindex="-1" style="margin:0 0 8px 0; font-size:1.35rem; color:#0f172a;">Stock Market Learning Modules</h1>
+        <p style="margin:0 0 14px 0; color:#475569; font-size:0.95rem;">
+          This comprehensive 5-unit Stock Market Course is currently in final preparation and available in Admin Preview mode only.
+        </p>
+        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+          <button type="button" id="btn-learn-signin" class="btn-primary">Sign In (Admin Preview)</button>
+          <a href="index.html" class="nav-back-btn">Go Back to Home</a>
+        </div>
+      </section>
+
       <!-- STEP 1: UNITS LIST -->
-      <section id="units-list" aria-labelledby="page-heading">
+      <section id="units-list" hidden aria-labelledby="page-heading">
         <div class="focused-nav-bar" role="navigation" aria-label="Learn modules navigation">
           <div class="focused-nav-group">
             <a href="index.html" class="nav-back-btn" id="learn-list-back-home" aria-label="Go back to Stocks 360 homepage">
@@ -223,7 +236,7 @@
   <script src="js/main.js?v=99"></script>
   <script src="js/accessibility.js?v=99"></script>
   <script src="js/audio-engine.js?v=99"></script>
-  <script src="js/learn.js?v=99"></script>
+  <script src="js/learn.js?v=100"></script>
   <script src="js/smart-assist.js?v=99"></script>
 </body>
 </html>

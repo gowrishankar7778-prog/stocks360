@@ -1,8 +1,12 @@
 // learn.js - Connected with StocksDataStore for live public curriculum
 document.addEventListener("DOMContentLoaded", function () {
+  const ENABLE_PUBLIC_LEARN = false;
+  const ADMIN_LEARN_EMAIL = "gowrishankar7778@gmail.com";
   let currentUnitId = null;
   let currentSubIndex = 0;
 
+  const adminGate = document.getElementById("learn-admin-gate");
+  const learnSignInBtn = document.getElementById("btn-learn-signin");
   const unitsList = document.getElementById("units-list");
   const subunitsList = document.getElementById("subunits-list");
   const unitTitle = document.getElementById("unit-title");
@@ -408,5 +412,43 @@ document.addEventListener("DOMContentLoaded", function () {
     return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
 
-  renderUnitsList();
+  function isLearnAuthorized(user) {
+    if (ENABLE_PUBLIC_LEARN) return true;
+    const email = user && user.email ? String(user.email).trim().toLowerCase() : "";
+    return email === ADMIN_LEARN_EMAIL;
+  }
+
+  function applyLearnAccessGate(user) {
+    const allowed = isLearnAuthorized(user);
+    if (adminGate) {
+      adminGate.hidden = allowed;
+      if (allowed) adminGate.setAttribute("hidden", "");
+      else adminGate.removeAttribute("hidden");
+    }
+    if (allowed) {
+      if (unitsList && (!subunitsList || subunitsList.hidden) && (!subunitDetail || subunitDetail.hidden)) {
+        unitsList.hidden = false;
+        unitsList.removeAttribute("hidden");
+      }
+      renderUnitsList();
+    } else {
+      if (unitsList) { unitsList.hidden = true; unitsList.setAttribute("hidden", ""); }
+      if (subunitsList) { subunitsList.hidden = true; subunitsList.setAttribute("hidden", ""); }
+      if (subunitDetail) { subunitDetail.hidden = true; subunitDetail.setAttribute("hidden", ""); }
+    }
+  }
+
+  if (learnSignInBtn) {
+    learnSignInBtn.addEventListener("click", () => {
+      if (typeof StocksAuth !== "undefined" && typeof StocksAuth.showAuthModal === "function") {
+        StocksAuth.showAuthModal("signin");
+      }
+    });
+  }
+
+  const curUser = typeof StocksAuth !== "undefined" && typeof StocksAuth.getCurrentUser === "function" ? StocksAuth.getCurrentUser() : null;
+  applyLearnAccessGate(curUser);
+  if (typeof StocksAuth !== "undefined" && typeof StocksAuth.onAuthStateChanged === "function") {
+    StocksAuth.onAuthStateChanged((u) => applyLearnAccessGate(u));
+  }
 });
