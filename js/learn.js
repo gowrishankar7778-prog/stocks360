@@ -333,10 +333,10 @@ document.addEventListener("DOMContentLoaded", function () {
     const sectionsHtml = [];
     if (su.learningObjectivesMd) {
       sectionsHtml.push(`
-        <section aria-label="Learning Objectives" style="margin-bottom:20px; padding:16px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px;">
+        <div style="margin-bottom:20px; padding:16px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px;">
           <h2 style="margin:0 0 8px 0; font-size:1.1rem; color:#1e3a8a;">Learning Objectives</h2>
           ${renderMarkdown(su.learningObjectivesMd)}
-        </section>
+        </div>
       `);
     }
     if (su.mainContentMd) {
@@ -348,18 +348,18 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     if (su.vocabularyMd) {
       sectionsHtml.push(`
-        <section aria-label="Key Vocabulary" style="margin-bottom:24px; padding:16px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px;">
+        <div style="margin-bottom:24px; padding:16px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px;">
           <h2 style="margin:0 0 10px 0; font-size:1.1rem; color:#0f172a;">Key Vocabulary</h2>
           ${renderMarkdown(su.vocabularyMd)}
-        </section>
+        </div>
       `);
     }
     if (su.practicalQuestionsMd) {
       sectionsHtml.push(`
-        <section aria-label="Practical Practice Questions" style="margin-bottom:24px; padding:16px; background:#fefce8; border:1px solid #fde68a; border-radius:10px;">
+        <div style="margin-bottom:24px; padding:16px; background:#fefce8; border:1px solid #fde68a; border-radius:10px;">
           <h2 style="margin:0 0 10px 0; font-size:1.1rem; color:#854d0e;">Practical Questions</h2>
           ${renderMarkdown(su.practicalQuestionsMd)}
-        </section>
+        </div>
       `);
     }
     subunitBody.innerHTML = sectionsHtml.join("\n");
