@@ -714,60 +714,36 @@ document.addEventListener("DOMContentLoaded", function () {
       if (questions.length === 0) {
         unitQuizForm.innerHTML = `<p style="color:#64748b;">No comprehensive quiz questions available for this unit yet.</p>`;
       } else {
-        const parts = questions.map((q, idx) => {
-          const optsHtml = q.options.map((opt, optIdx) => `
-            <label style="display:block; padding:8px 10px; margin:6px 0; border:1px solid #e2e8f0; border-radius:8px; cursor:pointer; background:#ffffff;">
-              <input type="radio" name="q-${escapeHtml(q.id)}" value="${optIdx}" style="margin-right:8px;">
-              <span>${escapeHtml(opt)}</span>
-            </label>
-          `).join("");
+        let qIndex = 0;
+        const answers = new Array(questions.length).fill(-1);
+        const marked = new Set();
 
-          return `
-            <fieldset id="fieldset-${escapeHtml(q.id)}" style="margin-bottom:20px; padding:16px; border:1px solid #cbd5e1; border-radius:10px; background:#f8fafc;">
-              <legend style="font-weight:700; color:#0f172a; padding:0 6px;">
-                Question ${idx + 1} of ${questions.length} (Sub-Unit ${escapeHtml(q.subunitRef || "")})
-              </legend>
-              <p style="margin:8px 0 12px 0; line-height:1.6; color:#0f172a;">${escapeHtml(q.question)}</p>
-              <div class="quiz-options-group">${optsHtml}</div>
-              <div id="feedback-${escapeHtml(q.id)}" hidden style="margin-top:12px; padding:12px; border-radius:8px; font-size:0.95rem;"></div>
-            </fieldset>
-          `;
-        });
-
-        parts.push(`
-          <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-top:16px;">
-            <button type="submit" id="btn-submit-unit-quiz" class="btn-primary">Submit Comprehensive Quiz</button>
-            <button type="button" id="btn-retake-unit-quiz" class="btn-secondary" hidden>Retake Quiz</button>
-          </div>
-        `);
-
-        unitQuizForm.innerHTML = parts.join("\n");
-
-        unitQuizForm.onsubmit = function (ev) {
-          ev.preventDefault();
+        function renderQuizResults() {
           let score = 0;
           let unanswered = 0;
 
-          questions.forEach((q) => {
-            const selected = unitQuizForm.querySelector(`input[name="q-${CSS.escape(q.id)}"]:checked`);
-            const fb = document.getElementById(`feedback-${q.id}`);
-            const chosenIdx = selected ? Number(selected.value) : -1;
+          const reviewCards = questions.map((q, idx) => {
+            const chosenIdx = answers[idx];
             if (chosenIdx === -1) unanswered++;
             const isCorrect = chosenIdx === q.correctIndex;
             if (isCorrect) score++;
+            const correctLabel = q.options[q.correctIndex] || "";
+            const chosenLabel = chosenIdx >= 0 ? (q.options[chosenIdx] || "") : "Not Answered";
+            const bg = isCorrect ? "#ecfdf5" : "#fef2f2";
+            const border = isCorrect ? "#6ee7b7" : "#fca5a5";
+            const statusColor = isCorrect ? "#065f46" : "#991b1b";
 
-            if (fb) {
-              fb.hidden = false;
-              fb.style.background = isCorrect ? "#ecfdf5" : "#fef2f2";
-              fb.style.border = isCorrect ? "1px solid #6ee7b7" : "1px solid #fca5a5";
-              fb.style.color = isCorrect ? "#065f46" : "#991b1b";
-              const correctLabel = q.options[q.correctIndex] || "";
-              fb.innerHTML = `
-                <strong>${isCorrect ? "Correct!" : (chosenIdx === -1 ? "Not Answered." : "Incorrect.")}</strong>
-                ${!isCorrect ? `<div><strong>Correct Answer:</strong> ${escapeHtml(correctLabel)}</div>` : ""}
-                <div style="margin-top:6px; color:#1e293b;"><strong>Explanation:</strong> ${escapeHtml(q.explanation)}</div>
-              `;
-            }
+            return `
+              <div style="margin-bottom:16px; padding:14px; border:1px solid ${border}; border-radius:10px; background:${bg};">
+                <h2 style="margin:0 0 6px 0; font-size:1.05rem; color:${statusColor};">
+                  Question ${idx + 1} of ${questions.length} — ${isCorrect ? "Correct" : (chosenIdx === -1 ? "Not Answered" : "Incorrect")}
+                </h2>
+                <p style="margin:0 0 8px 0; color:#0f172a; line-height:1.55;">${escapeHtml(q.question)}</p>
+                <div style="font-size:0.95rem; color:#1e293b;"><strong>Your Answer:</strong> ${escapeHtml(chosenLabel)}</div>
+                ${!isCorrect ? `<div style="font-size:0.95rem; color:#065f46; margin-top:4px;"><strong>Correct Answer:</strong> ${escapeHtml(correctLabel)}</div>` : ""}
+                <div style="margin-top:8px; font-size:0.95rem; color:#1e293b;"><strong>Explanation:</strong> ${escapeHtml(q.explanation)}</div>
+              </div>
+            `;
           });
 
           const pct = Math.round((score / questions.length) * 100);
@@ -775,24 +751,132 @@ document.addEventListener("DOMContentLoaded", function () {
             unitQuizScoreBanner.hidden = false;
             unitQuizScoreBanner.style.background = pct >= 70 ? "#ecfdf5" : "#fffbeb";
             unitQuizScoreBanner.style.borderColor = pct >= 70 ? "#6ee7b7" : "#fcd34d";
+            unitQuizScoreBanner.setAttribute("tabindex", "-1");
             unitQuizScoreBanner.innerHTML = `
-              <h2 style="margin:0 0 6px 0; font-size:1.15rem; color:#0f172a;">
+              <h2 style="margin:0 0 6px 0; font-size:1.2rem; color:#0f172a;">
                 Your Score: ${score} / ${questions.length} (${pct}%)
               </h2>
               <p style="margin:0; color:#334155;">
                 ${unanswered > 0 ? `${unanswered} question(s) left unanswered. ` : ""}Review each question's explanation below.
               </p>
             `;
-            unitQuizScoreBanner.focus?.();
           }
 
+          unitQuizForm.innerHTML = `
+            <div style="margin-bottom:16px;">
+              <button type="button" id="btn-retake-unit-quiz" class="btn-primary">Retake Quiz</button>
+            </div>
+            ${reviewCards.join("\n")}
+          `;
           const retakeBtn = document.getElementById("btn-retake-unit-quiz");
-          if (retakeBtn) {
-            retakeBtn.hidden = false;
-            retakeBtn.onclick = () => showUnitQuiz(currentUnitId);
-          }
+          if (retakeBtn) retakeBtn.onclick = () => showUnitQuiz(currentUnitId);
           window.scrollTo({ top: 0, behavior: "smooth" });
-        };
+          if (unitQuizScoreBanner) unitQuizScoreBanner.focus();
+        }
+
+        function renderActiveQuestion(focusLegend) {
+          const q = questions[qIndex];
+          const isMarked = marked.has(qIndex);
+          const isLast = qIndex === questions.length - 1;
+          const optsHtml = q.options.map((opt, optIdx) => `
+            <label style="display:block; padding:10px 12px; margin:6px 0; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; background:#ffffff;">
+              <input type="radio" name="active-quiz-opt" value="${optIdx}" ${answers[qIndex] === optIdx ? "checked" : ""} style="margin-right:8px;">
+              <span>${escapeHtml(opt)}</span>
+            </label>
+          `).join("");
+
+          const sortedMarked = Array.from(marked).sort((a, b) => a - b);
+          const markedHtml = sortedMarked.length > 0 ? `
+            <div id="quiz-marked-panel" aria-live="polite" style="margin-top:20px; padding:14px; border:1px solid #fcd34d; border-radius:10px; background:#fffbeb;">
+              <h2 style="margin:0 0 8px 0; font-size:1.05rem; color:#92400e;">Marked Questions for Review (${sortedMarked.length})</h2>
+              <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                ${sortedMarked.map((mIdx) => `
+                  <button type="button" class="btn-secondary quiz-jump-marked" data-qidx="${mIdx}">
+                    Question ${mIdx + 1}${answers[mIdx] === -1 ? " (Unanswered)" : ""}
+                  </button>
+                `).join("")}
+              </div>
+            </div>
+          ` : `<div id="quiz-marked-panel" aria-live="polite" hidden></div>`;
+
+          unitQuizForm.innerHTML = `
+            <fieldset style="margin-bottom:16px; padding:16px; border:1px solid #cbd5e1; border-radius:10px; background:#f8fafc;">
+              <legend id="active-quiz-legend" tabindex="-1" style="font-weight:700; color:#0f172a; padding:0 6px;">
+                Question ${qIndex + 1} of ${questions.length} (Sub-Unit ${escapeHtml(q.subunitRef || "")})${isMarked ? " — Marked for Review" : ""}
+              </legend>
+              <p style="margin:8px 0 12px 0; line-height:1.6; color:#0f172a;">${escapeHtml(q.question)}</p>
+              <div class="quiz-options-group">${optsHtml}</div>
+            </fieldset>
+
+            <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+              <button type="button" id="btn-quiz-prev" class="btn-secondary" ${qIndex === 0 ? "disabled" : ""}>&larr; Previous Question</button>
+              <button type="button" id="btn-quiz-mark" class="btn-secondary" aria-pressed="${isMarked ? "true" : "false"}">
+                ${isMarked ? "Unmark Question" : "Mark Question"}
+              </button>
+              ${!isLast
+                ? `<button type="button" id="btn-quiz-next" class="btn-primary">Next Question &rarr;</button>`
+                : `<button type="submit" id="btn-submit-unit-quiz" class="btn-primary">Submit Comprehensive Quiz</button>`
+              }
+            </div>
+            ${markedHtml}
+          `;
+
+          unitQuizForm.querySelectorAll('input[name="active-quiz-opt"]').forEach((radio) => {
+            radio.addEventListener("change", () => {
+              answers[qIndex] = Number(radio.value);
+            });
+          });
+
+          const prevQBtn = document.getElementById("btn-quiz-prev");
+          const markQBtn = document.getElementById("btn-quiz-mark");
+          const nextQBtn = document.getElementById("btn-quiz-next");
+
+          if (prevQBtn) {
+            prevQBtn.addEventListener("click", () => {
+              if (qIndex > 0) {
+                qIndex--;
+                renderActiveQuestion(true);
+              }
+            });
+          }
+          if (markQBtn) {
+            markQBtn.addEventListener("click", () => {
+              if (marked.has(qIndex)) marked.delete(qIndex);
+              else marked.add(qIndex);
+              renderActiveQuestion(false);
+              const refreshedMarkBtn = document.getElementById("btn-quiz-mark");
+              if (refreshedMarkBtn) refreshedMarkBtn.focus();
+            });
+          }
+          if (nextQBtn) {
+            nextQBtn.addEventListener("click", () => {
+              if (qIndex < questions.length - 1) {
+                qIndex++;
+                renderActiveQuestion(true);
+              }
+            });
+          }
+
+          unitQuizForm.querySelectorAll(".quiz-jump-marked").forEach((jumpBtn) => {
+            jumpBtn.addEventListener("click", () => {
+              qIndex = Number(jumpBtn.getAttribute("data-qidx"));
+              renderActiveQuestion(true);
+            });
+          });
+
+          unitQuizForm.onsubmit = (ev) => {
+            ev.preventDefault();
+            renderQuizResults();
+          };
+
+          if (focusLegend) {
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            const legend = document.getElementById("active-quiz-legend");
+            if (legend) legend.focus();
+          }
+        }
+
+        renderActiveQuestion(false);
       }
     }
 
