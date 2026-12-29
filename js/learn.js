@@ -635,7 +635,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (isLastLesson && quizList.length > 0 && subunitTakeaways) {
       subunitTakeaways.innerHTML = `
         <a href="#unit-${unit.id}-quiz" id="lesson-end-start-quiz-link" class="btn-primary" style="display:inline-block; text-decoration:none;">
-          Take Unit ${unit.id} Comprehensive Quiz (${quizList.length} Questions) &rarr;
+          Take Unit ${unit.id} Comprehensive Quiz (${quizList.length} Questions)
         </a>
       `;
       subunitTakeaways.hidden = false;
@@ -805,15 +805,16 @@ document.addEventListener("DOMContentLoaded", function () {
             </fieldset>
 
             <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
-              <button type="button" id="btn-quiz-prev" class="btn-secondary" ${qIndex === 0 ? "disabled" : ""}>&larr; Previous Question</button>
+              <button type="button" id="btn-quiz-prev" class="btn-secondary" ${qIndex === 0 ? "disabled" : ""}>Previous Question</button>
               <button type="button" id="btn-quiz-mark" class="btn-secondary" aria-pressed="${isMarked ? "true" : "false"}">
                 ${isMarked ? "Unmark Question" : "Mark Question"}
               </button>
               ${!isLast
-                ? `<button type="button" id="btn-quiz-next" class="btn-primary">Next Question &rarr;</button>`
+                ? `<button type="button" id="btn-quiz-next" class="btn-primary">Next Question</button>`
                 : `<button type="submit" id="btn-submit-unit-quiz" class="btn-primary">Submit</button>`
               }
             </div>
+            <div id="quiz-submit-confirm" hidden tabindex="-1" style="margin-top:16px; padding:14px; border:1px solid #f59e0b; border-radius:10px; background:#fffbeb;"></div>
             ${markedHtml}
           `;
 
@@ -862,6 +863,60 @@ document.addEventListener("DOMContentLoaded", function () {
 
           unitQuizForm.onsubmit = (ev) => {
             ev.preventDefault();
+            const unansweredIdxs = answers
+              .map((a, idx) => (a === -1 ? idx : -1))
+              .filter((idx) => idx !== -1);
+            if (marked.size > 0 || unansweredIdxs.length > 0) {
+              const confirmBox = document.getElementById("quiz-submit-confirm");
+              if (confirmBox) {
+                const summaryParts = [];
+                if (marked.size > 0) summaryParts.push(`${marked.size} marked question(s)`);
+                if (unansweredIdxs.length > 0) summaryParts.push(`${unansweredIdxs.length} unanswered question(s)`);
+                const jumpBtns = Array.from(new Set([...sortedMarked, ...unansweredIdxs]))
+                  .sort((a, b) => a - b)
+                  .map((idx) => {
+                    const tags = [];
+                    if (marked.has(idx)) tags.push("Marked");
+                    if (answers[idx] === -1) tags.push("Unanswered");
+                    return `<button type="button" class="btn-secondary quiz-confirm-jump" data-qidx="${idx}">Review Question ${idx + 1} (${tags.join(", ")})</button>`;
+                  }).join(" ");
+
+                confirmBox.hidden = false;
+                confirmBox.innerHTML = `
+                  <h2 style="margin:0 0 8px 0; font-size:1.05rem; color:#92400e;">
+                    Review Before Submitting
+                  </h2>
+                  <p style="margin:0 0 10px 0; color:#1e293b;">
+                    You still have ${summaryParts.join(" and ")}. Jump to any question below or confirm submission.
+                  </p>
+                  <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+                    ${jumpBtns}
+                  </div>
+                  <div style="display:flex; flex-wrap:wrap; gap:10px;">
+                    <button type="button" id="btn-quiz-confirm-submit" class="btn-primary">Confirm and Submit</button>
+                    <button type="button" id="btn-quiz-cancel-submit" class="btn-secondary">Cancel</button>
+                  </div>
+                `;
+                confirmBox.querySelectorAll(".quiz-confirm-jump").forEach((jb) => {
+                  jb.addEventListener("click", () => {
+                    qIndex = Number(jb.getAttribute("data-qidx"));
+                    renderActiveQuestion(true);
+                  });
+                });
+                const confirmBtn = document.getElementById("btn-quiz-confirm-submit");
+                const cancelBtn = document.getElementById("btn-quiz-cancel-submit");
+                if (confirmBtn) confirmBtn.addEventListener("click", () => renderQuizResults());
+                if (cancelBtn) {
+                  cancelBtn.addEventListener("click", () => {
+                    confirmBox.hidden = true;
+                    const subBtn = document.getElementById("btn-submit-unit-quiz");
+                    if (subBtn) subBtn.focus();
+                  });
+                }
+                confirmBox.focus();
+                return;
+              }
+            }
             renderQuizResults();
           };
 
