@@ -784,13 +784,13 @@ const StocksAuth = (function () {
   function updateAdminAsk360Visibility() {
     // Hidden for all users as of now; change `false` to `isAdminUser()` or `true` to restore.
     const allowed = false;
-    document.querySelectorAll(".stock360-ai-section, #learn-ask360-btn, #detail-ask360-btn, #nl-ask360-btn").forEach((el) => {
+    document.querySelectorAll(".stock360-ai-section, #detail-ask360-btn, #nl-ask360-btn").forEach((el) => {
       el.hidden = !allowed;
       if (allowed) el.removeAttribute("hidden");
       else el.setAttribute("hidden", "");
     });
     if (!allowed) {
-      document.querySelectorAll("#home-ask360-drawer, #learn-ask360-box, #detail-ask360-box, #nl-ask360-box").forEach((box) => {
+      document.querySelectorAll("#home-ask360-drawer, #detail-ask360-box, #nl-ask360-box").forEach((box) => {
         box.hidden = true;
         box.setAttribute("hidden", "");
       });
