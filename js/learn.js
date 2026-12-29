@@ -147,13 +147,7 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     speedBtn.addEventListener("keydown", (e) => {
-      if (e.key === "ArrowDown" || e.key === "Down") {
-        e.preventDefault();
-        openCombo();
-      } else if (e.key === "ArrowUp" || e.key === "Up") {
-        e.preventDefault();
-        openCombo(options.length - 1);
-      } else if ((e.key === "Escape" || e.key === "Esc") && !speedListbox.hidden) {
+      if ((e.key === "Escape" || e.key === "Esc") && !speedListbox.hidden) {
         e.preventDefault();
         collapseCombo(true);
       }
@@ -162,7 +156,8 @@ document.addEventListener("DOMContentLoaded", function () {
     options.forEach((optEl, idx) => {
       optEl.addEventListener("click", (e) => {
         e.stopPropagation();
-        selectOption(optEl, true);
+        selectOption(optEl, false);
+        speedBtn.blur();
       });
       optEl.addEventListener("keydown", (e) => {
         if (e.key === "ArrowDown" || e.key === "Down") {
@@ -173,10 +168,12 @@ document.addEventListener("DOMContentLoaded", function () {
           options[(idx - 1 + options.length) % options.length].focus();
         } else if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          selectOption(optEl, true);
+          selectOption(optEl, false);
+          speedBtn.blur();
         } else if (e.key === "Escape" || e.key === "Esc") {
           e.preventDefault();
-          collapseCombo(true);
+          collapseCombo(false);
+          speedBtn.blur();
         } else if (e.key === "Tab") {
           collapseCombo(false);
         }
