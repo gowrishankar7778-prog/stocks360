@@ -493,7 +493,16 @@ const StocksAudioEngine = (function () {
     stopActivePlayer();
     stopSimpleSpeech();
 
-    const chunks = splitIntoChunks(text, 175);
+    const cleanedSpeechText = String(text || "")
+      .replace(/\r\n?/g, "\n")
+      .replace(/^---+\s*$/gm, "")
+      .replace(/^\s*[-*]\s+/gm, "")
+      .replace(/(\d+)\s*[-–—]\s*(\d+)/g, "$1 to $2")
+      .replace(/\s+[-–—]+\s+/g, ": ")
+      .replace(/^\s*[-–—]+\s*/gm, "")
+      .trim();
+
+    const chunks = splitIntoChunks(cleanedSpeechText, 175);
     if (!chunks.length) {
       if (typeof options.onEnd === "function") options.onEnd();
       return false;
