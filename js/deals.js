@@ -986,8 +986,19 @@ const StocksDeals = (function () {
     }
 
     if (listenBtn) {
-      listenBtn.addEventListener("click", () => {
+      listenBtn.addEventListener("click", function onDealsListenClick() {
         if (!cachedSummary) return;
+        const scriptText = cachedSummary.spokenScript || formatDealsAiSummaryText(cachedSummary);
+        if (typeof StocksAudioEngine !== "undefined" && typeof StocksAudioEngine.mountInlinePlayer === "function") {
+          listenBtn.removeEventListener("click", onDealsListenClick);
+          StocksAudioEngine.mountInlinePlayer(
+            listenBtn,
+            { id: "deals-ai-" + Date.now(), title: "", content: scriptText },
+            { idPrefix: "deals-ai-inline", insertAfterEl: listenBtn.parentElement }
+          );
+          listenBtn.click();
+          return;
+        }
         if (isSpeaking) {
           stopDealsSpeech();
           if (statusEl) statusEl.textContent = "Audio stopped.";
@@ -1000,7 +1011,6 @@ const StocksDeals = (function () {
         if (typeof StocksAudioEngine !== "undefined" && typeof StocksAudioEngine.stopActivePlayer === "function") {
           StocksAudioEngine.stopActivePlayer();
         }
-        const scriptText = cachedSummary.spokenScript || formatDealsAiSummaryText(cachedSummary);
         if (typeof StocksAudioEngine !== "undefined" && typeof StocksAudioEngine.speakTextNatural === "function") {
           isSpeaking = true;
           listenBtn.textContent = "Stop Listening";

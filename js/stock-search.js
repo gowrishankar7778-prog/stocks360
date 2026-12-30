@@ -5542,11 +5542,20 @@ document.addEventListener("DOMContentLoaded", function () {
     // Connect Audio Readout for About the Company
     const listenBtn = document.getElementById("btn-listen-company");
     if (listenBtn) {
-      listenBtn.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        toggleCompanyVoiceOverview(stock);
-      });
+      const narration = typeof getAboutCompanyNarration === "function" ? getAboutCompanyNarration(stock) : "";
+      if (narration && typeof StocksAudioEngine !== "undefined" && typeof StocksAudioEngine.mountInlinePlayer === "function") {
+        StocksAudioEngine.mountInlinePlayer(
+          listenBtn,
+          { id: "company-overview-" + (stock.symbol || stock.bseCode || "stock"), title: "", content: narration },
+          { idPrefix: "company-overview-inline", insertAfterEl: document.getElementById("company-data-freshness-note") || listenBtn.parentElement }
+        );
+      } else {
+        listenBtn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          toggleCompanyVoiceOverview(stock);
+        });
+      }
     }
 
     initRangeHighLowSection(stock, () => activeExchangeView);

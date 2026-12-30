@@ -22,50 +22,39 @@
   }
 
   function attachSpeechAndCopy(btnListen, btnCopy, statusEl, speechText, copyText) {
-    let speaking = false;
-    function stopSpeech() {
-      if (typeof StocksAudioEngine !== "undefined" && typeof StocksAudioEngine.stopSimpleSpeech === "function") {
-        StocksAudioEngine.stopSimpleSpeech();
-      } else if ("speechSynthesis" in window) {
-        try { window.speechSynthesis.cancel(); } catch (_) {}
-      }
-      speaking = false;
-      if (btnListen) btnListen.textContent = "Listen";
-    }
-
     if (btnListen) {
-      btnListen.addEventListener("click", () => {
-        if (speaking) {
-          stopSpeech();
-          if (statusEl) statusEl.textContent = "Audio stopped.";
-          return;
+      if (typeof StocksAudioEngine !== "undefined" && typeof StocksAudioEngine.mountInlinePlayer === "function") {
+        StocksAudioEngine.mountInlinePlayer(
+          btnListen,
+          { id: "ai-summary-" + Date.now(), title: "", content: speechText },
+          { idPrefix: "ai-summary-inline", insertAfterEl: btnListen.parentElement }
+        );
+      } else {
+        let speaking = false;
+        function stopSpeech() {
+          if ("speechSynthesis" in window) {
+            try { window.speechSynthesis.cancel(); } catch (_) {}
+          }
+          speaking = false;
+          btnListen.textContent = "Listen";
         }
-        if (typeof StocksAudioEngine !== "undefined" && typeof StocksAudioEngine.speakTextNatural === "function") {
-          speaking = true;
-          btnListen.textContent = "Stop Listening";
-          if (statusEl) statusEl.textContent = "Playing AI summary...";
-          StocksAudioEngine.speakTextNatural(speechText, {
-            lang: "en-IN",
-            onEnd: () => {
-              speaking = false;
-              btnListen.textContent = "Listen";
-              if (statusEl) statusEl.textContent = "";
-            },
-            onError: () => {
-              speaking = false;
-              btnListen.textContent = "Listen";
-            }
-          });
-        } else if ("speechSynthesis" in window) {
-          window.speechSynthesis.cancel();
-          const u = new SpeechSynthesisUtterance(speechText);
-          u.lang = "en-IN";
-          u.onend = () => { speaking = false; btnListen.textContent = "Listen"; };
-          speaking = true;
-          btnListen.textContent = "Stop Listening";
-          window.speechSynthesis.speak(u);
-        }
-      });
+        btnListen.addEventListener("click", () => {
+          if (speaking) {
+            stopSpeech();
+            if (statusEl) statusEl.textContent = "Audio stopped.";
+            return;
+          }
+          if ("speechSynthesis" in window) {
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(speechText);
+            u.lang = "en-IN";
+            u.onend = () => { speaking = false; btnListen.textContent = "Listen"; };
+            speaking = true;
+            btnListen.textContent = "Stop Listening";
+            window.speechSynthesis.speak(u);
+          }
+        });
+      }
     }
 
     if (btnCopy) {

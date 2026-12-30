@@ -1330,8 +1330,19 @@
     }
 
     if (listenBtn) {
-      listenBtn.addEventListener("click", () => {
+      listenBtn.addEventListener("click", function onIpoListenClick() {
         if (!cachedSummary) return;
+        const scriptText = cachedSummary.spokenScript || formatIpoAiSummaryText(cachedSummary);
+        if (typeof StocksAudioEngine !== "undefined" && typeof StocksAudioEngine.mountInlinePlayer === "function") {
+          listenBtn.removeEventListener("click", onIpoListenClick);
+          StocksAudioEngine.mountInlinePlayer(
+            listenBtn,
+            { id: "ipo-ai-" + Date.now(), title: "", content: scriptText },
+            { idPrefix: "ipo-ai-inline", insertAfterEl: listenBtn.parentElement }
+          );
+          listenBtn.click();
+          return;
+        }
         if (isSpeaking) {
           stopIpoSpeech();
           if (statusEl) statusEl.textContent = "Audio stopped.";
@@ -1341,7 +1352,6 @@
           if (statusEl) statusEl.textContent = "Audio playback is not supported in this browser.";
           return;
         }
-        const scriptText = cachedSummary.spokenScript || formatIpoAiSummaryText(cachedSummary);
         if (typeof StocksAudioEngine !== "undefined" && typeof StocksAudioEngine.speakTextNatural === "function") {
           isSpeaking = true;
           listenBtn.textContent = "Stop Listening";

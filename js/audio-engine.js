@@ -1514,12 +1514,81 @@ const StocksAudioEngine = (function () {
         if (seekSlider) {
           seekSlider.removeEventListener("input", handleSliderInput);
           seekSlider.removeEventListener("change", handleSliderChange);
+          seekSlider.removeEventListener("keydown", handleSliderKeydown);
         }
         if (speedSelect) {
           speedSelect.removeEventListener("change", handleSpeedChange);
         }
       }
     };
+  }
+
+  function mountInlinePlayer(triggerBtn, article, opts) {
+    if (!triggerBtn || !article) return;
+    const options = opts || {};
+    const prefix = options.idPrefix || (triggerBtn.id ? `${triggerBtn.id}-player` : `s360-inline-${Date.now()}`);
+    const existingCard = document.getElementById(`${prefix}-card`);
+    if (existingCard && existingCard.parentNode) {
+      existingCard.parentNode.removeChild(existingCard);
+    }
+
+    const card = document.createElement("div");
+    card.id = `${prefix}-card`;
+    card.className = "news-audio-player-card";
+    card.hidden = true;
+    card.style.marginTop = "10px";
+    card.innerHTML = `
+      <audio id="${prefix}-audio" preload="none" hidden></audio>
+      <div class="audio-controls-bar">
+        <div class="audio-transport-group">
+          <button type="button" id="${prefix}-play" class="audio-btn audio-btn-play" aria-label="Pause">
+            <span id="${prefix}-play-icon" aria-hidden="true">&#10074;&#10074;</span>
+            <span id="${prefix}-play-label">Pause</span>
+          </button>
+          <button type="button" id="${prefix}-rew" class="audio-btn audio-btn-skip" aria-label="Rewind 10 seconds" title="Rewind 10 seconds">&#8630; -10s</button>
+          <button type="button" id="${prefix}-fwd" class="audio-btn audio-btn-skip" aria-label="Fast forward 10 seconds" title="Fast forward 10 seconds">+10s &#8631;</button>
+        </div>
+        <div class="audio-seek-group">
+          <span id="${prefix}-cur" class="audio-time-label" aria-live="off">0:00</span>
+          <label for="${prefix}-seek" class="visually-hidden">Seek position</label>
+          <input type="range" id="${prefix}-seek" class="audio-seek-slider" min="0" max="100" step="0.1" value="0">
+          <span id="${prefix}-tot" class="audio-time-label">0:00</span>
+        </div>
+        <div class="audio-speed-group">
+          <label for="${prefix}-speed" class="audio-speed-label">Playback Speed:</label>
+          <select id="${prefix}-speed" class="audio-speed-select">
+            <option value="0.75">0.75x</option>
+            <option value="1" selected>1x (Normal)</option>
+            <option value="1.25">1.25x</option>
+            <option value="1.5">1.5x</option>
+            <option value="2">2x</option>
+          </select>
+        </div>
+      </div>
+    `;
+
+    const anchor = options.insertAfterEl || triggerBtn.parentElement || triggerBtn;
+    if (anchor && anchor.parentNode) {
+      anchor.parentNode.insertBefore(card, anchor.nextSibling);
+    }
+
+    triggerBtn.setAttribute("aria-expanded", "false");
+    triggerBtn.setAttribute("aria-controls", card.id);
+
+    return mountArticlePlayer(article, {
+      triggerBtn,
+      containerEl: card,
+      audioEl: card.querySelector(`#${prefix}-audio`),
+      playPauseBtn: card.querySelector(`#${prefix}-play`),
+      playPauseIcon: card.querySelector(`#${prefix}-play-icon`),
+      playPauseLabel: card.querySelector(`#${prefix}-play-label`),
+      rewind10Btn: card.querySelector(`#${prefix}-rew`),
+      forward10Btn: card.querySelector(`#${prefix}-fwd`),
+      seekSlider: card.querySelector(`#${prefix}-seek`),
+      currentTimeEl: card.querySelector(`#${prefix}-cur`),
+      totalDurationEl: card.querySelector(`#${prefix}-tot`),
+      speedSelect: card.querySelector(`#${prefix}-speed`)
+    });
   }
 
   return {
@@ -1529,6 +1598,7 @@ const StocksAudioEngine = (function () {
     saveArticleAudioToFirestore: saveArticleAudioToFirestore,
     resolveArticleAudioSource: resolveArticleAudioSource,
     mountArticlePlayer: mountArticlePlayer,
+    mountInlinePlayer: mountInlinePlayer,
     selectBestNaturalVoice: selectBestNaturalVoice,
     speakTextNatural: speakTextNatural,
     stopSimpleSpeech: stopSimpleSpeech,
