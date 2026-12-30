@@ -5,7 +5,7 @@ workers_dev = true
 
 [triggers]
 # Cron 1: Strips & Live Quotes | Cron 2: Market AI Pulse | Cron 3: 5-min Watchlist Filings | Cron 4: 7:30 PM IST Deep IPO
-crons = ["0,15,30,45 * * * *", "1,16,31,46 * * * *", "2,7,12,17,22,27,32,37,42,47,52,57 * * * *", "0 14 * * 1-5"]
+crons = ["0,15,30,45 * * * *", "1,16,31,46 * * * *", "2,7,12,17,22,27,32,37,42,47,52,57 * * * 1-6", "0 14 * * 1-5"]
 
 [[kv_namespaces]]
 binding = "TTS_AUDIO_KV"

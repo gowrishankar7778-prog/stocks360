@@ -6282,7 +6282,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
     const cronExpr = String((event && event.cron) || '').trim();
     const CRON_STRIPS = '0,15,30,45 * * * *';
     const CRON_PULSE = '1,16,31,46 * * * *';
-    const CRON_FILINGS = '2,7,12,17,22,27,32,37,42,47,52,57 * * * *';
+    const CRON_FILINGS = '2,7,12,17,22,27,32,37,42,47,52,57 * * * 1-6';
     const CRON_DEEP_IPO = '0 14 * * 1-5';
 
     const runStripsTick = cronExpr === CRON_STRIPS || !cronExpr;
