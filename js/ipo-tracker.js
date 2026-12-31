@@ -1492,7 +1492,17 @@
       try {
         const d = iso ? new Date(iso) : new Date();
         if (!Number.isFinite(d.getTime())) return "";
-        return d.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+        // Compute the last completed IST trading EOD date (Mon-Fri >= 15:30 IST).
+        // Delayed overnight GitHub Actions runs (00:00-15:29 IST) belong to the prior trading day's EOD.
+        const ist = new Date(d.getTime() + 19800000);
+        const day = ist.getUTCDay();
+        const mins = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+        let backDays = 0;
+        if (day === 0) backDays = 2;
+        else if (day === 6) backDays = 1;
+        else if (mins < 930) backDays = day === 1 ? 3 : 1;
+        const eod = new Date(ist.getTime() - backDays * 86400000);
+        return eod.toISOString().slice(0, 10);
       } catch (_) {
         return "";
       }
