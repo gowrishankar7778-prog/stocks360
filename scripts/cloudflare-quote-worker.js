@@ -3709,14 +3709,6 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
     const mcxAttempt = await tryFetchMcxCommodityQuote(rawSym);
     return mcxAttempt.ok ? mcxAttempt : { ok: false, saw404Equivalent: false };
   }
-  const tvMapped = TV_PRIMARY_QUOTES[String(rawSym || '').toUpperCase()];
-  if (tvMapped) {
-    const tvAttempt = await tryFetchTradingViewQuote(tvMapped.tv, rawSym, tvMapped.ex, 'global');
-    if (tvAttempt.ok) {
-      return tvAttempt;
-    }
-  }
-
   const tickerCandidates = buildTickerCandidates(rawSym, exchange, bseCode);
   let matched = null;
   let saw404Equivalent = false;
@@ -3729,6 +3721,22 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
     }
     if (attempt.sawOkWithoutQuote) {
       saw404Equivalent = true;
+    }
+  }
+
+  const tvMapped = TV_PRIMARY_QUOTES[String(rawSym || '').toUpperCase()];
+  if (tvMapped) {
+    const matchedTime = matched && matched.payload && Number(matched.payload.marketTime || 0);
+    const nowSec = Math.floor(Date.now() / 1000);
+    // Only fall back to TradingView if Yahoo failed OR Yahoo's quote is older than 20 minutes
+    if (!matched || (matchedTime > 0 && nowSec - matchedTime > 1200)) {
+      const tvAttempt = await tryFetchTradingViewQuote(tvMapped.tv, rawSym, tvMapped.ex, 'global');
+      if (tvAttempt.ok) {
+        const tvTime = Number((tvAttempt.payload && tvAttempt.payload.marketTime) || 0);
+        if (!matched || tvTime > matchedTime) {
+          return tvAttempt;
+        }
+      }
     }
   }
 
@@ -3839,7 +3847,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
           })
         );
 
-        const ttl = slotParam ? 3600 : EDGE_CACHE_SECONDS;
+        const ttl = slotParam ? 300 : EDGE_CACHE_SECONDS;
         const response = new Response(JSON.stringify({
           exchange,
           count: Object.keys(quotes).length,
@@ -6372,7 +6380,7 @@ async function resolveQuotePayload(rawSym, exchange, bseCode) {
       }
     } catch (_) {}
 
-    if (!isWeekend && totalMins >= 555 && totalMins <= 945) {
+    if (!isWeekend && totalMins >= 555 && totalMins <= 960) {
       warmList.push(
         { symbol: '^NSEI', exchange: 'INDEX' },
         { symbol: '^BSESN', exchange: 'INDEX' },

@@ -248,7 +248,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const metaEl = document.getElementById("home-indices-meta");
     if (!listEl) return;
 
-    const CACHE_KEY = "stocks360_home_indices_cache_v7";
+    const CACHE_KEY = "stocks360_home_indices_cache_v8";
     const REFRESH_MS = 15 * 60 * 1000; // 15 minutes
     const PROXY_BASE = "https://stocks360-quotes.stocks360-app.workers.dev/quote";
 
@@ -353,19 +353,19 @@ document.addEventListener("DOMContentLoaded", function () {
       if (!clk || clk.isWeekend) return null;
       if (clk.totalMins < 555) return null; // Before 09:15 AM IST
       const currentSlot = Math.floor(ts / SLOT_MS) * SLOT_MS;
-      if (clk.totalMins <= 945) {
-        return currentSlot; // 09:15, 09:30, 09:45 ... 15:45 IST
+      if (clk.totalMins <= 960) {
+        return currentSlot; // 09:15, 09:30, ... 16:00 IST (captures post-close adjusted close)
       }
-      // After 15:45 IST: clamp to today's 15:45 IST slot
-      const minsPast1545 = clk.totalMins - 945;
-      const msPast1545 = (minsPast1545 * 60 + clk.sec) * 1000 + (ts % 1000);
-      return Math.round((ts - msPast1545) / SLOT_MS) * SLOT_MS;
+      // After 16:00 IST: clamp to today's 16:00 IST slot
+      const minsPast1600 = clk.totalMins - 960;
+      const msPast1600 = (minsPast1600 * 60 + clk.sec) * 1000 + (ts % 1000);
+      return Math.round((ts - msPast1600) / SLOT_MS) * SLOT_MS;
     }
 
     function isDelayedAutoRefreshWindowIST() {
       const clk = getIstClockParts(Date.now());
       if (!clk || clk.isWeekend) return false;
-      return clk.totalMins >= 555 && clk.totalMins < 945 && !isEodSyncedForToday();
+      return clk.totalMins >= 555 && clk.totalMins < 960 && !isEodSyncedForToday();
     }
 
     function isEodSyncedForToday() {
@@ -706,8 +706,8 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
       }
 
-      // Stop scheduling new timers once the 15:45 IST closing-delay slot has been fetched
-      if (clk.totalMins >= 945 && lastSlotStart >= (getTargetIndexSlotMs(now) || 0)) {
+      // Stop scheduling new timers once the 16:00 IST post-close slot has been fetched
+      if (clk.totalMins >= 960 && lastSlotStart >= (getTargetIndexSlotMs(now) || 0)) {
         return;
       }
 
