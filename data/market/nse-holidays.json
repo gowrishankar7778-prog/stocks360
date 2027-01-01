@@ -2,129 +2,123 @@
   "source": "NSE Official Trading Holiday Master (CM - Capital Market / Equities)",
   "endpoint": "https://www.nseindia.com/api/holiday-master?type=trading",
   "years": [
-    2026
+    2027
   ],
-  "updatedAt": "2026-11-24T08:56:44.281Z",
-  "count": 20,
+  "updatedAt": "2027-01-01T20:39:52.160Z",
+  "count": 19,
   "holidays": [
     {
-      "date": "2026-01-15",
-      "tradingDate": "15-Jan-2026",
-      "weekDay": "Thursday",
-      "description": "Municipal Corporation Election - Maharashtra"
-    },
-    {
-      "date": "2026-01-26",
-      "tradingDate": "26-Jan-2026",
-      "weekDay": "Monday",
+      "date": "2027-01-26",
+      "tradingDate": "26-Jan-2027",
+      "weekDay": "Tuesday",
       "description": "Republic Day"
     },
     {
-      "date": "2026-02-15",
-      "tradingDate": "15-Feb-2026",
-      "weekDay": "Sunday",
+      "date": "2027-03-06",
+      "tradingDate": "06-Mar-2027",
+      "weekDay": "Saturday",
       "description": "Mahashivratri"
     },
     {
-      "date": "2026-03-03",
-      "tradingDate": "03-Mar-2026",
-      "weekDay": "Tuesday",
-      "description": "Holi"
-    },
-    {
-      "date": "2026-03-21",
-      "tradingDate": "21-Mar-2026",
-      "weekDay": "Saturday",
+      "date": "2027-03-10",
+      "tradingDate": "10-Mar-2027",
+      "weekDay": "Wednesday",
       "description": "Id-Ul-Fitr (Ramadan Eid)"
     },
     {
-      "date": "2026-03-26",
-      "tradingDate": "26-Mar-2026",
-      "weekDay": "Thursday",
-      "description": "Shri Ram Navami"
+      "date": "2027-03-22",
+      "tradingDate": "22-Mar-2027",
+      "weekDay": "Monday",
+      "description": "Holi"
     },
     {
-      "date": "2026-03-31",
-      "tradingDate": "31-Mar-2026",
-      "weekDay": "Tuesday",
-      "description": "Shri Mahavir Jayanti"
-    },
-    {
-      "date": "2026-04-03",
-      "tradingDate": "03-Apr-2026",
+      "date": "2027-03-26",
+      "tradingDate": "26-Mar-2027",
       "weekDay": "Friday",
       "description": "Good Friday"
     },
     {
-      "date": "2026-04-14",
-      "tradingDate": "14-Apr-2026",
-      "weekDay": "Tuesday",
+      "date": "2027-04-14",
+      "tradingDate": "14-Apr-2027",
+      "weekDay": "Wednesday",
       "description": "Dr. Baba Saheb Ambedkar Jayanti"
     },
     {
-      "date": "2026-05-01",
-      "tradingDate": "01-May-2026",
-      "weekDay": "Friday",
+      "date": "2027-04-15",
+      "tradingDate": "15-Apr-2027",
+      "weekDay": "Thursday",
+      "description": "Shri Ram Navami"
+    },
+    {
+      "date": "2027-04-19",
+      "tradingDate": "19-Apr-2027",
+      "weekDay": "Monday",
+      "description": "Shri Mahavir Jayanti"
+    },
+    {
+      "date": "2027-05-01",
+      "tradingDate": "01-May-2027",
+      "weekDay": "Saturday",
       "description": "Maharashtra Day"
     },
     {
-      "date": "2026-05-28",
-      "tradingDate": "28-May-2026",
-      "weekDay": "Thursday",
+      "date": "2027-05-17",
+      "tradingDate": "17-May-2027",
+      "weekDay": "Monday",
       "description": "Bakri Id"
     },
     {
-      "date": "2026-06-26",
-      "tradingDate": "26-Jun-2026",
-      "weekDay": "Friday",
+      "date": "2027-06-16",
+      "tradingDate": "16-Jun-2027",
+      "weekDay": "Wednesday",
       "description": "Muharram"
     },
     {
-      "date": "2026-08-15",
-      "tradingDate": "15-Aug-2026",
-      "weekDay": "Saturday",
+      "date": "2027-08-15",
+      "tradingDate": "15-Aug-2027",
+      "weekDay": "Sunday",
       "description": "Independence Day"
     },
     {
-      "date": "2026-09-14",
-      "tradingDate": "14-Sep-2026",
-      "weekDay": "Monday",
+      "date": "2027-09-04",
+      "tradingDate": "04-Sep-2027",
+      "weekDay": "Saturday",
       "description": "Ganesh Chaturthi"
     },
     {
-      "date": "2026-10-02",
-      "tradingDate": "02-Oct-2026",
-      "weekDay": "Friday",
+      "date": "2027-10-02",
+      "tradingDate": "02-Oct-2027",
+      "weekDay": "Saturday",
       "description": "Mahatma Gandhi Jayanti"
     },
     {
-      "date": "2026-10-20",
-      "tradingDate": "20-Oct-2026",
-      "weekDay": "Tuesday",
+      "date": "2027-10-09",
+      "tradingDate": "09-Oct-2027",
+      "weekDay": "Saturday",
       "description": "Dussehra"
     },
     {
-      "date": "2026-11-08",
-      "tradingDate": "08-Nov-2026",
-      "weekDay": "Sunday",
+      "date": "2027-10-29",
+      "tradingDate": "29-Oct-2027",
+      "weekDay": "Friday",
       "description": "Diwali Laxmi Pujan*"
     },
     {
-      "date": "2026-11-10",
-      "tradingDate": "10-Nov-2026",
-      "weekDay": "Tuesday",
+      "date": "2027-10-30",
+      "tradingDate": "30-Oct-2027",
+      "weekDay": "Saturday",
       "description": "Diwali-Balipratipada"
     },
     {
-      "date": "2026-11-24",
-      "tradingDate": "24-Nov-2026",
-      "weekDay": "Tuesday",
+      "date": "2027-11-14",
+      "tradingDate": "14-Nov-2027",
+      "weekDay": "Sunday",
       "description": "Prakash Gurpurb Sri Guru Nanak Dev"
     },
     {
-      "date": "2026-12-25",
-      "tradingDate": "25-Dec-2026",
-      "weekDay": "Friday",
+      "date": "2027-12-25",
+      "tradingDate": "25-Dec-2027",
+      "weekDay": "Saturday",
       "description": "Christmas"
     }
   ]
