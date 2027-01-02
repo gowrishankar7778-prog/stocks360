@@ -1364,9 +1364,21 @@
                   <option value="3Y" selected>3 Years</option>
                   <option value="5Y">5 Years</option>
                   <option value="inception">Since Inception</option>
+                  <option value="custom">Custom Date Range</option>
                 </select>
               </div>
               <div id="mf-period-combo-output" aria-live="polite" style="display:flex; gap:24px; flex-wrap:wrap; align-items:center;"></div>
+              <div id="mf-custom-date-row" role="group" aria-label="Custom date range" hidden style="width:100%; display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; padding-top:12px; border-top:1px solid #e2e8f0; margin-top:4px;">
+                <div>
+                  <label for="mf-custom-from" style="display:block; font-size:0.8rem; font-weight:600; color:#475569; margin-bottom:4px;">From Date</label>
+                  <input type="date" id="mf-custom-from" style="padding:8px 10px; font-size:0.88rem; font-weight:600; color:#0f172a; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px;">
+                </div>
+                <div>
+                  <label for="mf-custom-to" style="display:block; font-size:0.8rem; font-weight:600; color:#475569; margin-bottom:4px;">To Date</label>
+                  <input type="date" id="mf-custom-to" style="padding:8px 10px; font-size:0.88rem; font-weight:600; color:#0f172a; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px;">
+                </div>
+                <button type="button" id="mf-custom-calc-btn" style="cursor:pointer; padding:9px 16px; font-size:0.88rem; font-weight:700; color:#ffffff; background:#1d4ed8; border:none; border-radius:8px;">Calculate Return</button>
+              </div>
             </div>
 
             <div id="mf-direct-reg-gap" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px 16px; margin-bottom:18px; font-size:0.86rem; color:#334155;" hidden></div>
@@ -1553,8 +1565,116 @@
       directRegGapEl.innerHTML = `<strong>Direct vs. Regular Plan Gap (${escapeHtml(label)}):</strong> Direct (${dVal}%) vs Regular (${rVal}%) &mdash; <strong>${diff >= 0 ? "+" : ""}${diff}% per year</strong> difference from official AMFI plan NAVs.`;
     }
 
+    function findNavOnOrBefore(points, targetMs) {
+      if (!Array.isArray(points) || points.length === 0) return null;
+      let chosen = null;
+      for (let i = points.length - 1; i >= 0; i--) {
+        if (points[i].ms <= targetMs) {
+          chosen = points[i];
+          break;
+        }
+      }
+      return chosen || points[0];
+    }
+
+    function fmtIsoFromMs(ms) {
+      return new Date(ms).toISOString().slice(0, 10);
+    }
+
+    function fmtShortDateFromMs(ms) {
+      return new Date(ms).toLocaleDateString("en-IN", { timeZone: "UTC", day: "2-digit", month: "short", year: "numeric" });
+    }
+
+    function computeAndRenderCustomReturn(focusFromIfNeeded) {
+      const rowEl = document.getElementById("mf-custom-date-row");
+      const fromEl = document.getElementById("mf-custom-from");
+      const toEl = document.getElementById("mf-custom-to");
+      if (!rowEl || !fromEl || !toEl || !periodOutput) return;
+
+      rowEl.hidden = false;
+      rowEl.style.display = "flex";
+
+      const pts = Array.isArray(currentNavPoints) && currentNavPoints.length >= 2
+        ? currentNavPoints.slice().sort((a, b) => a.ms - b.ms)
+        : [];
+      if (pts.length < 2) {
+        periodOutput.innerHTML = `<div style="color:#475569; font-weight:600; font-size:0.9rem;">Loading full daily NAV history...</div>`;
+        if (!isLoadingPlanData) hydrateMfApiForPlan(currentPlanCode);
+        return;
+      }
+
+      const minIso = fmtIsoFromMs(pts[0].ms);
+      const maxIso = fmtIsoFromMs(pts[pts.length - 1].ms);
+      fromEl.min = minIso;
+      fromEl.max = maxIso;
+      toEl.min = minIso;
+      toEl.max = maxIso;
+      if (!fromEl.value) fromEl.value = minIso;
+      if (!toEl.value) toEl.value = maxIso;
+      if (focusFromIfNeeded) {
+        setTimeout(() => { try { fromEl.focus(); } catch (_) {} }, 20);
+      }
+
+      const fromMs = Date.parse(`${fromEl.value}T00:00:00Z`);
+      const toMs = Date.parse(`${toEl.value}T23:59:59Z`);
+      if (!Number.isFinite(fromMs) || !Number.isFinite(toMs)) {
+        periodOutput.innerHTML = `<div style="color:#b91c1c; font-weight:600; font-size:0.9rem;">Please select valid From and To dates.</div>`;
+        return;
+      }
+      if (fromMs >= toMs) {
+        periodOutput.innerHTML = `<div style="color:#b91c1c; font-weight:600; font-size:0.9rem;">From Date must be earlier than To Date.</div>`;
+        return;
+      }
+
+      const startPt = findNavOnOrBefore(pts, fromMs + 86399000);
+      const endPt = findNavOnOrBefore(pts, toMs);
+      if (!startPt || !endPt || startPt.ms >= endPt.ms || startPt.nav <= 0) {
+        periodOutput.innerHTML = `<div style="color:#b91c1c; font-weight:600; font-size:0.9rem;">Not enough business-day NAV data in this range.</div>`;
+        return;
+      }
+
+      const absPct = ((endPt.nav / startPt.nav) - 1) * 100;
+      const years = (endPt.ms - startPt.ms) / (365.25 * 86400000);
+      const hasCagr = years >= 0.99;
+      const cagrPct = hasCagr ? (Math.pow(endPt.nav / startPt.nav, 1 / years) - 1) * 100 : null;
+      const grewVal = Math.round(100000 * (endPt.nav / startPt.nav));
+      const color = absPct >= 0 ? "#16a34a" : "#dc2626";
+      const sIso = fmtIsoFromMs(startPt.ms);
+      const eIso = fmtIsoFromMs(endPt.ms);
+      const snapped = (sIso !== fromEl.value || eIso !== toEl.value)
+        ? `Used nearest business day NAV: ${fmtShortDateFromMs(startPt.ms)} to ${fmtShortDateFromMs(endPt.ms)}.`
+        : `${fmtShortDateFromMs(startPt.ms)} to ${fmtShortDateFromMs(endPt.ms)} (${years.toFixed(1)} yrs).`;
+
+      periodOutput.innerHTML = `
+        <div>
+          <span style="display:block; font-size:0.74rem; color:#64748b; font-weight:600; text-transform:uppercase;">Absolute Return</span>
+          <strong style="font-size:1.3rem; color:${color}; font-weight:800;">${absPct >= 0 ? "+" : ""}${absPct.toFixed(2)}%</strong>
+        </div>
+        ${hasCagr ? `<div>
+          <span style="display:block; font-size:0.74rem; color:#64748b; font-weight:600; text-transform:uppercase;">CAGR</span>
+          <strong style="font-size:1.3rem; color:${cagrPct >= 0 ? "#16a34a" : "#dc2626"}; font-weight:800;">${cagrPct >= 0 ? "+" : ""}${cagrPct.toFixed(2)}% p.a.</strong>
+        </div>` : ""}
+        <div>
+          <span style="display:block; font-size:0.74rem; color:#64748b; font-weight:600; text-transform:uppercase;">₹1,00,000 Grew To</span>
+          <strong style="font-size:1.15rem; color:#0f172a; font-weight:700;">₹ ${grewVal.toLocaleString("en-IN")}</strong>
+        </div>
+        <div style="width:100%; font-size:0.82rem; color:#475569;">
+          ${escapeHtml(snapped)} Start NAV: ₹${startPt.nav.toFixed(4)} &rarr; End NAV: ₹${endPt.nav.toFixed(4)}.
+        </div>
+      `;
+    }
+
     function updatePeriodComboOutput(periodKey, isLoading) {
       if (!periodOutput) return;
+      const customRow = document.getElementById("mf-custom-date-row");
+      if (periodKey === "custom") {
+        computeAndRenderCustomReturn(false);
+        return;
+      }
+      if (customRow) {
+        customRow.hidden = true;
+        customRow.style.display = "none";
+      }
       const isAnnualized = periodKey === "1Y" || periodKey === "3Y" || periodKey === "5Y" || periodKey === "inception";
       const val = currentReturns && currentReturns[periodKey] !== undefined && currentReturns[periodKey] !== null
         ? Number(currentReturns[periodKey])
@@ -1691,6 +1811,15 @@
     }
 
     if (sipAmountInput) sipAmountInput.addEventListener("input", updateSipOutput);
+    const customCalcBtn = document.getElementById("mf-custom-calc-btn");
+    if (customCalcBtn) {
+      customCalcBtn.addEventListener("click", () => computeAndRenderCustomReturn(false));
+    }
+    if (periodCombo) {
+      periodCombo.addEventListener("change", () => {
+        if (periodCombo.value === "custom") computeAndRenderCustomReturn(true);
+      });
+    }
     upgradeSelectToDealsCombo("mf-plan-combo");
     upgradeSelectToDealsCombo("mf-period-combo");
     upgradeSelectToDealsCombo("mf-sip-years");
