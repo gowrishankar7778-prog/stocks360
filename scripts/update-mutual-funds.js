@@ -1512,6 +1512,37 @@ async function updateMutualFunds() {
     funds: finalFunds
   };
 
+  // Automated AMFI code-vs-name guardrail to prevent silent schemeCode mismatches
+  const guardKeywords = ['small', 'mid', 'large', 'flexi', 'multi', 'elss', 'tax', 'liquid', 'overnight', 'gold', 'silver', 'pharma', 'bank', 'infra', 'value', 'contra', 'focused', 'balanced', 'hybrid', 'corporate', 'gilt', 'bond', 'nifty', 'sensex', 'momentum', 'arbitrage', 'index'];
+  const guardWarnings = [];
+  const guardSeen = new Set();
+  for (const f of finalFunds) {
+    const fc = String(f.schemeCode || '');
+    if (guardSeen.has(fc)) guardWarnings.push(`DUPLICATE schemeCode: ${fc} (${f.shortName || f.name})`);
+    guardSeen.add(fc);
+    const liveRow = navMap[fc];
+    if (!liveRow) {
+      guardWarnings.push(`MISSING IN AMFI: ${fc} (${f.shortName || f.name})`);
+      continue;
+    }
+    const ln = String(f.shortName || f.name || '').toLowerCase();
+    const an = String(liveRow.rawName || '').toLowerCase();
+    for (const kw of guardKeywords) {
+      if (ln.includes(kw) && !an.includes(kw)) {
+        if (!(kw === 'large' && an.includes('bluechip')) && !(kw === 'tax' && an.includes('elss')) && !(kw === 'bond' && an.includes('duration'))) {
+          guardWarnings.push(`MISMATCH ${fc}: local="${f.shortName || f.name}" vs AMFI="${liveRow.rawName}" (missing "${kw}")`);
+          break;
+        }
+      }
+    }
+  }
+  if (guardWarnings.length > 0) {
+    console.warn(`⚠ AMFI Guardrail flagged ${guardWarnings.length} potential mismatch(es):`);
+    for (const w of guardWarnings.slice(0, 15)) console.warn(`  - ${w}`);
+  } else {
+    console.log(`✓ AMFI Guardrail passed: 0 duplicates, 0 missing codes, 0 category-word mismatches across ${finalFunds.length} schemes.`);
+  }
+
   fs.writeFileSync(OUT_FILE, JSON.stringify(payload), 'utf8');
   console.log(`Saved ${finalFunds.length} core schemes (${totalPlansInFeed} active plans / ${totalAmfiPlansParsed} total AMFI plans across ${uniqueAmcsCount} AMCs) to ${OUT_FILE}`);
 }
