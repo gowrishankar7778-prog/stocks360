@@ -10,7 +10,9 @@
     "Sortino Ratio": "Sortino Ratio measures excess annualized NAV return per unit of downside deviation (negative daily returns only). A higher Sortino Ratio indicates stronger downside protection.",
     "Max Drawdown (3Y)": "Maximum Drawdown measures the largest peak-to-trough percentage drop in daily NAV over the trailing 3 years. Smaller drops indicate stronger capital preservation.",
     "1Y Rolling Return": "1-Year Rolling Returns measure average, minimum, and maximum 1-year returns across every monthly rolling window in the fund's AMFI NAV history.",
-    "3Y Rolling Return": "3-Year Rolling Returns (CAGR) measure average, minimum, and maximum 3-year annualized returns across monthly rolling windows, showing consistency across market cycles."
+    "3Y Rolling Return": "3-Year Rolling Returns (CAGR) measure average, minimum, and maximum 3-year annualized returns across monthly rolling windows, showing consistency across market cycles.",
+    "5Y Rolling Return": "5-Year Rolling Returns (CAGR) measure average, minimum, and maximum 5-year annualized returns across monthly rolling windows, capturing full market-cycle consistency.",
+    "Positive Months %": "Percentage of calendar months in the fund's AMFI NAV history that ended with a positive return compared to the previous month-end NAV."
   };
 
   const AMC_WEBSITES = {
@@ -309,6 +311,45 @@
 
         const rolling1Y = computeRolling(1);
         const rolling3Y = computeRolling(3);
+        const rolling5Y = computeRolling(5);
+
+        // Calendar-Year Returns (last 5 years present in NAV history)
+        const yearEndNav = {};
+        const monthEndNav = {};
+        for (let k = 0; k < navPoints.length; k++) {
+          const dt = new Date(navPoints[k].ms);
+          const yr = dt.getUTCFullYear();
+          const ym = `${yr}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}`;
+          yearEndNav[yr] = navPoints[k].nav;
+          monthEndNav[ym] = navPoints[k].nav;
+        }
+        const sortedYears = Object.keys(yearEndNav).map(Number).sort((a, b) => b - a);
+        const calendarReturns = [];
+        for (let yi = 0; yi < sortedYears.length && calendarReturns.length < 5; yi++) {
+          const y = sortedYears[yi];
+          const prevEnd = yearEndNav[y - 1];
+          const curEnd = yearEndNav[y];
+          if (typeof prevEnd === "number" && prevEnd > 0 && typeof curEnd === "number" && curEnd > 0) {
+            calendarReturns.push({
+              year: y,
+              retPct: Number((((curEnd / prevEnd) - 1) * 100).toFixed(2))
+            });
+          }
+        }
+
+        // Positive Calendar Months %
+        const sortedMonths = Object.keys(monthEndNav).sort();
+        let posMonths = 0;
+        let totalMonths = 0;
+        for (let mi = 1; mi < sortedMonths.length; mi++) {
+          const pNav = monthEndNav[sortedMonths[mi - 1]];
+          const cNav = monthEndNav[sortedMonths[mi]];
+          if (pNav > 0 && cNav > 0) {
+            totalMonths++;
+            if (cNav > pNav) posMonths++;
+          }
+        }
+        const positiveMonthsPct = totalMonths >= 6 ? Math.round((posMonths / totalMonths) * 100) : null;
 
         return {
           returns,
@@ -320,6 +361,10 @@
           maxDrawdownPct,
           rolling1Y,
           rolling3Y,
+          rolling5Y,
+          calendarReturns,
+          positiveMonthsPct,
+          totalMonths,
           navPoints,
           status: "loaded"
         };
@@ -669,9 +714,133 @@
     }
   }
 
+  function computeCalendarReturnsFromNavPoints(navPoints) {
+    if (!Array.isArray(navPoints) || navPoints.length < 20) return [];
+    const yearEndNav = {};
+    for (let k = 0; k < navPoints.length; k++) {
+      const yr = new Date(navPoints[k].ms).getUTCFullYear();
+      yearEndNav[yr] = navPoints[k].nav;
+    }
+    const sortedYears = Object.keys(yearEndNav).map(Number).sort((a, b) => b - a);
+    const out = [];
+    for (let i = 0; i < sortedYears.length && out.length < 5; i++) {
+      const y = sortedYears[i];
+      const prevEnd = yearEndNav[y - 1];
+      const curEnd = yearEndNav[y];
+      if (typeof prevEnd === "number" && prevEnd > 0 && typeof curEnd === "number" && curEnd > 0) {
+        out.push({ year: y, retPct: Number((((curEnd / prevEnd) - 1) * 100).toFixed(2)) });
+      }
+    }
+    return out;
+  }
+
+  function computeCategoryPeerStats(scheme, currentReturns, currentRisk) {
+    if (!scheme || !scheme.category || !Array.isArray(allFunds)) return [];
+    const peers = allFunds.filter((f) => f && f.category === scheme.category);
+    if (peers.length < 2) return [];
+    const metrics = [
+      { key: "1Y", label: "1Y CAGR", src: "ret", unit: "%" },
+      { key: "3Y", label: "3Y CAGR", src: "ret", unit: "%" },
+      { key: "5Y", label: "5Y CAGR", src: "ret", unit: "%" },
+      { key: "sharpe", label: "Sharpe Ratio", src: "risk", unit: "" }
+    ];
+    const rows = [];
+    metrics.forEach((m) => {
+      const vals = [];
+      let myVal = null;
+      if (m.src === "ret") {
+        const v = currentReturns && currentReturns[m.key];
+        if (typeof v === "number" && Number.isFinite(v)) myVal = v;
+        peers.forEach((p) => {
+          const pv = p.schemeCode === scheme.schemeCode && myVal !== null
+            ? myVal
+            : (p.returns && typeof p.returns[m.key] === "number" ? p.returns[m.key] : null);
+          if (pv !== null && Number.isFinite(pv)) vals.push({ code: p.schemeCode, val: pv });
+        });
+      } else {
+        const v = currentRisk && currentRisk[m.key];
+        if (typeof v === "number" && Number.isFinite(v)) myVal = v;
+        peers.forEach((p) => {
+          const pv = p.schemeCode === scheme.schemeCode && myVal !== null
+            ? myVal
+            : (p.riskRatios && typeof p.riskRatios[m.key] === "number" ? p.riskRatios[m.key] : null);
+          if (pv !== null && Number.isFinite(pv)) vals.push({ code: p.schemeCode, val: pv });
+        });
+      }
+      if (vals.length >= 2 && myVal !== null) {
+        vals.sort((a, b) => b.val - a.val);
+        const rank = vals.findIndex((x) => x.code === scheme.schemeCode) + 1;
+        const avg = vals.reduce((s, x) => s + x.val, 0) / vals.length;
+        rows.push({
+          label: m.label,
+          fundVal: `${myVal.toFixed(2)}${m.unit}`,
+          avgVal: `${avg.toFixed(2)}${m.unit}`,
+          rankText: rank > 0 ? `#${rank} of ${vals.length}` : "--",
+          beatAvg: myVal >= avg
+        });
+      }
+    });
+    return rows;
+  }
+
+  function buildCalendarAndPeerHtml(scheme, extraMetrics, navPoints, currentReturns, currentRisk) {
+    const calRows = (extraMetrics && Array.isArray(extraMetrics.calendarReturns) && extraMetrics.calendarReturns.length > 0)
+      ? extraMetrics.calendarReturns
+      : computeCalendarReturnsFromNavPoints(navPoints);
+    const peerRows = computeCategoryPeerStats(scheme, currentReturns, currentRisk);
+
+    if (calRows.length === 0 && peerRows.length === 0) return "";
+
+    const calHtml = calRows.length > 0 ? `
+      <div style="margin-top:18px;">
+        <h4 style="font-size:1.05rem; color:#0f172a; margin:0 0 10px 0; font-weight:700;">Calendar-Year Returns (NAV-Derived)</h4>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:10px;">
+          ${calRows.map((c) => `
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; text-align:center;">
+              <span style="display:block; font-size:0.78rem; color:#64748b; font-weight:600;">${escapeHtml(String(c.year))}</span>
+              <strong style="display:block; font-size:1.1rem; margin-top:2px; color:${c.retPct >= 0 ? "#16a34a" : "#dc2626"}; font-weight:700;">${c.retPct >= 0 ? "+" : ""}${c.retPct.toFixed(2)}%</strong>
+            </div>
+          `).join("")}
+        </div>
+      </div>` : "";
+
+    const peerHtml = peerRows.length > 0 ? `
+      <div style="margin-top:18px;">
+        <h4 style="font-size:1.05rem; color:#0f172a; margin:0 0 10px 0; font-weight:700;">Category Peer Rank — ${escapeHtml(scheme.category || "Peers")}</h4>
+        <div style="overflow-x:auto;">
+          <table style="width:100%; border-collapse:collapse; font-size:0.88rem;">
+            <thead>
+              <tr style="background:#f1f5f9; border-bottom:1px solid #cbd5e1; text-align:left;">
+                <th scope="col" style="padding:8px 12px; color:#1e293b;">Metric</th>
+                <th scope="col" style="padding:8px 12px; color:#1e293b; text-align:right;">This Fund</th>
+                <th scope="col" style="padding:8px 12px; color:#1e293b; text-align:right;">Category Avg</th>
+                <th scope="col" style="padding:8px 12px; color:#1e293b; text-align:right;">Rank</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${peerRows.map((p) => `
+                <tr style="border-bottom:1px solid #e2e8f0;">
+                  <td style="padding:8px 12px; font-weight:600; color:#0f172a;">${escapeHtml(p.label)}</td>
+                  <td style="padding:8px 12px; text-align:right; font-weight:700; color:${p.beatAvg ? "#16a34a" : "#dc2626"};">${escapeHtml(p.fundVal)}</td>
+                  <td style="padding:8px 12px; text-align:right; color:#475569;">${escapeHtml(p.avgVal)}</td>
+                  <td style="padding:8px 12px; text-align:right; font-weight:600; color:#1d4ed8;">${escapeHtml(p.rankText)}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>` : "";
+
+    return calHtml + peerHtml;
+  }
+
   function buildRiskCardsHtml(riskRatios, isLoading, extraMetrics) {
     const r1 = extraMetrics && extraMetrics.rolling1Y ? extraMetrics.rolling1Y : null;
     const r3 = extraMetrics && extraMetrics.rolling3Y ? extraMetrics.rolling3Y : null;
+    const r5 = extraMetrics && extraMetrics.rolling5Y ? extraMetrics.rolling5Y : null;
+    const posMo = extraMetrics && extraMetrics.positiveMonthsPct !== undefined && extraMetrics.positiveMonthsPct !== null
+      ? extraMetrics.positiveMonthsPct
+      : null;
     const mdd = extraMetrics && extraMetrics.maxDrawdownPct !== undefined && extraMetrics.maxDrawdownPct !== null
       ? extraMetrics.maxDrawdownPct
       : null;
@@ -712,6 +881,18 @@
         val: !extraMetrics ? "Loading..." : (r3 ? `Avg ${r3.avg}% p.a.` : "--"),
         sub: r3 ? `Min ${r3.min}% | Max ${r3.max}% (${r3.posPct}% positive)` : "",
         color: r3 && r3.avg > 0 ? "#16a34a" : "#0f172a"
+      },
+      {
+        name: "5Y Rolling Return",
+        val: !extraMetrics ? "Loading..." : (r5 ? `Avg ${r5.avg}% p.a.` : "--"),
+        sub: r5 ? `Min ${r5.min}% | Max ${r5.max}% (${r5.posPct}% positive)` : "",
+        color: r5 && r5.avg > 0 ? "#16a34a" : "#0f172a"
+      },
+      {
+        name: "Positive Months %",
+        val: !extraMetrics ? "Loading..." : (posMo !== null ? `${posMo}%` : "--"),
+        sub: posMo !== null && extraMetrics.totalMonths ? `Out of ${extraMetrics.totalMonths} calendar months` : "",
+        color: posMo !== null && posMo >= 55 ? "#16a34a" : "#0f172a"
       }
     ];
 
@@ -927,6 +1108,7 @@
             <div id="mf-risk-cards-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
               ${buildRiskCardsHtml(currentRisk, !hasInitialMetrics)}
             </div>
+            <div id="mf-cal-peer-slot"></div>
           </section>
         </div>
 
@@ -1122,6 +1304,10 @@
       if (riskGrid) {
         riskGrid.innerHTML = buildRiskCardsHtml(currentRisk, false, currentExtraMetrics);
       }
+      const calPeerSlot = document.getElementById("mf-cal-peer-slot");
+      if (calPeerSlot) {
+        calPeerSlot.innerHTML = buildCalendarAndPeerHtml(scheme, currentExtraMetrics, currentNavPoints, currentReturns, currentRisk);
+      }
     }
 
     updatePeriodComboOutput(periodCombo ? periodCombo.value : "3Y", !hasInitialMetrics);
@@ -1143,6 +1329,10 @@
     }
     if (currentRisk || precomputedExtra) {
       if (riskGrid) riskGrid.innerHTML = buildRiskCardsHtml(currentRisk, false, currentExtraMetrics);
+    }
+    const initCalPeerSlot = document.getElementById("mf-cal-peer-slot");
+    if (initCalPeerSlot) {
+      initCalPeerSlot.innerHTML = buildCalendarAndPeerHtml(scheme, currentExtraMetrics, currentNavPoints, currentReturns, currentRisk);
     }
     if (!precomputedExtra || !currentReturns || Object.keys(currentReturns).length === 0) {
       hydrateMfApiForPlan(currentPlanCode);
