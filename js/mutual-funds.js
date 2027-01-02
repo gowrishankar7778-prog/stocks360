@@ -1074,6 +1074,12 @@
               <h2 id="mf-live-scheme-title" style="font-size:1.45rem; color:#0f172a; margin:0; font-weight:800;">
                 ${escapeHtml(scheme.name)}
               </h2>
+              <div id="mf-sec-ai-summary" style="margin-top:10px;">
+                <button type="button" id="mf-ai-summary-btn" aria-expanded="false" aria-controls="mf-ai-summary-body" style="cursor:pointer; display:inline-flex; align-items:center; gap:8px; font-size:0.9rem; font-weight:700; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:8px 14px;">
+                  <span>${escapeHtml(scheme.shortName || scheme.name || "Mutual Fund")} AI Summary</span>
+                </button>
+                <div id="mf-ai-summary-body" hidden aria-live="polite" style="margin-top:8px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px; text-align:left;"></div>
+              </div>
               <div style="margin-top:8px;">
                 <button type="button" id="btn-mf-watchlist" aria-pressed="false" style="background:#ffffff; color:#0f172a; border:1px solid #cbd5e1; border-radius:8px; padding:6px 14px; font-size:0.86rem; font-weight:700; cursor:pointer;">+ Add to Watchlist</button>
               </div>
@@ -1183,12 +1189,6 @@
               </p>
             </div>
           </section>
-          <div id="mf-sec-ai-summary" style="margin-top:16px;">
-            <button type="button" id="mf-ai-summary-btn" aria-expanded="false" aria-controls="mf-ai-summary-body" style="cursor:pointer; width:100%; text-align:left; display:flex; justify-content:space-between; align-items:center; font-size:0.98rem; font-weight:700; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:12px 16px;">
-              <span>${escapeHtml(scheme.shortName || scheme.name || "Mutual Fund")} AI Summary</span>
-            </button>
-            <div id="mf-ai-summary-body" hidden aria-live="polite" style="margin-top:8px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px;"></div>
-          </div>
         </div>
 
         <!-- TAB PANEL 2: RISK RATIOS (NAV-DERIVED ONLY) -->
