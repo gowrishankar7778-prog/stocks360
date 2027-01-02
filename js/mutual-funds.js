@@ -951,7 +951,9 @@
       d.executiveSummary ? `Executive Summary: ${d.executiveSummary}` : "",
       d.investmentStrategy ? `Investment Strategy: ${d.investmentStrategy}` : "",
       d.performanceAndRiskAnalysis ? `Performance & Risk Analysis: ${d.performanceAndRiskAnalysis}` : "",
-      Array.isArray(d.topHoldings) && d.topHoldings.length ? `Top Holdings: ${d.topHoldings.join(", ")}` : "",
+      Array.isArray(d.topHoldings) && d.topHoldings.length
+        ? `Top Holdings: ${d.topHoldings.map((h) => (typeof h === "object" && h ? `${h.name || ""} (${h.weight || "N/A"})` : String(h))).join(", ")}`
+        : "",
       Array.isArray(d.topSectors) && d.topSectors.length ? `Top Sectors: ${d.topSectors.join(", ")}` : "",
       Array.isArray(d.strengths) && d.strengths.length ? `Strengths: ${d.strengths.join("; ")}` : "",
       Array.isArray(d.risksAndWatchouts) && d.risksAndWatchouts.length ? `Risks & Watchouts: ${d.risksAndWatchouts.join("; ")}` : "",
@@ -973,6 +975,48 @@
     const listHtml = (arr) => (Array.isArray(arr) && arr.length > 0)
       ? `<ul style="margin:6px 0 0 18px; padding:0; color:#334155; font-size:0.9rem; line-height:1.5;">${arr.map((x) => `<li>${escapeHtml(String(x))}</li>`).join("")}</ul>`
       : `<p style="margin:6px 0 0 0; color:#64748b; font-size:0.88rem;">Not verified</p>`;
+
+    const holdingsTableHtml = (arr) => {
+      if (!Array.isArray(arr) || arr.length === 0) {
+        return `<p style="margin:6px 0 0 0; color:#64748b; font-size:0.88rem;">Not verified</p>`;
+      }
+      const rows = arr.slice(0, 10).map((item, idx) => {
+        let name = "";
+        let weight = "--";
+        if (item && typeof item === "object") {
+          name = String(item.name || item.holding || item.stock || "").trim();
+          weight = String(item.weight || item.allocation || item.pct || "--").trim();
+        } else {
+          const s = String(item || "").trim();
+          const m = s.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+          if (m) {
+            name = m[1].trim();
+            weight = m[2].trim();
+          } else {
+            name = s;
+          }
+        }
+        return `
+          <tr style="border-bottom:1px solid #e2e8f0;">
+            <td style="padding:6px 10px; color:#64748b; font-size:0.85rem;">${idx + 1}</td>
+            <td style="padding:6px 10px; color:#0f172a; font-weight:600; font-size:0.88rem;">${escapeHtml(name)}</td>
+            <td style="padding:6px 10px; text-align:right; color:#1e293b; font-weight:600; font-size:0.88rem;">${escapeHtml(weight)}</td>
+          </tr>`;
+      }).join("");
+      return `
+        <div style="overflow-x:auto; margin-top:8px;">
+          <table style="width:100%; border-collapse:collapse; font-size:0.88rem;">
+            <thead>
+              <tr style="background:#f1f5f9; border-bottom:1px solid #cbd5e1; text-align:left;">
+                <th scope="col" style="padding:7px 10px; color:#1e293b; width:42px;">No.</th>
+                <th scope="col" style="padding:7px 10px; color:#1e293b;">Holding</th>
+                <th scope="col" style="padding:7px 10px; color:#1e293b; text-align:right;">Weight</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>`;
+    };
 
     return `
       <div style="margin-top:12px;">
@@ -998,10 +1042,8 @@
           <div><strong style="color:#0f172a; font-size:0.92rem;">Executive Summary</strong><p style="margin:4px 0 0 0; color:#334155; font-size:0.92rem; line-height:1.55;">${escapeHtml(d.executiveSummary || "")}</p></div>
           <div><strong style="color:#0f172a; font-size:0.92rem;">Investment Strategy</strong><p style="margin:4px 0 0 0; color:#334155; font-size:0.92rem; line-height:1.55;">${escapeHtml(d.investmentStrategy || "Not verified")}</p></div>
           <div><strong style="color:#0f172a; font-size:0.92rem;">Performance &amp; Risk Analysis (AMFI Verified)</strong><p style="margin:4px 0 0 0; color:#334155; font-size:0.92rem; line-height:1.55;">${escapeHtml(d.performanceAndRiskAnalysis || "")}</p></div>
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
-            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px;"><strong style="color:#0f172a; font-size:0.88rem;">Top Holdings (Latest Disclosure)</strong>${listHtml(d.topHoldings)}</div>
-            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px;"><strong style="color:#0f172a; font-size:0.88rem;">Top Sectors</strong>${listHtml(d.topSectors)}</div>
-          </div>
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px;"><strong style="color:#0f172a; font-size:0.9rem;">Top 10 Holdings (Latest Disclosure)</strong>${holdingsTableHtml(d.topHoldings)}</div>
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px;"><strong style="color:#0f172a; font-size:0.88rem;">Top Sectors</strong>${listHtml(d.topSectors)}</div>
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
             <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:10px 12px;"><strong style="color:#166534; font-size:0.88rem;">Key Strengths</strong>${listHtml(d.strengths)}</div>
             <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:10px 12px;"><strong style="color:#991b1b; font-size:0.88rem;">Risks &amp; Watchouts</strong>${listHtml(d.risksAndWatchouts)}</div>
@@ -1009,7 +1051,7 @@
           <div><strong style="color:#0f172a; font-size:0.92rem;">Suitability</strong><p style="margin:4px 0 0 0; color:#334155; font-size:0.9rem; line-height:1.5;">${escapeHtml(d.suitability || "Not verified")}</p></div>
           <div><strong style="color:#0f172a; font-size:0.92rem;">Recent Updates</strong><p style="margin:4px 0 0 0; color:#334155; font-size:0.9rem; line-height:1.5;">${escapeHtml(d.recentUpdates || "No major recent changes found.")}</p></div>
         </div>
-        <p style="margin:12px 0 0 0; font-size:0.78rem; color:#64748b;">Educational research only; not SEBI investment advice. Holdings/AUM refresh once per IST day via live search grounding.</p>
+        <p style="margin:12px 0 0 0; font-size:0.78rem; color:#64748b;">Educational research only; not SEBI investment advice.</p>
       </div>
     `;
   }

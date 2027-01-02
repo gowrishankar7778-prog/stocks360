@@ -2792,7 +2792,7 @@ export default {
             headers: { ...headers, 'Content-Type': 'application/json' }
           });
         }
-        const kvKey = `mf-deep:v1:${code}:${istDateKey}`;
+        const kvKey = `mf-deep:v2:${code}:${istDateKey}`;
         const cached = env && env.TTS_AUDIO_KV
           ? await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null)
           : null;
@@ -2834,7 +2834,7 @@ export default {
           });
         }
 
-        const kvKey = `mf-deep:v1:${schemeCode}:${istDateKey}`;
+        const kvKey = `mf-deep:v2:${schemeCode}:${istDateKey}`;
         if (!forceRefresh && env && env.TTS_AUDIO_KV) {
           const cached = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
           if (cached && cached.headline && cached.executiveSummary) {
@@ -2864,7 +2864,7 @@ Use Google Search ONLY to find verified public disclosures that AMFI daily NAV f
 - Official Benchmark Index (e.g., NIFTY 500 TRI)
 - Current Fund Manager(s)
 - Investment Strategy / Philosophy
-- Top 5-8 Stock Holdings with approximate weights (if disclosed)
+- Top 10 Stock/Instrument Holdings with exact/latest disclosed weights (if disclosed)
 - Top 3-5 Sector Allocations with approximate weights (if disclosed)
 - Recent fund updates, manager changes, or SEBI/AMC news (if any)
 
@@ -2880,7 +2880,7 @@ Return ONLY valid JSON with this exact shape:
   "benchmark": "e.g. NIFTY 500 TRI or Not verified",
   "fundManagers": "Manager name(s) or Not verified",
   "investmentStrategy": "2-3 sentence factual description of investment style and mandate",
-  "topHoldings": ["Stock A (~X.X%)", "Stock B (~X.X%)"],
+  "topHoldings": [{ "name": "Stock / Instrument Name", "weight": "X.XX%" }],
   "topSectors": ["Sector A (~X.X%)", "Sector B (~X.X%)"],
   "executiveSummary": "2-3 sentence synthesis combining the fund mandate and verified AMFI returns/risk profile",
   "performanceAndRiskAnalysis": "2-3 sentence factual commentary referencing the verified deterministic CAGR, Sharpe, Sortino, Drawdown, Rolling Returns, and Category Rank",
