@@ -1463,7 +1463,7 @@
         mfAiBody.innerHTML = `<p style="margin:6px 0; color:#475569; font-weight:600;">Loading AI summary...</p>`;
         try {
           const activePlan = Array.isArray(scheme.plans)
-            ? scheme.plans.find((p) => String(p.schemeCode) === String(currentPlanCode))
+            ? scheme.plans.find((p) => String(p.code || p.schemeCode) === String(currentPlanCode))
             : null;
           const deterministicMetrics = {
             latestNav: currentExtraMetrics && currentExtraMetrics.latestNav ? currentExtraMetrics.latestNav : scheme.nav,
@@ -1484,11 +1484,11 @@
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              schemeCode: String(currentPlanCode || scheme.schemeCode),
-              schemeName: (activePlan && activePlan.schemeName) ? activePlan.schemeName : scheme.schemeName,
+              schemeCode: String(currentPlanCode || scheme.schemeCode || ""),
+              schemeName: String(scheme.name || scheme.shortName || scheme.schemeName || ""),
               fundHouse: scheme.fundHouse || "",
               category: scheme.category || "",
-              planName: activePlan ? `${activePlan.planType || ""} ${activePlan.optionType || ""}`.trim() : "",
+              planName: activePlan ? String(activePlan.plan || `${activePlan.planType || ""} ${activePlan.optionType || ""}`).trim() : "",
               deterministicMetrics
             })
           });
