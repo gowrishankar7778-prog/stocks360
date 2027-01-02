@@ -1433,6 +1433,31 @@
               ${buildRiskCardsHtml(currentRisk, !hasInitialMetrics)}
             </div>
             <div id="mf-cal-peer-slot"></div>
+            <div id="mf-custom-rolling-box" role="region" aria-label="Custom-range rolling returns calculator" style="margin-top:20px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:16px;">
+              <h4 style="font-size:1.05rem; color:#0f172a; margin:0 0 10px 0; font-weight:700;">Custom-Range Rolling Returns</h4>
+              <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end;">
+                <div style="min-width:150px;">
+                  <label for="mf-roll-window" style="display:block; font-size:0.8rem; font-weight:600; color:#475569; margin-bottom:4px;">Rolling Window</label>
+                  <select id="mf-roll-window" style="padding:8px 12px; font-size:0.9rem; font-weight:600; color:#0f172a; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; width:100%;">
+                    <option value="1">1 Year</option>
+                    <option value="3" selected>3 Years</option>
+                    <option value="5">5 Years</option>
+                    <option value="7">7 Years</option>
+                    <option value="10">10 Years</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="mf-roll-from" style="display:block; font-size:0.8rem; font-weight:600; color:#475569; margin-bottom:4px;">From Date</label>
+                  <input type="date" id="mf-roll-from" style="padding:8px 10px; font-size:0.88rem; font-weight:600; color:#0f172a; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px;">
+                </div>
+                <div>
+                  <label for="mf-roll-to" style="display:block; font-size:0.8rem; font-weight:600; color:#475569; margin-bottom:4px;">To Date</label>
+                  <input type="date" id="mf-roll-to" style="padding:8px 10px; font-size:0.88rem; font-weight:600; color:#0f172a; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px;">
+                </div>
+                <button type="button" id="mf-roll-calc-btn" style="cursor:pointer; padding:9px 16px; font-size:0.88rem; font-weight:700; color:#ffffff; background:#1d4ed8; border:none; border-radius:8px;">Calculate Rolling Returns</button>
+              </div>
+              <div id="mf-roll-output" aria-live="polite" style="margin-top:14px; font-size:0.9rem; color:#334155;"></div>
+            </div>
           </section>
         </div>
 
@@ -1811,6 +1836,94 @@
     }
 
     if (sipAmountInput) sipAmountInput.addEventListener("input", updateSipOutput);
+    function computeAndRenderCustomRolling() {
+      const winEl = document.getElementById("mf-roll-window");
+      const fromEl = document.getElementById("mf-roll-from");
+      const toEl = document.getElementById("mf-roll-to");
+      const outEl = document.getElementById("mf-roll-output");
+      if (!winEl || !fromEl || !toEl || !outEl) return;
+
+      const ptsAll = Array.isArray(currentNavPoints) && currentNavPoints.length >= 20
+        ? currentNavPoints.slice().sort((a, b) => a.ms - b.ms)
+        : [];
+      if (ptsAll.length < 20) {
+        outEl.innerHTML = `<span style="color:#475569; font-weight:600;">Loading full daily NAV history...</span>`;
+        if (!isLoadingPlanData) hydrateMfApiForPlan(currentPlanCode);
+        return;
+      }
+
+      const minIso = fmtIsoFromMs(ptsAll[0].ms);
+      const maxIso = fmtIsoFromMs(ptsAll[ptsAll.length - 1].ms);
+      fromEl.min = minIso; fromEl.max = maxIso;
+      toEl.min = minIso; toEl.max = maxIso;
+      if (!fromEl.value) fromEl.value = minIso;
+      if (!toEl.value) toEl.value = maxIso;
+
+      const yearsWindow = parseInt(winEl.value, 10) || 3;
+      const fromMs = Date.parse(`${fromEl.value}T00:00:00Z`);
+      const toMs = Date.parse(`${toEl.value}T23:59:59Z`);
+      if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || fromMs >= toMs) {
+        outEl.innerHTML = `<span style="color:#b91c1c; font-weight:600;">Please select a valid From Date earlier than To Date.</span>`;
+        return;
+      }
+
+      const pts = ptsAll.filter((pt) => pt.ms >= fromMs && pt.ms <= toMs);
+      const spanYears = pts.length >= 2 ? (pts[pts.length - 1].ms - pts[0].ms) / (365.25 * 86400000) : 0;
+      if (pts.length < 20 || spanYears < yearsWindow * 0.95) {
+        outEl.innerHTML = `<span style="color:#b91c1c; font-weight:600;">Selected date range (${spanYears.toFixed(1)} years) is shorter than the ${yearsWindow}-year rolling window.</span>`;
+        return;
+      }
+
+      const winMs = yearsWindow * 365.25 * 86400000;
+      const samples = [];
+      let lastSampleMs = 0;
+      let startIdx = 0;
+      for (let k = 0; k < pts.length; k++) {
+        const endPt = pts[k];
+        if (endPt.ms - pts[0].ms < winMs * 0.95) continue;
+        if (lastSampleMs && endPt.ms - lastSampleMs < 25 * 86400000) continue;
+        const targetStart = endPt.ms - winMs;
+        while (startIdx + 1 < k && pts[startIdx + 1].ms <= targetStart) startIdx++;
+        const startPt = pts[startIdx];
+        const actualYears = (endPt.ms - startPt.ms) / (365.25 * 86400000);
+        if (startPt.nav > 0 && actualYears >= yearsWindow * 0.9) {
+          const val = yearsWindow === 1
+            ? ((endPt.nav / startPt.nav) - 1) * 100
+            : (Math.pow(endPt.nav / startPt.nav, 1 / actualYears) - 1) * 100;
+          if (Number.isFinite(val)) {
+            samples.push({ val, startMs: startPt.ms, endMs: endPt.ms });
+            lastSampleMs = endPt.ms;
+          }
+        }
+      }
+
+      if (samples.length < 1) {
+        outEl.innerHTML = `<span style="color:#b91c1c; font-weight:600;">Not enough overlapping ${yearsWindow}-year windows in this range.</span>`;
+        return;
+      }
+
+      const sortedVals = samples.map((s) => s.val).sort((a, b) => a - b);
+      const avg = sortedVals.reduce((a, b) => a + b, 0) / sortedVals.length;
+      const mid = Math.floor(sortedVals.length / 2);
+      const median = sortedVals.length % 2 === 0 ? (sortedVals[mid - 1] + sortedVals[mid]) / 2 : sortedVals[mid];
+      const minObj = samples.reduce((a, b) => (b.val < a.val ? b : a));
+      const maxObj = samples.reduce((a, b) => (b.val > a.val ? b : a));
+      const pctOf = (pred) => Math.round((samples.filter(pred).length / samples.length) * 100);
+      const suffix = yearsWindow === 1 ? "%" : "% p.a.";
+
+      outEl.innerHTML = `
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin-bottom:10px;">
+          <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px;"><span style="display:block; font-size:0.74rem; color:#64748b; font-weight:600; text-transform:uppercase;">Average</span><strong style="font-size:1.15rem; color:${avg >= 0 ? "#16a34a" : "#dc2626"};">${avg >= 0 ? "+" : ""}${avg.toFixed(2)}${suffix}</strong></div>
+          <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px;"><span style="display:block; font-size:0.74rem; color:#64748b; font-weight:600; text-transform:uppercase;">Median</span><strong style="font-size:1.15rem; color:${median >= 0 ? "#16a34a" : "#dc2626"};">${median >= 0 ? "+" : ""}${median.toFixed(2)}${suffix}</strong></div>
+          <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px;"><span style="display:block; font-size:0.74rem; color:#64748b; font-weight:600; text-transform:uppercase;">Best Window</span><strong style="font-size:1.15rem; color:#16a34a;">${maxObj.val >= 0 ? "+" : ""}${maxObj.val.toFixed(2)}${suffix}</strong><span style="display:block; font-size:0.72rem; color:#64748b; margin-top:2px;">${fmtShortDateFromMs(maxObj.startMs)} - ${fmtShortDateFromMs(maxObj.endMs)}</span></div>
+          <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px;"><span style="display:block; font-size:0.74rem; color:#64748b; font-weight:600; text-transform:uppercase;">Worst Window</span><strong style="font-size:1.15rem; color:${minObj.val >= 0 ? "#16a34a" : "#dc2626"};">${minObj.val >= 0 ? "+" : ""}${minObj.val.toFixed(2)}${suffix}</strong><span style="display:block; font-size:0.72rem; color:#64748b; margin-top:2px;">${fmtShortDateFromMs(minObj.startMs)} - ${fmtShortDateFromMs(minObj.endMs)}</span></div>
+        </div>
+        <div style="font-size:0.84rem; color:#334155; font-weight:600;">
+          Windows Analyzed: ${samples.length} &bull; Positive (&gt;0%): ${pctOf((s) => s.val > 0)}% &bull; &ge;10%: ${pctOf((s) => s.val >= 10)}% &bull; &ge;12%: ${pctOf((s) => s.val >= 12)}% &bull; &ge;15%: ${pctOf((s) => s.val >= 15)}%
+        </div>
+      `;
+    }
+
     const customCalcBtn = document.getElementById("mf-custom-calc-btn");
     if (customCalcBtn) {
       customCalcBtn.addEventListener("click", () => computeAndRenderCustomReturn(false));
@@ -1820,9 +1933,14 @@
         if (periodCombo.value === "custom") computeAndRenderCustomReturn(true);
       });
     }
+    const rollCalcBtn = document.getElementById("mf-roll-calc-btn");
+    const rollWinSel = document.getElementById("mf-roll-window");
+    if (rollCalcBtn) rollCalcBtn.addEventListener("click", computeAndRenderCustomRolling);
+    if (rollWinSel) rollWinSel.addEventListener("change", computeAndRenderCustomRolling);
     upgradeSelectToDealsCombo("mf-plan-combo");
     upgradeSelectToDealsCombo("mf-period-combo");
     upgradeSelectToDealsCombo("mf-sip-years");
+    upgradeSelectToDealsCombo("mf-roll-window");
     if (sipYearsSelect) sipYearsSelect.addEventListener("change", updateSipOutput);
 
     const mfWatchBtn = document.getElementById("btn-mf-watchlist");
