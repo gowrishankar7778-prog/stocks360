@@ -500,6 +500,167 @@
     });
   }
 
+  // Exact deals.html accessible collapsible combo box pattern (no native select arrow trap, auto-collapse on select/Esc)
+  function upgradeSelectToDealsCombo(selectId) {
+    const sel = document.getElementById(selectId);
+    if (!sel || sel.dataset.mfComboUpgraded === "1") return;
+    const options = Array.from(sel.options || []);
+    if (options.length === 0) return;
+
+    sel.dataset.mfComboUpgraded = "1";
+    sel.hidden = true;
+    sel.setAttribute("aria-hidden", "true");
+    sel.setAttribute("tabindex", "-1");
+
+    const labelEl = document.querySelector(`label[for="${selectId}"]`);
+    const labelId = labelEl ? (labelEl.id || (labelEl.id = `${selectId}-combo-label`)) : "";
+    const btnId = `${selectId}-combo-btn`;
+    const listId = `${selectId}-combo-listbox`;
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "deals-combo-wrapper";
+    wrapper.id = `${selectId}-combo-wrapper`;
+    wrapper.style.cssText = "position:relative; display:inline-block; width:100%;";
+
+    const activeOpt = options[Math.max(0, sel.selectedIndex)] || options[0];
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = btnId;
+    btn.className = "deals-combo-btn";
+    btn.setAttribute("aria-haspopup", "listbox");
+    btn.setAttribute("aria-expanded", "false");
+    btn.setAttribute("aria-controls", listId);
+    if (labelId) btn.setAttribute("aria-labelledby", `${labelId} ${btnId}`);
+    btn.style.cssText = "width:100%; min-width:150px; padding:9px 14px; border:1px solid #2563eb; border-radius:8px; font-weight:700; background:#ffffff; color:#1e3a8a; font-size:0.9rem; cursor:pointer; text-align:left;";
+
+    const valSpan = document.createElement("span");
+    valSpan.textContent = activeOpt.textContent || activeOpt.value;
+    btn.appendChild(valSpan);
+
+    const listbox = document.createElement("div");
+    listbox.id = listId;
+    listbox.setAttribute("role", "listbox");
+    if (labelId) listbox.setAttribute("aria-labelledby", labelId);
+    listbox.hidden = true;
+    listbox.style.cssText = "position:absolute; top:calc(100% + 4px); left:0; min-width:100%; max-height:280px; overflow-y:auto; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 10px 24px rgba(15,23,42,0.14); z-index:200; padding:4px;";
+
+    const optBtns = options.map((opt, idx) => {
+      const ob = document.createElement("button");
+      ob.type = "button";
+      ob.setAttribute("role", "option");
+      ob.id = `${selectId}-opt-${idx}`;
+      ob.className = "deals-combo-option";
+      ob.dataset.value = opt.value;
+      const isSel = opt.value === sel.value;
+      ob.setAttribute("aria-selected", isSel ? "true" : "false");
+      ob.textContent = opt.textContent || opt.value;
+      ob.style.cssText = `display:block; width:100%; text-align:left; padding:9px 12px; border:none; border-radius:6px; font-size:0.9rem; font-weight:${isSel ? "700" : "600"}; background:${isSel ? "#eff6ff" : "#ffffff"}; color:${isSel ? "#1d4ed8" : "#1e293b"}; cursor:pointer;`;
+      listbox.appendChild(ob);
+      return ob;
+    });
+
+    function syncStyles() {
+      optBtns.forEach((ob) => {
+        const isSel = ob.dataset.value === sel.value;
+        ob.setAttribute("aria-selected", isSel ? "true" : "false");
+        ob.style.fontWeight = isSel ? "700" : "600";
+        ob.style.background = isSel ? "#eff6ff" : "#ffffff";
+        ob.style.color = isSel ? "#1d4ed8" : "#1e293b";
+        if (isSel) valSpan.textContent = ob.textContent;
+      });
+    }
+
+    function openCombo(focusIdx) {
+      listbox.hidden = false;
+      listbox.removeAttribute("hidden");
+      btn.setAttribute("aria-expanded", "true");
+      const target = typeof focusIdx === "number"
+        ? focusIdx
+        : Math.max(0, optBtns.findIndex((ob) => ob.dataset.value === sel.value));
+      if (optBtns[target]) optBtns[target].focus();
+    }
+
+    function collapseCombo(restoreFocus) {
+      listbox.hidden = true;
+      listbox.setAttribute("hidden", "");
+      btn.setAttribute("aria-expanded", "false");
+      if (restoreFocus) btn.focus();
+    }
+
+    function selectValue(val) {
+      sel.value = val;
+      syncStyles();
+      collapseCombo(true);
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (listbox.hidden) openCombo();
+      else collapseCombo(false);
+    });
+    btn.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "Down") {
+        e.preventDefault();
+        openCombo();
+      } else if (e.key === "ArrowUp" || e.key === "Up") {
+        e.preventDefault();
+        openCombo(optBtns.length - 1);
+      } else if ((e.key === "Escape" || e.key === "Esc") && !listbox.hidden) {
+        e.preventDefault();
+        collapseCombo(true);
+      }
+    });
+
+    optBtns.forEach((ob, idx) => {
+      ob.addEventListener("click", (e) => {
+        e.stopPropagation();
+        selectValue(ob.dataset.value);
+      });
+      ob.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown" || e.key === "Down") {
+          e.preventDefault();
+          optBtns[(idx + 1) % optBtns.length].focus();
+        } else if (e.key === "ArrowUp" || e.key === "Up") {
+          e.preventDefault();
+          optBtns[(idx - 1 + optBtns.length) % optBtns.length].focus();
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          optBtns[0].focus();
+        } else if (e.key === "End") {
+          e.preventDefault();
+          optBtns[optBtns.length - 1].focus();
+        } else if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          selectValue(ob.dataset.value);
+        } else if (e.key === "Escape" || e.key === "Esc") {
+          e.preventDefault();
+          collapseCombo(true);
+        } else if (e.key === "Tab") {
+          collapseCombo(false);
+        }
+      });
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!listbox.hidden && !wrapper.contains(e.target)) {
+        collapseCombo(false);
+      }
+    });
+
+    wrapper.appendChild(btn);
+    wrapper.appendChild(listbox);
+    if (sel.parentNode) {
+      sel.parentNode.insertBefore(wrapper, sel.nextSibling);
+    }
+    if (labelEl) {
+      labelEl.addEventListener("click", (e) => {
+        e.preventDefault();
+        btn.focus();
+      });
+    }
+  }
+
   function renderCategorySchemesView(categoryLabel, sortBy) {
     const filterObj = CATEGORY_FILTERS.find((c) => c.label === categoryLabel);
     if (!filterObj) return;
@@ -594,6 +755,7 @@
     if (backBtn) backBtn.addEventListener("click", (e) => { e.preventDefault(); closeAmcView(); });
     const sortSel = document.getElementById("mf-cat-sort");
     if (sortSel) sortSel.addEventListener("change", () => renderCategorySchemesView(categoryLabel, sortSel.value));
+    upgradeSelectToDealsCombo("mf-cat-sort");
     const heading = document.getElementById("mf-cat-heading");
     scrollToElementHeading(heading);
     const srEl = document.getElementById("mf-sr-status");
@@ -1529,6 +1691,9 @@
     }
 
     if (sipAmountInput) sipAmountInput.addEventListener("input", updateSipOutput);
+    upgradeSelectToDealsCombo("mf-plan-combo");
+    upgradeSelectToDealsCombo("mf-period-combo");
+    upgradeSelectToDealsCombo("mf-sip-years");
     if (sipYearsSelect) sipYearsSelect.addEventListener("change", updateSipOutput);
 
     const mfWatchBtn = document.getElementById("btn-mf-watchlist");
