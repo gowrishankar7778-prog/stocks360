@@ -345,7 +345,7 @@ const CURATED_SCHEMES = [
     "objective": "To generate capital appreciation and income from a portfolio predominantly invested in equity and equity-related instruments across market caps."
   },
   {
-    "schemeCode": "119063",
+    "schemeCode": "118968",
     "name": "HDFC Balanced Advantage Fund - Direct Plan - Growth",
     "shortName": "HDFC Balanced Advantage Fund",
     "category": "Balanced Advantage",
@@ -369,7 +369,7 @@ const CURATED_SCHEMES = [
     "objective": "To provide long-term capital appreciation by investing predominantly in Large-Cap companies."
   },
   {
-    "schemeCode": "125354",
+    "schemeCode": "118778",
     "name": "Nippon India Small Cap Fund - Direct Plan - Growth",
     "shortName": "Nippon India Small Cap Fund",
     "category": "Small Cap Fund",
@@ -489,7 +489,7 @@ const CURATED_SCHEMES = [
     "objective": "To generate capital appreciation and provide long-term growth opportunities by investing in a portfolio of Small Cap companies."
   },
   {
-    "schemeCode": "120823",
+    "schemeCode": "120843",
     "name": "Quant Flexi Cap Fund - Direct Plan - Growth",
     "shortName": "Quant Flexi Cap Fund",
     "category": "Flexi Cap Fund",
@@ -585,7 +585,7 @@ const CURATED_SCHEMES = [
     "objective": "To invest in stocks of companies comprising the Nifty 50 Index and endeavor to achieve return equivalent to the Nifty 50 Index by passive investment."
   },
   {
-    "schemeCode": "119065",
+    "schemeCode": "119063",
     "name": "HDFC Index Fund - NIFTY 50 Plan - Direct Plan - Growth",
     "shortName": "HDFC NIFTY 50 Index Fund",
     "category": "Index Fund",
@@ -681,7 +681,7 @@ const CURATED_SCHEMES = [
     "objective": "To provide the investor with the opportunity of long-term capital appreciation by investing in diversified portfolio comprising predominantly Large Cap and Mid Cap integration."
   },
   {
-    "schemeCode": "118968",
+    "schemeCode": "130498",
     "name": "HDFC Large and Mid Cap Fund - Direct Plan - Growth",
     "shortName": "HDFC Large and Mid Cap Fund",
     "category": "Large & Mid Cap",
@@ -705,7 +705,7 @@ const CURATED_SCHEMES = [
     "objective": "To generate capital appreciation from a diversified portfolio of equity and equity-related securities of Large and Midcap companies."
   },
   {
-    "schemeCode": "119773",
+    "schemeCode": "119723",
     "name": "SBI Long Term Equity Fund - Direct Plan - Growth",
     "shortName": "SBI Long Term Equity Fund",
     "category": "ELSS (Tax Saver)",
@@ -729,7 +729,7 @@ const CURATED_SCHEMES = [
     "objective": "To generate long-term capital appreciation from a portfolio invested predominantly in equity and equity-related instruments."
   },
   {
-    "schemeCode": "118472",
+    "schemeCode": "118481",
     "name": "Bandhan Sterling Value Fund - Direct Plan - Growth",
     "shortName": "Bandhan Sterling Value Fund",
     "category": "Value / Contra Fund",
@@ -741,7 +741,7 @@ const CURATED_SCHEMES = [
     "objective": "To seek long-term capital growth from an actively managed portfolio of equity and equity-related instruments primarily following a value investment strategy."
   },
   {
-    "schemeCode": "118665",
+    "schemeCode": "118784",
     "name": "Nippon India Value Fund - Direct Plan - Growth",
     "shortName": "Nippon India Value Fund",
     "category": "Value / Contra Fund",
@@ -777,7 +777,7 @@ const CURATED_SCHEMES = [
     "objective": "To generate wealth creation over a long period of time by investing in equity and debt securities dynamically."
   },
   {
-    "schemeCode": "119551",
+    "schemeCode": "119528",
     "name": "Aditya Birla Sun Life Frontline Equity Fund - Direct Plan - Growth",
     "shortName": "ABSL Frontline Equity Fund",
     "category": "Large Cap Fund",
@@ -789,7 +789,7 @@ const CURATED_SCHEMES = [
     "objective": "To generate long-term growth of capital through a portfolio with a target allocation of 100% equity across large-cap corporations."
   },
   {
-    "schemeCode": "119242",
+    "schemeCode": "119071",
     "name": "DSP Midcap Fund - Direct Plan - Growth",
     "shortName": "DSP Midcap Fund",
     "category": "Mid Cap Fund",
@@ -849,7 +849,7 @@ const CURATED_SCHEMES = [
     "objective": "To generate capital appreciation by investing predominantly in Equity and Equity Related Instruments through contrarian investing."
   },
   {
-    "schemeCode": "120046",
+    "schemeCode": "151130",
     "name": "HSBC Small Cap Fund - Direct Plan - Growth",
     "shortName": "HSBC Small Cap Fund",
     "category": "Small Cap Fund",
@@ -861,7 +861,7 @@ const CURATED_SCHEMES = [
     "objective": "To generate long-term capital growth from an actively managed portfolio of equity and equity-related securities of predominantly small-cap companies."
   },
   {
-    "schemeCode": "119533",
+    "schemeCode": "119581",
     "name": "Sundaram Mid Cap Fund - Direct Plan - Growth",
     "shortName": "Sundaram Mid Cap Fund",
     "category": "Mid Cap Fund",
@@ -885,7 +885,7 @@ const CURATED_SCHEMES = [
     "objective": "To seek to generate long-term capital appreciation from a portfolio that predominantly invests in equity and equity-related securities of Mid Cap companies."
   },
   {
-    "schemeCode": "140228",
+    "schemeCode": "142110",
     "name": "Mahindra Manulife Mid Cap Fund - Direct Plan - Growth",
     "shortName": "Mahindra Manulife Mid Cap Fund",
     "category": "Mid Cap Fund",
@@ -933,7 +933,7 @@ const CURATED_SCHEMES = [
     "objective": "To seek long-term capital growth from a diversified portfolio of large-cap and mid-cap companies."
   },
   {
-    "schemeCode": "119582",
+    "schemeCode": "120492",
     "name": "JM Flexicap Fund - Direct Plan - Growth",
     "shortName": "JM Flexicap Fund",
     "category": "Flexi Cap Fund",
@@ -945,7 +945,7 @@ const CURATED_SCHEMES = [
     "objective": "To provide capital appreciation by investing primarily in equity and equity-related securities of various market capitalizations."
   },
   {
-    "schemeCode": "150468",
+    "schemeCode": "150346",
     "name": "WhiteOak Capital Flexi Cap Fund - Direct Plan - Growth",
     "shortName": "WhiteOak Capital Flexi Cap Fund",
     "category": "Flexi Cap Fund",
@@ -993,7 +993,7 @@ const CURATED_SCHEMES = [
     "objective": "To generate long-term capital appreciation by investing predominantly in equity and equity-related instruments across market capitalization."
   },
   {
-    "schemeCode": "152145",
+    "schemeCode": "152156",
     "name": "Zerodha Nifty LargeMidcap 250 Index Fund - Direct Plan - Growth",
     "shortName": "Zerodha Nifty LargeMidcap 250 Index Fund",
     "category": "Index Fund",
@@ -1017,7 +1017,7 @@ const CURATED_SCHEMES = [
     "objective": "To generate long-term capital appreciation by investing predominantly in equity and equity-related instruments across market capitalizations."
   },
   {
-    "schemeCode": "119062",
+    "schemeCode": "118987",
     "name": "HDFC Corporate Bond Fund - Direct Plan - Growth",
     "shortName": "HDFC Corporate Bond Fund",
     "category": "Corporate Bond Fund",
@@ -1041,7 +1041,7 @@ const CURATED_SCHEMES = [
     "objective": "To provide reasonable returns commensurate with low risk and high level of liquidity through an active portfolio of money market and debt securities."
   },
   {
-    "schemeCode": "119842",
+    "schemeCode": "118663",
     "name": "Nippon India Gold Savings Fund - Direct Plan - Growth",
     "shortName": "Nippon India Gold Savings Fund",
     "category": "Gold ETF",
@@ -1065,7 +1065,7 @@ const CURATED_SCHEMES = [
     "objective": "To generate long term capital appreciation by investing at least 80% of its net assets in equity/equity-related instruments of companies in the information technology sector in India."
   },
   {
-    "schemeCode": "120668",
+    "schemeCode": "120244",
     "name": "ICICI Prudential Banking and Financial Services Fund - Direct Plan - Growth",
     "shortName": "ICICI Pru Banking & Financial Services Fund",
     "category": "Sectoral / Thematic",
@@ -1077,7 +1077,7 @@ const CURATED_SCHEMES = [
     "objective": "To generate long term capital appreciation through investments in equity and equity related securities of companies engaged in banking and financial services."
   },
   {
-    "schemeCode": "120505",
+    "schemeCode": "118759",
     "name": "Nippon India Pharma Fund - Direct Plan - Growth",
     "shortName": "Nippon India Pharma Fund",
     "category": "Sectoral / Thematic",
