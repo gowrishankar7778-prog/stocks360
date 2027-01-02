@@ -393,7 +393,7 @@ const CURATED_SCHEMES = [
     "objective": "To generate long-term capital appreciation by investing predominantly into equity and equity-related instruments of large-cap companies."
   },
   {
-    "schemeCode": "118778",
+    "schemeCode": "118665",
     "name": "Nippon India Growth Fund - Direct Plan - Growth",
     "shortName": "Nippon India Growth Fund",
     "category": "Mid Cap Fund",
@@ -1221,13 +1221,15 @@ async function updateMutualFunds() {
             plans: []
           });
         }
+        const parsedYearMatch = date.match(/(\d{4})$/);
+        const currentYear = new Date().getUTCFullYear();
         amfiCoreMap.get(key).plans.push({
           code,
           plan: planLabel,
           isin,
           nav,
           date,
-          isRecent: date.endsWith('2026') || date.endsWith('2025')
+          isRecent: parsedYearMatch ? (Number(parsedYearMatch[1]) >= currentYear - 1) : false
         });
       }
     }
@@ -1385,6 +1387,17 @@ async function updateMutualFunds() {
       ]
     });
   });
+
+  // Deduplicate finalFunds by primary schemeCode (and prevent any duplicate curated fallback)
+  const seenPrimaryCodes = new Set();
+  for (let fi = finalFunds.length - 1; fi >= 0; fi--) {
+    const fc = String(finalFunds[fi].schemeCode || '');
+    if (seenPrimaryCodes.has(fc)) {
+      finalFunds.splice(fi, 1);
+    } else {
+      seenPrimaryCodes.add(fc);
+    }
+  }
 
   finalFunds.sort((a, b) => {
     if (Boolean(a.isTopQuickPill) !== Boolean(b.isTopQuickPill)) return a.isTopQuickPill ? -1 : 1;
