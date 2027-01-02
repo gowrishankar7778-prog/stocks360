@@ -1183,17 +1183,12 @@
               </p>
             </div>
           </section>
-          <section id="mf-sec-ai-summary" class="company-section-card" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px; margin-top:16px;">
-            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; border-bottom:1px solid #e2e8f0; padding-bottom:10px;">
-              <h3 style="font-size:1.15rem; color:#0f172a; margin:0; font-weight:700;">AI Fund Research Summary</h3>
-              <button type="button" id="mf-ai-summary-btn" style="cursor:pointer; font-size:0.86rem; font-weight:700; color:#ffffff; background:#1d4ed8; border:none; border-radius:8px; padding:8px 16px;">
-                Generate AI Research Summary
-              </button>
-            </div>
-            <div id="mf-ai-summary-body" aria-live="polite" style="margin-top:8px;">
-              <p style="margin:6px 0 0 0; font-size:0.88rem; color:#64748b;">Combines verified AMFI deterministic math with daily live search grounding for AUM, expense ratio, exit load, fund manager, top holdings, and sector allocation (cached for 1 day).</p>
-            </div>
-          </section>
+          <div id="mf-sec-ai-summary" style="margin-top:16px;">
+            <button type="button" id="mf-ai-summary-btn" aria-expanded="false" aria-controls="mf-ai-summary-body" style="cursor:pointer; width:100%; text-align:left; display:flex; justify-content:space-between; align-items:center; font-size:0.98rem; font-weight:700; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:12px 16px;">
+              <span>${escapeHtml(scheme.shortName || scheme.name || "Mutual Fund")} AI Summary</span>
+            </button>
+            <div id="mf-ai-summary-body" hidden aria-live="polite" style="margin-top:8px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px;"></div>
+          </div>
         </div>
 
         <!-- TAB PANEL 2: RISK RATIOS (NAV-DERIVED ONLY) -->
@@ -1442,11 +1437,21 @@
     const mfAiBtn = document.getElementById("mf-ai-summary-btn");
     const mfAiBody = document.getElementById("mf-ai-summary-body");
     if (mfAiBtn && mfAiBody) {
+      let mfAiLoaded = false;
       mfAiBtn.addEventListener("click", async function () {
-        stopMfSummarySpeech();
+        const isExpanded = mfAiBtn.getAttribute("aria-expanded") === "true";
+        if (isExpanded) {
+          stopMfSummarySpeech();
+          mfAiBtn.setAttribute("aria-expanded", "false");
+          mfAiBody.hidden = true;
+          return;
+        }
+        mfAiBtn.setAttribute("aria-expanded", "true");
+        mfAiBody.hidden = false;
+        if (mfAiLoaded) return;
+
         mfAiBtn.disabled = true;
-        mfAiBtn.textContent = "Generating...";
-        mfAiBody.innerHTML = `<p style="margin:8px 0; color:#475569; font-weight:600;">Fetching verified disclosures &amp; building research summary...</p>`;
+        mfAiBody.innerHTML = `<p style="margin:6px 0; color:#475569; font-weight:600;">Loading AI summary...</p>`;
         try {
           const activePlan = Array.isArray(scheme.plans)
             ? scheme.plans.find((p) => String(p.schemeCode) === String(currentPlanCode))
@@ -1483,7 +1488,7 @@
             throw new Error((data && data.error) || `HTTP ${res.status}`);
           }
           mfAiBody.innerHTML = renderMfAiSummaryHtml(data);
-          mfAiBtn.textContent = "Refresh View";
+          mfAiLoaded = true;
           const plainText = formatMfSummaryPlainText(data);
           const copyBtn = document.getElementById("mf-ai-copy-btn");
           if (copyBtn) {
@@ -1519,8 +1524,7 @@
             });
           }
         } catch (err) {
-          mfAiBody.innerHTML = `<p style="margin:8px 0; color:#b91c1c; font-weight:600;">Could not load AI Fund Research Summary: ${escapeHtml(err && err.message ? err.message : "Unavailable")}</p>`;
-          mfAiBtn.textContent = "Retry AI Summary";
+          mfAiBody.innerHTML = `<p style="margin:6px 0; color:#b91c1c; font-weight:600;">Could not load AI summary: ${escapeHtml(err && err.message ? err.message : "Unavailable")}</p>`;
         } finally {
           mfAiBtn.disabled = false;
         }
