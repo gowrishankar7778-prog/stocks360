@@ -1081,7 +1081,7 @@
                 <div id="mf-ai-summary-body" hidden aria-live="polite" style="margin-top:8px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px; text-align:left;"></div>
               </div>
               <div style="margin-top:8px;">
-                <button type="button" id="btn-mf-watchlist" aria-pressed="false" style="background:#ffffff; color:#0f172a; border:1px solid #cbd5e1; border-radius:8px; padding:6px 14px; font-size:0.86rem; font-weight:700; cursor:pointer;">+ Add to Watchlist</button>
+                <button type="button" id="btn-mf-watchlist" aria-pressed="false" style="background:#ffffff; color:#0f172a; border:1px solid #cbd5e1; border-radius:8px; padding:6px 14px; font-size:0.86rem; font-weight:700; cursor:pointer;">Add to Watchlist</button>
               </div>
             </div>
 
@@ -1539,7 +1539,7 @@
       const syncMfWatchBtn = () => {
         const watched = typeof StocksAuth !== "undefined" && typeof StocksAuth.isMfWatched === "function" && StocksAuth.isMfWatched(scheme.schemeCode);
         mfWatchBtn.setAttribute("aria-pressed", watched ? "true" : "false");
-        mfWatchBtn.textContent = watched ? "Watching (In Watchlist)" : "+ Add to Watchlist";
+        mfWatchBtn.textContent = watched ? "Watching (In Watchlist)" : "Add to Watchlist";
         mfWatchBtn.style.background = watched ? "#eff6ff" : "#ffffff";
         mfWatchBtn.style.color = watched ? "#1d4ed8" : "#0f172a";
         mfWatchBtn.style.borderColor = watched ? "#93c5fd" : "#cbd5e1";
