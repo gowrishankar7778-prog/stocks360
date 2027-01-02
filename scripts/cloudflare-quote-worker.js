@@ -2792,7 +2792,7 @@ export default {
             headers: { ...headers, 'Content-Type': 'application/json' }
           });
         }
-        const kvKey = `mf-deep:v2:${code}:${istDateKey}`;
+        const kvKey = `mf-deep:v3:${code}`;
         const cached = env && env.TTS_AUDIO_KV
           ? await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null)
           : null;
@@ -2834,7 +2834,7 @@ export default {
           });
         }
 
-        const kvKey = `mf-deep:v2:${schemeCode}:${istDateKey}`;
+        const kvKey = `mf-deep:v3:${schemeCode}`;
         if (!forceRefresh && env && env.TTS_AUDIO_KV) {
           const cached = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
           if (cached && cached.headline && cached.executiveSummary) {

@@ -157,8 +157,23 @@
     if (h1) h1.focus();
   }
 
-  function renderMfSummary(root, d) {
+  function formatIstTimestamp(iso) {
+    try {
+      const dt = iso ? new Date(iso) : null;
+      if (!dt || !Number.isFinite(dt.getTime())) return "";
+      const datePart = dt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" });
+      const timePart = dt.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true }).toUpperCase();
+      return `${datePart}, ${timePart} IST`;
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function renderMfSummary(root, d, liveMetrics) {
     document.title = `${d.schemeName || "Mutual Fund"} AI Summary - Stocks 360`;
+    const lastUpdatedStr = formatIstTimestamp(d.generatedAt) || d.istDateKey || "";
+    const liveNav = liveMetrics && typeof liveMetrics.latestNav === "number" ? liveMetrics.latestNav : null;
+    const liveDate = liveMetrics && liveMetrics.latestDate ? String(liveMetrics.latestDate) : "";
     const facts = [
       ["AUM", d.aum],
       ["Direct TER", d.expenseRatioDirect],
@@ -199,7 +214,9 @@
         <div>
           <span style="display:inline-block; font-size:0.78rem; font-weight:700; color:#1d4ed8; text-transform:uppercase; margin-bottom:4px;">${esc(d.category || "Mutual Fund")} &bull; ${esc(d.fundHouse || "")}</span>
           <h1 id="page-heading" tabindex="-1" style="font-size:clamp(1.35rem,2.2vw,1.8rem); color:#0f172a; margin:0; font-weight:800;">${esc(d.schemeName || "Mutual Fund AI Summary")}</h1>
-          <p style="margin:6px 0 0 0; font-size:0.84rem; color:#64748b;">Grounded on ${esc(d.istDateKey || "")}</p>
+          <p style="margin:6px 0 0 0; font-size:0.84rem; color:#64748b;">
+            ${lastUpdatedStr ? `Last updated on: ${esc(lastUpdatedStr)}` : ""}${liveNav !== null ? `${lastUpdatedStr ? " &bull; " : ""}Latest NAV${liveDate ? ` (${esc(liveDate)})` : ""}: ₹ ${liveNav.toFixed(4)}` : ""}
+          </p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button type="button" id="mf-page-listen" style="cursor:pointer; font-size:0.86rem; font-weight:700; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:8px 14px;">Listen</button>
@@ -394,7 +411,7 @@
         if (!res.ok || !data || !data.headline) {
           throw new Error((data && data.error) || `HTTP ${res.status}`);
         }
-        renderMfSummary(root, data);
+        renderMfSummary(root, data, (ctx && ctx.deterministicMetrics) || null);
       } catch (err) {
         renderError(root, "Mutual Fund AI Summary Unavailable", `Could not load AI summary (${err && err.message ? err.message : "Error"}).`);
       }
