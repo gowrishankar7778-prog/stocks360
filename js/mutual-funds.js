@@ -1134,10 +1134,9 @@
                 ${escapeHtml(scheme.name)}
               </h2>
               <div id="mf-sec-ai-summary" style="margin-top:10px;">
-                <button type="button" id="mf-ai-summary-btn" aria-expanded="false" aria-controls="mf-ai-summary-body" style="cursor:pointer; display:inline-flex; align-items:center; gap:8px; font-size:0.9rem; font-weight:700; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:8px 14px;">
-                  <span>${escapeHtml(scheme.shortName || scheme.name || "Mutual Fund")} AI Summary</span>
-                </button>
-                <div id="mf-ai-summary-body" hidden aria-live="polite" style="margin-top:8px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px; text-align:left;"></div>
+                <a id="mf-ai-summary-link" href="ai-summary.html?type=mf&amp;code=${encodeURIComponent(currentPlanCode || scheme.schemeCode)}&amp;name=${encodeURIComponent(scheme.name || scheme.shortName || "")}&amp;amc=${encodeURIComponent(scheme.fundHouse || "")}&amp;cat=${encodeURIComponent(scheme.category || "")}" target="_blank" rel="noopener noreferrer" style="display:inline-block; font-size:0.9rem; font-weight:700; color:#1d4ed8; text-decoration:underline;">
+                  ${escapeHtml(scheme.shortName || scheme.name || "Mutual Fund")} AI Summary
+                </a>
               </div>
               <div style="margin-top:8px;">
                 <button type="button" id="btn-mf-watchlist" aria-pressed="false" style="background:#ffffff; color:#0f172a; border:1px solid #cbd5e1; border-radius:8px; padding:6px 14px; font-size:0.86rem; font-weight:700; cursor:pointer;">Add to Watchlist</button>
@@ -1493,27 +1492,13 @@
     }
     updateDirectVsRegularGap();
 
-    const mfAiBtn = document.getElementById("mf-ai-summary-btn");
-    const mfAiBody = document.getElementById("mf-ai-summary-body");
-    if (mfAiBtn && mfAiBody) {
-      let mfAiLoaded = false;
-      mfAiBtn.addEventListener("click", async function () {
-        const isExpanded = mfAiBtn.getAttribute("aria-expanded") === "true";
-        if (isExpanded) {
-          stopMfSummarySpeech();
-          mfAiBtn.setAttribute("aria-expanded", "false");
-          mfAiBody.hidden = true;
-          return;
-        }
-        mfAiBtn.setAttribute("aria-expanded", "true");
-        mfAiBody.hidden = false;
-        if (mfAiLoaded) return;
-
-        mfAiBtn.disabled = true;
-        mfAiBody.innerHTML = `<p style="margin:6px 0; color:#475569; font-weight:600;">Loading AI summary...</p>`;
+    const mfAiLink = document.getElementById("mf-ai-summary-link");
+    if (mfAiLink) {
+      mfAiLink.addEventListener("click", function () {
         try {
+          const code = String(currentPlanCode || scheme.schemeCode || "");
           const activePlan = Array.isArray(scheme.plans)
-            ? scheme.plans.find((p) => String(p.code || p.schemeCode) === String(currentPlanCode))
+            ? scheme.plans.find((p) => String(p.code || p.schemeCode) === code)
             : null;
           const deterministicMetrics = {
             latestNav: currentExtraMetrics && currentExtraMetrics.latestNav ? currentExtraMetrics.latestNav : scheme.nav,
@@ -1530,63 +1515,16 @@
               : computeCalendarReturnsFromNavPoints(currentNavPoints),
             categoryPeerRank: computeCategoryPeerStats(scheme, currentReturns, currentRisk)
           };
-          const res = await fetch(MF_DEEP_SUMMARY_URL, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              schemeCode: String(currentPlanCode || scheme.schemeCode || ""),
-              schemeName: String(scheme.name || scheme.shortName || scheme.schemeName || ""),
-              fundHouse: scheme.fundHouse || "",
-              category: scheme.category || "",
-              planName: activePlan ? String(activePlan.plan || `${activePlan.planType || ""} ${activePlan.optionType || ""}`).trim() : "",
-              deterministicMetrics
-            })
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok || !data || !data.headline) {
-            throw new Error((data && data.error) || `HTTP ${res.status}`);
-          }
-          mfAiBody.innerHTML = renderMfAiSummaryHtml(data);
-          mfAiLoaded = true;
-          const plainText = formatMfSummaryPlainText(data);
-          const copyBtn = document.getElementById("mf-ai-copy-btn");
-          if (copyBtn) {
-            copyBtn.addEventListener("click", async () => {
-              try {
-                await navigator.clipboard.writeText(plainText);
-                copyBtn.textContent = "Copied!";
-                setTimeout(() => { copyBtn.textContent = "Copy Summary"; }, 1800);
-              } catch (_) {}
-            });
-          }
-          const listenBtn = document.getElementById("mf-ai-listen-btn");
-          if (listenBtn) {
-            listenBtn.addEventListener("click", () => {
-              if (activeMfSpeechUtterance) {
-                stopMfSummarySpeech();
-                return;
-              }
-              if (!("speechSynthesis" in window)) return;
-              try {
-                window.speechSynthesis.cancel();
-                const utt = new SpeechSynthesisUtterance(plainText.replace(/\s+/g, " "));
-                utt.lang = "en-IN";
-                utt.rate = 1.0;
-                utt.onend = () => stopMfSummarySpeech();
-                utt.onerror = () => stopMfSummarySpeech();
-                activeMfSpeechUtterance = utt;
-                listenBtn.textContent = "Stop";
-                window.speechSynthesis.speak(utt);
-              } catch (_) {
-                stopMfSummarySpeech();
-              }
-            });
-          }
-        } catch (err) {
-          mfAiBody.innerHTML = `<p style="margin:6px 0; color:#b91c1c; font-weight:600;">Could not load AI summary: ${escapeHtml(err && err.message ? err.message : "Unavailable")}</p>`;
-        } finally {
-          mfAiBtn.disabled = false;
-        }
+          localStorage.setItem("mf_ai_ctx_" + code, JSON.stringify({
+            schemeCode: code,
+            schemeName: String(scheme.name || scheme.shortName || ""),
+            fundHouse: scheme.fundHouse || "",
+            category: scheme.category || "",
+            planName: activePlan ? String(activePlan.plan || "").trim() : "",
+            deterministicMetrics
+          }));
+          mfAiLink.href = `ai-summary.html?type=mf&code=${encodeURIComponent(code)}&name=${encodeURIComponent(scheme.name || scheme.shortName || "")}&amc=${encodeURIComponent(scheme.fundHouse || "")}&cat=${encodeURIComponent(scheme.category || "")}`;
+        } catch (_) {}
       });
     }
 
