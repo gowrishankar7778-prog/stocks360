@@ -2777,6 +2777,201 @@ export default {
     }
 
     // -------------------------------------------------------------
+    // MUTUAL FUND DEEP AI RESEARCH SUMMARY (/api/mf-deep-summary)
+    // 1-day IST KV cache: repeat views on the same day are free;
+    // next IST day triggers a fresh live Google Search Grounding run.
+    // -------------------------------------------------------------
+    if (url.pathname === '/api/mf-deep-summary') {
+      const istDateKey = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+
+      if (request.method === 'GET') {
+        const code = String(url.searchParams.get('schemeCode') || '').trim();
+        if (!code) {
+          return new Response(JSON.stringify({ error: 'Missing schemeCode parameter' }), {
+            status: 400,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+        const kvKey = `mf-deep:v1:${code}:${istDateKey}`;
+        const cached = env && env.TTS_AUDIO_KV
+          ? await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null)
+          : null;
+        if (!cached) {
+          return new Response(JSON.stringify({ error: 'MF summary not generated today', schemeCode: code, istDateKey }), {
+            status: 404,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+        return new Response(JSON.stringify({ ...cached, cached: true }), {
+          status: 200,
+          headers: { ...headers, 'Content-Type': 'application/json', 'X-Cache': 'HIT' }
+        });
+      }
+
+      if (request.method !== 'POST') {
+        return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+          status: 405,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+
+      try {
+        const reqBody = await request.json().catch(() => null);
+        const schemeCode = String((reqBody && reqBody.schemeCode) || '').trim();
+        const schemeName = String((reqBody && reqBody.schemeName) || '').trim();
+        const fundHouse = String((reqBody && reqBody.fundHouse) || '').trim();
+        const category = String((reqBody && reqBody.category) || '').trim();
+        const planName = String((reqBody && reqBody.planName) || '').trim();
+        const deterministicMetrics = (reqBody && reqBody.deterministicMetrics && typeof reqBody.deterministicMetrics === 'object')
+          ? reqBody.deterministicMetrics
+          : {};
+        const forceRefresh = Boolean(reqBody && reqBody.force === true);
+
+        if (!schemeCode || !schemeName) {
+          return new Response(JSON.stringify({ error: 'Missing schemeCode or schemeName' }), {
+            status: 400,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+
+        const kvKey = `mf-deep:v1:${schemeCode}:${istDateKey}`;
+        if (!forceRefresh && env && env.TTS_AUDIO_KV) {
+          const cached = await env.TTS_AUDIO_KV.get(kvKey, 'json').catch(() => null);
+          if (cached && cached.headline && cached.executiveSummary) {
+            return new Response(JSON.stringify({ ...cached, cached: true }), {
+              status: 200,
+              headers: { ...headers, 'Content-Type': 'application/json', 'X-Cache': 'HIT' }
+            });
+          }
+        }
+
+        if (!env || !env.GEMINI_API_KEY) {
+          return new Response(JSON.stringify({ error: 'GEMINI_API_KEY is not configured' }), {
+            status: 500,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+
+        const mfPrompt = `Research the Indian mutual fund "${schemeName}" (AMC: ${fundHouse || 'Unknown'}, Category: ${category || 'Mutual Fund'}, Plan: ${planName || 'Direct/Regular'}, AMFI Scheme Code: ${schemeCode}) using Google Search for the latest official public factsheet/disclosures as of ${istDateKey}.
+
+VERIFIED DETERMINISTIC AMFI/MFAPI METRICS (QUOTE THESE EXACTLY — DO NOT ALTER OR CONTRADICT):
+${JSON.stringify(deterministicMetrics, null, 2)}
+
+Use Google Search ONLY to find verified public disclosures that AMFI daily NAV feeds lack:
+- Current AUM (approx Rs Crores)
+- Expense Ratio (Direct & Regular %)
+- Exit Load
+- Official Benchmark Index (e.g., NIFTY 500 TRI)
+- Current Fund Manager(s)
+- Investment Strategy / Philosophy
+- Top 5-8 Stock Holdings with approximate weights (if disclosed)
+- Top 3-5 Sector Allocations with approximate weights (if disclosed)
+- Recent fund updates, manager changes, or SEBI/AMC news (if any)
+
+If any specific field cannot be verified from search results, set it to "Not verified" (or empty array) — NEVER guess or fabricate numbers. Do NOT give buy/sell/invest recommendations.
+
+Return ONLY valid JSON with this exact shape:
+{
+  "headline": "Concise 1-sentence objective summary headline",
+  "aum": "e.g. Rs 7,706 Cr (approx) or Not verified",
+  "expenseRatioDirect": "e.g. 0.72% or Not verified",
+  "expenseRatioRegular": "e.g. 1.85% or Not verified",
+  "exitLoad": "e.g. 1% if redeemed within 15 days or Not verified",
+  "benchmark": "e.g. NIFTY 500 TRI or Not verified",
+  "fundManagers": "Manager name(s) or Not verified",
+  "investmentStrategy": "2-3 sentence factual description of investment style and mandate",
+  "topHoldings": ["Stock A (~X.X%)", "Stock B (~X.X%)"],
+  "topSectors": ["Sector A (~X.X%)", "Sector B (~X.X%)"],
+  "executiveSummary": "2-3 sentence synthesis combining the fund mandate and verified AMFI returns/risk profile",
+  "performanceAndRiskAnalysis": "2-3 sentence factual commentary referencing the verified deterministic CAGR, Sharpe, Sortino, Drawdown, Rolling Returns, and Category Rank",
+  "strengths": ["Factual strength 1", "Factual strength 2"],
+  "risksAndWatchouts": ["Factual risk 1", "Factual risk 2"],
+  "suitability": "Objective description of typical time horizon and risk profile for this category",
+  "recentUpdates": "Brief factual recent news/changes or 'No major recent changes found.'"
+}`;
+
+        let deepObj = null;
+        let provider = '';
+        let searchQueries = [];
+
+        for (const gModel of ['gemini-3.5-flash-lite']) {
+          try {
+            const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY.trim())}`;
+            const gRes = await fetch(gUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Referer: 'https://stocks360.in/' },
+              body: JSON.stringify({
+                systemInstruction: {
+                  parts: [{ text: 'You are an institutional Indian mutual fund research analyst at Stocks 360 AI. Preserve verified AMFI deterministic metrics verbatim. Use Google Search only for AUM, expense ratio, exit load, benchmark, fund managers, top holdings, sector weights, and recent updates. Never fabricate numbers or give investment advice. Output ONLY valid JSON.' }]
+                },
+                contents: [{ role: 'user', parts: [{ text: mfPrompt }] }],
+                tools: [{ google_search: {} }],
+                generationConfig: {
+                  temperature: 0.15,
+                  maxOutputTokens: 3200
+                }
+              })
+            });
+            if (gRes.ok) {
+              const gData = await gRes.json();
+              const gParts = gData?.candidates?.[0]?.content?.parts || [];
+              const gTxt = gParts
+                .map((p) => (p && p.text ? p.text : ''))
+                .join('\n')
+                .replace(/\[(?:\d+(?:\s*,\s*\d+)*)\]/g, '')
+                .replace(/https?:\/\/\S+/gi, '')
+                .trim();
+              const match = gTxt.match(/\{[\s\S]*\}/);
+              if (match) {
+                const parsed = JSON.parse(match[0]);
+                if (parsed && parsed.headline && parsed.executiveSummary) {
+                  deepObj = parsed;
+                  provider = gModel;
+                  const gQueries = gData?.candidates?.[0]?.groundingMetadata?.webSearchQueries;
+                  if (Array.isArray(gQueries)) searchQueries = gQueries.slice(0, 8);
+                  break;
+                }
+              }
+            }
+          } catch (_) {}
+        }
+
+        if (!deepObj) {
+          return new Response(JSON.stringify({ error: 'Unable to generate Mutual Fund AI research summary right now.' }), {
+            status: 502,
+            headers: { ...headers, 'Content-Type': 'application/json' }
+          });
+        }
+
+        const result = {
+          schemeCode,
+          schemeName,
+          fundHouse,
+          category,
+          istDateKey,
+          generatedAt: new Date().toISOString(),
+          provider,
+          searchQueries,
+          ...deepObj
+        };
+
+        if (env && env.TTS_AUDIO_KV) {
+          await env.TTS_AUDIO_KV.put(kvKey, JSON.stringify(result), { expirationTtl: 60 * 60 * 24 }).catch(() => {});
+        }
+
+        return new Response(JSON.stringify({ ...result, cached: false }), {
+          status: 200,
+          headers: { ...headers, 'Content-Type': 'application/json', 'X-Cache': 'MISS' }
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ error: err && err.message ? err.message : 'MF AI summary error' }), {
+          status: 500,
+          headers: { ...headers, 'Content-Type': 'application/json' }
+        });
+      }
+    }
+
+    // -------------------------------------------------------------
     // MAINBOARD & SME IPO EOD AI SUMMARY (/api/ipo-summary)
     // -------------------------------------------------------------
     if (url.pathname === '/api/ipo-summary') {

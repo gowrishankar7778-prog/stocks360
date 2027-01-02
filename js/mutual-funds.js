@@ -919,6 +919,92 @@
       .join("");
   }
 
+  const MF_DEEP_SUMMARY_URL = "https://stocks360-quotes.stocks360-app.workers.dev/api/mf-deep-summary";
+  let activeMfSpeechUtterance = null;
+
+  function stopMfSummarySpeech() {
+    try {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    } catch (_) {}
+    activeMfSpeechUtterance = null;
+    const btn = document.getElementById("mf-ai-listen-btn");
+    if (btn) btn.textContent = "Listen";
+  }
+
+  function formatMfSummaryPlainText(d) {
+    const lines = [
+      `Stocks 360 AI Mutual Fund Research: ${d.schemeName || ""}`,
+      d.istDateKey ? `Grounded on: ${d.istDateKey}` : "",
+      d.headline || "",
+      `AUM: ${d.aum || "Not verified"} | Direct TER: ${d.expenseRatioDirect || "Not verified"} | Regular TER: ${d.expenseRatioRegular || "Not verified"} | Exit Load: ${d.exitLoad || "Not verified"} | Benchmark: ${d.benchmark || "Not verified"} | Fund Manager: ${d.fundManagers || "Not verified"}`,
+      d.executiveSummary ? `Executive Summary: ${d.executiveSummary}` : "",
+      d.investmentStrategy ? `Investment Strategy: ${d.investmentStrategy}` : "",
+      d.performanceAndRiskAnalysis ? `Performance & Risk Analysis: ${d.performanceAndRiskAnalysis}` : "",
+      Array.isArray(d.topHoldings) && d.topHoldings.length ? `Top Holdings: ${d.topHoldings.join(", ")}` : "",
+      Array.isArray(d.topSectors) && d.topSectors.length ? `Top Sectors: ${d.topSectors.join(", ")}` : "",
+      Array.isArray(d.strengths) && d.strengths.length ? `Strengths: ${d.strengths.join("; ")}` : "",
+      Array.isArray(d.risksAndWatchouts) && d.risksAndWatchouts.length ? `Risks & Watchouts: ${d.risksAndWatchouts.join("; ")}` : "",
+      d.suitability ? `Suitability: ${d.suitability}` : "",
+      d.recentUpdates ? `Recent Updates: ${d.recentUpdates}` : ""
+    ].filter(Boolean);
+    return lines.join("\n\n");
+  }
+
+  function renderMfAiSummaryHtml(d) {
+    const facts = [
+      ["AUM", d.aum],
+      ["Direct TER", d.expenseRatioDirect],
+      ["Regular TER", d.expenseRatioRegular],
+      ["Exit Load", d.exitLoad],
+      ["Benchmark", d.benchmark],
+      ["Fund Manager(s)", d.fundManagers]
+    ];
+    const listHtml = (arr) => (Array.isArray(arr) && arr.length > 0)
+      ? `<ul style="margin:6px 0 0 18px; padding:0; color:#334155; font-size:0.9rem; line-height:1.5;">${arr.map((x) => `<li>${escapeHtml(String(x))}</li>`).join("")}</ul>`
+      : `<p style="margin:6px 0 0 0; color:#64748b; font-size:0.88rem;">Not verified</p>`;
+
+    return `
+      <div style="margin-top:12px;">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+          <span style="font-size:0.8rem; color:#475569; font-weight:600;">
+            Grounded on ${escapeHtml(d.istDateKey || "")} &bull; ${d.cached ? "Cached (1-day KV)" : "Fresh Live Search"}
+          </span>
+          <div style="display:flex; gap:8px;">
+            <button type="button" id="mf-ai-copy-btn" style="cursor:pointer; font-size:0.8rem; font-weight:600; color:#1e293b; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:6px; padding:5px 12px;">Copy Summary</button>
+            <button type="button" id="mf-ai-listen-btn" style="cursor:pointer; font-size:0.8rem; font-weight:600; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; padding:5px 12px;">Listen</button>
+          </div>
+        </div>
+        <h4 style="font-size:1.05rem; color:#0f172a; margin:0 0 12px 0; font-weight:700;">${escapeHtml(d.headline || "")}</h4>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; margin-bottom:14px;">
+          ${facts.map(([k, v]) => `
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px;">
+              <span style="display:block; font-size:0.74rem; color:#64748b; font-weight:600; text-transform:uppercase;">${escapeHtml(k)}</span>
+              <strong style="display:block; font-size:0.9rem; color:#0f172a; margin-top:3px;">${escapeHtml(v || "Not verified")}</strong>
+            </div>
+          `).join("")}
+        </div>
+        <div style="display:grid; gap:12px;">
+          <div><strong style="color:#0f172a; font-size:0.92rem;">Executive Summary</strong><p style="margin:4px 0 0 0; color:#334155; font-size:0.92rem; line-height:1.55;">${escapeHtml(d.executiveSummary || "")}</p></div>
+          <div><strong style="color:#0f172a; font-size:0.92rem;">Investment Strategy</strong><p style="margin:4px 0 0 0; color:#334155; font-size:0.92rem; line-height:1.55;">${escapeHtml(d.investmentStrategy || "Not verified")}</p></div>
+          <div><strong style="color:#0f172a; font-size:0.92rem;">Performance &amp; Risk Analysis (AMFI Verified)</strong><p style="margin:4px 0 0 0; color:#334155; font-size:0.92rem; line-height:1.55;">${escapeHtml(d.performanceAndRiskAnalysis || "")}</p></div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px;"><strong style="color:#0f172a; font-size:0.88rem;">Top Holdings (Latest Disclosure)</strong>${listHtml(d.topHoldings)}</div>
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px;"><strong style="color:#0f172a; font-size:0.88rem;">Top Sectors</strong>${listHtml(d.topSectors)}</div>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px;">
+            <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:10px 12px;"><strong style="color:#166534; font-size:0.88rem;">Key Strengths</strong>${listHtml(d.strengths)}</div>
+            <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:10px 12px;"><strong style="color:#991b1b; font-size:0.88rem;">Risks &amp; Watchouts</strong>${listHtml(d.risksAndWatchouts)}</div>
+          </div>
+          <div><strong style="color:#0f172a; font-size:0.92rem;">Suitability</strong><p style="margin:4px 0 0 0; color:#334155; font-size:0.9rem; line-height:1.5;">${escapeHtml(d.suitability || "Not verified")}</p></div>
+          <div><strong style="color:#0f172a; font-size:0.92rem;">Recent Updates</strong><p style="margin:4px 0 0 0; color:#334155; font-size:0.9rem; line-height:1.5;">${escapeHtml(d.recentUpdates || "No major recent changes found.")}</p></div>
+        </div>
+        <p style="margin:12px 0 0 0; font-size:0.78rem; color:#64748b;">Educational research only; not SEBI investment advice. Holdings/AUM refresh once per IST day via live search grounding.</p>
+      </div>
+    `;
+  }
+
   function renderSchemeOverview(scheme) {
     if (!scheme) return;
     activeScheme = scheme;
@@ -1095,6 +1181,17 @@
               <p style="font-size:0.93rem; color:#334155; line-height:1.65; margin:0;">
                 ${escapeHtml(scheme.about)}${scheme.objective ? ` ${escapeHtml(scheme.objective)}` : ""}
               </p>
+            </div>
+          </section>
+          <section id="mf-sec-ai-summary" class="company-section-card" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:20px; margin-top:16px;">
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; border-bottom:1px solid #e2e8f0; padding-bottom:10px;">
+              <h3 style="font-size:1.15rem; color:#0f172a; margin:0; font-weight:700;">AI Fund Research Summary</h3>
+              <button type="button" id="mf-ai-summary-btn" style="cursor:pointer; font-size:0.86rem; font-weight:700; color:#ffffff; background:#1d4ed8; border:none; border-radius:8px; padding:8px 16px;">
+                Generate AI Research Summary
+              </button>
+            </div>
+            <div id="mf-ai-summary-body" aria-live="polite" style="margin-top:8px;">
+              <p style="margin:6px 0 0 0; font-size:0.88rem; color:#64748b;">Combines verified AMFI deterministic math with daily live search grounding for AUM, expense ratio, exit load, fund manager, top holdings, and sector allocation (cached for 1 day).</p>
             </div>
           </section>
         </div>
@@ -1341,6 +1438,94 @@
       updateSipOutput();
     }
     updateDirectVsRegularGap();
+
+    const mfAiBtn = document.getElementById("mf-ai-summary-btn");
+    const mfAiBody = document.getElementById("mf-ai-summary-body");
+    if (mfAiBtn && mfAiBody) {
+      mfAiBtn.addEventListener("click", async function () {
+        stopMfSummarySpeech();
+        mfAiBtn.disabled = true;
+        mfAiBtn.textContent = "Generating...";
+        mfAiBody.innerHTML = `<p style="margin:8px 0; color:#475569; font-weight:600;">Fetching verified disclosures &amp; building research summary...</p>`;
+        try {
+          const activePlan = Array.isArray(scheme.plans)
+            ? scheme.plans.find((p) => String(p.schemeCode) === String(currentPlanCode))
+            : null;
+          const deterministicMetrics = {
+            latestNav: currentExtraMetrics && currentExtraMetrics.latestNav ? currentExtraMetrics.latestNav : scheme.nav,
+            latestDate: currentExtraMetrics && currentExtraMetrics.latestDate ? currentExtraMetrics.latestDate : scheme.navDate,
+            returnsCagrPct: currentReturns || {},
+            riskRatios1Y: currentRisk || {},
+            maxDrawdown3YPct: currentExtraMetrics ? currentExtraMetrics.maxDrawdownPct : null,
+            rolling1Y: currentExtraMetrics ? currentExtraMetrics.rolling1Y : null,
+            rolling3Y: currentExtraMetrics ? currentExtraMetrics.rolling3Y : null,
+            rolling5Y: currentExtraMetrics ? currentExtraMetrics.rolling5Y : null,
+            positiveMonthsPct: currentExtraMetrics ? currentExtraMetrics.positiveMonthsPct : null,
+            calendarReturns: (currentExtraMetrics && Array.isArray(currentExtraMetrics.calendarReturns))
+              ? currentExtraMetrics.calendarReturns
+              : computeCalendarReturnsFromNavPoints(currentNavPoints),
+            categoryPeerRank: computeCategoryPeerStats(scheme, currentReturns, currentRisk)
+          };
+          const res = await fetch(MF_DEEP_SUMMARY_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              schemeCode: String(currentPlanCode || scheme.schemeCode),
+              schemeName: (activePlan && activePlan.schemeName) ? activePlan.schemeName : scheme.schemeName,
+              fundHouse: scheme.fundHouse || "",
+              category: scheme.category || "",
+              planName: activePlan ? `${activePlan.planType || ""} ${activePlan.optionType || ""}`.trim() : "",
+              deterministicMetrics
+            })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data || !data.headline) {
+            throw new Error((data && data.error) || `HTTP ${res.status}`);
+          }
+          mfAiBody.innerHTML = renderMfAiSummaryHtml(data);
+          mfAiBtn.textContent = "Refresh View";
+          const plainText = formatMfSummaryPlainText(data);
+          const copyBtn = document.getElementById("mf-ai-copy-btn");
+          if (copyBtn) {
+            copyBtn.addEventListener("click", async () => {
+              try {
+                await navigator.clipboard.writeText(plainText);
+                copyBtn.textContent = "Copied!";
+                setTimeout(() => { copyBtn.textContent = "Copy Summary"; }, 1800);
+              } catch (_) {}
+            });
+          }
+          const listenBtn = document.getElementById("mf-ai-listen-btn");
+          if (listenBtn) {
+            listenBtn.addEventListener("click", () => {
+              if (activeMfSpeechUtterance) {
+                stopMfSummarySpeech();
+                return;
+              }
+              if (!("speechSynthesis" in window)) return;
+              try {
+                window.speechSynthesis.cancel();
+                const utt = new SpeechSynthesisUtterance(plainText.replace(/\s+/g, " "));
+                utt.lang = "en-IN";
+                utt.rate = 1.0;
+                utt.onend = () => stopMfSummarySpeech();
+                utt.onerror = () => stopMfSummarySpeech();
+                activeMfSpeechUtterance = utt;
+                listenBtn.textContent = "Stop";
+                window.speechSynthesis.speak(utt);
+              } catch (_) {
+                stopMfSummarySpeech();
+              }
+            });
+          }
+        } catch (err) {
+          mfAiBody.innerHTML = `<p style="margin:8px 0; color:#b91c1c; font-weight:600;">Could not load AI Fund Research Summary: ${escapeHtml(err && err.message ? err.message : "Unavailable")}</p>`;
+          mfAiBtn.textContent = "Retry AI Summary";
+        } finally {
+          mfAiBtn.disabled = false;
+        }
+      });
+    }
 
     if (sipAmountInput) sipAmountInput.addEventListener("input", updateSipOutput);
     if (sipYearsSelect) sipYearsSelect.addEventListener("change", updateSipOutput);
