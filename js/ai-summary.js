@@ -359,11 +359,11 @@
       return;
     }
 
-    if (type === "mf" && (params.get("code") || params.get("scheme"))) {
-      const code = String(params.get("code") || params.get("scheme") || "").trim();
-      const qName = String(params.get("name") || "").trim();
-      const qAmc = String(params.get("amc") || "").trim();
-      const qCat = String(params.get("cat") || "").trim();
+    if (type === "mf" && (p.get("code") || p.get("scheme"))) {
+      const code = String(p.get("code") || p.get("scheme") || "").trim();
+      const qName = String(p.get("name") || "").trim();
+      const qAmc = String(p.get("amc") || "").trim();
+      const qCat = String(p.get("cat") || "").trim();
       let ctx = null;
       try {
         const rawCtx = localStorage.getItem("mf_ai_ctx_" + code);
