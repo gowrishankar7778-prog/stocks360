@@ -958,7 +958,9 @@
       Array.isArray(d.strengths) && d.strengths.length ? `Strengths: ${d.strengths.join("; ")}` : "",
       Array.isArray(d.risksAndWatchouts) && d.risksAndWatchouts.length ? `Risks & Watchouts: ${d.risksAndWatchouts.join("; ")}` : "",
       d.suitability ? `Suitability: ${d.suitability}` : "",
-      d.recentUpdates ? `Recent Updates: ${d.recentUpdates}` : ""
+      (d.recentUpdates && !/^(no major recent|no recent|not verified|none|n\/a|--|\.)/i.test(String(d.recentUpdates).trim()))
+        ? `Recent Updates: ${d.recentUpdates}`
+        : ""
     ].filter(Boolean);
     return lines.join("\n\n");
   }
@@ -1018,6 +1020,12 @@
         </div>`;
     };
 
+    const hasRecentUpdates = Boolean(
+      d.recentUpdates &&
+      String(d.recentUpdates).trim().length > 0 &&
+      !/^(no major recent|no recent|not verified|none|n\/a|--|\.)/i.test(String(d.recentUpdates).trim())
+    );
+
     return `
       <div style="margin-top:12px;">
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
@@ -1049,7 +1057,7 @@
             <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:10px 12px;"><strong style="color:#991b1b; font-size:0.88rem;">Risks &amp; Watchouts</strong>${listHtml(d.risksAndWatchouts)}</div>
           </div>
           <div><strong style="color:#0f172a; font-size:0.92rem;">Suitability</strong><p style="margin:4px 0 0 0; color:#334155; font-size:0.9rem; line-height:1.5;">${escapeHtml(d.suitability || "Not verified")}</p></div>
-          <div><strong style="color:#0f172a; font-size:0.92rem;">Recent Updates</strong><p style="margin:4px 0 0 0; color:#334155; font-size:0.9rem; line-height:1.5;">${escapeHtml(d.recentUpdates || "No major recent changes found.")}</p></div>
+          ${hasRecentUpdates ? `<div><strong style="color:#0f172a; font-size:0.92rem;">Recent Updates</strong><p style="margin:4px 0 0 0; color:#334155; font-size:0.9rem; line-height:1.5;">${escapeHtml(d.recentUpdates)}</p></div>` : ""}
         </div>
         <p style="margin:12px 0 0 0; font-size:0.78rem; color:#64748b;">Educational research only; not SEBI investment advice.</p>
       </div>
