@@ -750,21 +750,30 @@
       let myVal = null;
       if (m.src === "ret") {
         const v = currentReturns && currentReturns[m.key];
-        if (typeof v === "number" && Number.isFinite(v)) myVal = v;
+        if (typeof v === "number" && Number.isFinite(v) && !(m.key === "1Y" && (v < -85 || v > 200))) myVal = v;
         peers.forEach((p) => {
           const pv = p.schemeCode === scheme.schemeCode && myVal !== null
             ? myVal
             : (p.returns && typeof p.returns[m.key] === "number" ? p.returns[m.key] : null);
-          if (pv !== null && Number.isFinite(pv)) vals.push({ code: p.schemeCode, val: pv });
+          // Exclude unadjusted ETF unit-split outliers (e.g. -90% to -99%) from category average & rank
+          if (pv !== null && Number.isFinite(pv) && !(m.key === "1Y" && (pv < -85 || pv > 200))) {
+            vals.push({ code: p.schemeCode, val: pv });
+          }
         });
       } else {
+        const myStd = currentRisk && typeof currentRisk.stdDev === "number" ? currentRisk.stdDev : null;
+        if (myStd !== null && myStd < 0.3) return; // Skip Sharpe ranking for ultra-low-vol Overnight/Liquid funds
         const v = currentRisk && currentRisk[m.key];
-        if (typeof v === "number" && Number.isFinite(v)) myVal = v;
+        if (typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 12) myVal = v;
         peers.forEach((p) => {
+          const pStd = p.riskRatios && typeof p.riskRatios.stdDev === "number" ? p.riskRatios.stdDev : null;
+          if (pStd !== null && pStd < 0.3) return;
           const pv = p.schemeCode === scheme.schemeCode && myVal !== null
             ? myVal
             : (p.riskRatios && typeof p.riskRatios[m.key] === "number" ? p.riskRatios[m.key] : null);
-          if (pv !== null && Number.isFinite(pv)) vals.push({ code: p.schemeCode, val: pv });
+          if (pv !== null && Number.isFinite(pv) && Math.abs(pv) <= 12) {
+            vals.push({ code: p.schemeCode, val: pv });
+          }
         });
       }
       if (vals.length >= 2 && myVal !== null) {
@@ -854,15 +863,15 @@
       },
       {
         name: "Sharpe Ratio",
-        val: isLoading ? "Loading..." : (riskRatios && riskRatios.sharpe !== undefined && riskRatios.sharpe !== null ? `${riskRatios.sharpe}` : "--"),
-        sub: "",
-        color: riskRatios && riskRatios.sharpe > 0 ? "#16a34a" : "#0f172a"
+        val: isLoading ? "Loading..." : (riskRatios && typeof riskRatios.stdDev === "number" && riskRatios.stdDev < 0.3 ? "N/A (Ultra-Low Vol)" : (riskRatios && riskRatios.sharpe !== undefined && riskRatios.sharpe !== null ? `${riskRatios.sharpe}` : "--")),
+        sub: riskRatios && typeof riskRatios.stdDev === "number" && riskRatios.stdDev < 0.3 ? "Not meaningful for overnight/liquid volatility" : "",
+        color: riskRatios && !(typeof riskRatios.stdDev === "number" && riskRatios.stdDev < 0.3) && riskRatios.sharpe > 0 ? "#16a34a" : "#0f172a"
       },
       {
         name: "Sortino Ratio",
-        val: isLoading ? "Loading..." : (riskRatios && riskRatios.sortino !== undefined && riskRatios.sortino !== null ? `${riskRatios.sortino}` : "--"),
-        sub: "",
-        color: riskRatios && riskRatios.sortino > 0 ? "#16a34a" : "#0f172a"
+        val: isLoading ? "Loading..." : (riskRatios && typeof riskRatios.stdDev === "number" && riskRatios.stdDev < 0.3 ? "N/A (Ultra-Low Vol)" : (riskRatios && riskRatios.sortino !== undefined && riskRatios.sortino !== null ? `${riskRatios.sortino}` : "--")),
+        sub: riskRatios && typeof riskRatios.stdDev === "number" && riskRatios.stdDev < 0.3 ? "Not meaningful for overnight/liquid volatility" : "",
+        color: riskRatios && !(typeof riskRatios.stdDev === "number" && riskRatios.stdDev < 0.3) && riskRatios.sortino > 0 ? "#16a34a" : "#0f172a"
       },
       {
         name: "Max Drawdown (3Y)",
